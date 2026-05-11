@@ -3,8 +3,9 @@ import json
 import os
 from datetime import datetime
 
-BACKEND_DIR = "backend"
-INDEX_FILE = "ai_context/FUNCTION_INDEX.json"
+# Detect if running from root or backend
+BACKEND_DIR = "backend" if os.path.exists("backend") else "."
+INDEX_FILE = "../ai_context/FUNCTION_INDEX.json" if BACKEND_DIR == "." else "ai_context/FUNCTION_INDEX.json"
 
 def extract_functions(filepath):
     with open(filepath, "r", encoding="utf-8") as f:
@@ -40,7 +41,7 @@ def extract_functions(filepath):
 
 def main():
     if not os.path.exists(BACKEND_DIR):
-        print(f"⚠ {BACKEND_DIR}/ not found. Run this after creating backend code.")
+        print(f"WARNING: {BACKEND_DIR}/ not found. Run this after creating backend code.")
         return
 
     print(f"Scanning {BACKEND_DIR} for Python files...")
@@ -55,7 +56,11 @@ def main():
     }
 
     count = 0
-    for root, _, files in os.walk(BACKEND_DIR):
+    for root, dirs, files in os.walk(BACKEND_DIR):
+        if '.venv' in dirs:
+            dirs.remove('.venv')
+        if '__pycache__' in dirs:
+            dirs.remove('__pycache__')
         for file in files:
             if file.endswith(".py"):
                 filepath = os.path.join(root, file)
@@ -68,7 +73,7 @@ def main():
     with open(INDEX_FILE, "w", encoding="utf-8") as f:
         json.dump(project_index, f, indent=2)
 
-    print(f"✅ Indexed {count} functions → {INDEX_FILE}")
+    print(f"SUCCESS: Indexed {count} functions -> {INDEX_FILE}")
 
 if __name__ == "__main__":
     main()

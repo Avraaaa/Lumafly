@@ -1,6 +1,8 @@
 # Implementation Roadmap
 
-> Progressive build plan. Each phase builds on previous. Docs marked 🔵 = create now, 🟡 = populate during phase, 🟢 = auto-generated.
+> **Updated: May 12, 2026** — Restructured for 4-day BuildFest preliminary sprint.
+> Original 10-phase roadmap compressed into demo-qualifying scope.
+> Deadline: May 15, 2026. Deliverables: 1-page summary + 3-min demo video.
 
 ## Documentation Lifecycle
 
@@ -19,7 +21,7 @@
 
 ---
 
-## Phase 0: Project Skeleton ← YOU ARE HERE
+## Phase 0: Project Skeleton ✅ COMPLETE
 
 **Goal**: Documentation + empty project structure + DB schema draft.
 
@@ -29,23 +31,26 @@
 - [x] IMPLEMENTATION_ROADMAP.md (this file)
 - [x] DECISIONS.md (initial entries)
 - [x] DATA_FLOW.md (skeleton with Mermaid)
-- [x] database/schema.sql (core tables)
+- [x] database/schema.sql (core tables — all phases pre-defined)
 - [x] ai_context/ skeleton files
-- [ ] Project scaffolding (backend/, frontend/, docker-compose.yml)
-
-**No code written yet. Pure planning.**
+- [x] Project scaffolding (backend/, frontend/, docker-compose.yml)
 
 ---
 
-## Phase 1: Data Ingestion Foundation
+## Phase 1: Data Ingestion Foundation ✅ PARTIAL
 
 **Goal**: SME can upload inventory CSV → stored in PostgreSQL.
 
 **Features**: F1 (Inventory Ingestion)
 
-**Services Built**:
-- `api-gateway` (FastAPI shell + auth)
-- `ingest-service` (CSV parser + validator)
+**Status**:
+- [x] FastAPI app shell + CORS middleware (`api_gateway/main.py`)
+- [x] JWT auth + `/token` endpoint (`api_gateway/auth.py`)
+- [x] CSV/Excel parser + validator (`services/ingest/parser.py`)
+- [x] Field normalization (`services/ingest/normalizer.py`)
+- [x] Upload route with SKU conflict resolution (`routes/ingest.py`)
+- [ ] User registration endpoint
+- [ ] End-to-end test with live PostgreSQL
 
 **Backend Work**:
 ```
@@ -64,172 +69,172 @@ backend/
 
 **DB Tables**: `shops`, `users`, `products`, `upload_logs`
 
-**Docs Updated**:
-- 🟡 FUNCTION_INDEX.json (run generate_index.py)
-- 🟡 DECISIONS.md (why CSV first, auth strategy)
-- 🟡 DATA_FLOW.md (ingestion flow diagram)
-
 **Exit Criteria**: Upload CSV → see products in DB → validation errors returned.
 
 ---
 
-## Phase 2: Competitor Scraping
+## 🏁 4-Day Demo Sprint (May 12–15)
 
-**Goal**: Auto-link inventory to competitor products. Scrape prices on schedule.
+> Phases 2–9 from original roadmap compressed into 4-day sprint.
+> Focus: end-to-end demo flow with real data.
+> Skip: pgvector, Neo4j, WebSocket, campaign launcher.
 
-**Features**: F2 (Competitor Linking), F3 (Market Scraping)
+### Demo Architecture (Sprint Scope)
 
-**Services Built**:
-- `scraper-service` (crawler + scheduler)
-
-**Backend Work**:
 ```
-backend/services/scraper/
-├── crawler.py       # Platform-specific scrapers
-├── matcher.py       # Fuzzy product matching
-├── scheduler.py     # APScheduler / Celery beat
-├── platforms/
-│   ├── daraz.py
-│   ├── pickaboo.py
-│   └── chaldal.py
+┌──────────────────────────────────────────────┐
+│          FRONTEND (React + Vite)              │
+│  Overview │ Pricing │ Recommendations │ Inv   │
+└────────────────────┬─────────────────────────┘
+                     │ REST API
+┌────────────────────▼─────────────────────────┐
+│           API GATEWAY (FastAPI)               │
+│        Auth │ Routing │ Validation            │
+└──┬──────┬──────┬──────┬──────┬───────────────┘
+   │      │      │      │      │
+   ▼      ▼      ▼      ▼      ▼
+┌──────┐┌──────┐┌──────┐┌──────┐┌──────┐
+│Ingest││Scrape││Score ││ RAG  ││Decide│
+│  Svc ││  Svc ││Engine││Layer ││Engine│
+└──┬───┘└──┬───┘└──┬───┘└──┬───┘└──┬───┘
+   │       │       │       │       │
+   ▼       ▼       ▼       ▼       ▼
+┌──────────────────────────────────────────────┐
+│     PostgreSQL + Daraz API + Gemini LLM       │
+└──────────────────────────────────────────────┘
 ```
-
-**DB Tables**: `competitor_products`, `price_snapshots`, `scrape_jobs`
-
-**Docs Updated**:
-- 🟡 SERVICE_MAP.json (add scraper-service group)
-- 🟡 CALL_GRAPH.mmd (ingest → scraper flow)
-- 🟡 DATA_FLOW.md (scraping pipeline diagram)
-- 🟡 DECISIONS.md (scraping strategy, rate limiting approach)
-
-**Exit Criteria**: Products auto-matched to Daraz listings. Price history accumulating.
 
 ---
 
-## Phase 3: Market Vectorization
+### Day 1 — May 12: Backend Core + Real Scraping ← START HERE
 
-**Goal**: Convert raw market data into ML embeddings.
+**Goal**: Complete ingestion + real Daraz scraping + scoring engine.
 
-**Features**: F4 (Market Vectorization)
+#### Morning: Finish Phase 1
+- [ ] Fix existing API gateway bugs
+- [ ] Add user registration endpoint (`POST /api/v1/auth/register`)
+- [ ] Test CSV upload end-to-end with PostgreSQL
 
-**Services Built**:
-- `vector-service` (ML pipeline)
-
-**Backend Work**:
-```
-backend/services/vector/
-├── embedder.py      # Feature extraction → vector
-├── models/
-│   ├── prophet.py   # Time-series forecasting
-│   └── xgboost.py   # Market signal features
-├── store.py         # pgvector / Qdrant interface
-```
-
-**DB**: pgvector extension on PostgreSQL OR standalone Qdrant
-
-**Docs Updated**:
-- 🟡 DECISIONS.md (pgvector vs Qdrant, embedding dimensions)
-- 🟡 DATA_FLOW.md (vectorization pipeline)
-
-**Exit Criteria**: Each product has n-dim embedding. Semantic similarity queries work.
-
----
-
-## Phase 4: Knowledge Graph
-
-**Goal**: Graph-based product-competitor relationships for fast candidate retrieval.
-
-**Features**: F5 (Knowledge Graph)
-
-**Services Built**:
-- `graph-service` (Neo4j interface)
+#### Afternoon: Daraz Scraper + Scoring
+- [ ] Build Daraz scraper (`backend/services/scraper/daraz.py`)
+  - Extract `window.pageData` JSON from search result pages
+  - Parse: product name, price, original_price, seller, URL, rating
+  - Cherry-pick 3 categories: electronics, grocery, clothing
+- [ ] Build product matcher (`backend/services/scraper/matcher.py`)
+  - Fuzzy match (fuzzywuzzy) SME product names → Daraz results
+  - Store matches in `competitor_products` table with confidence score
+- [ ] API endpoint: `POST /api/v1/scraper/crawl` (trigger scrape for shop)
+- [ ] Build scoring engine (`backend/services/scoring/`)
+  - Price comparison: SME price vs real Daraz market avg
+  - Variance score (0-100%)
+  - Tier classifier: Safe (<15%) / Opportunity (15-40%) / Critical (>40%)
+- [ ] API endpoint: `GET /api/v1/products/{id}/score`
+- [ ] API endpoint: `GET /api/v1/dashboard/overview` (summary stats)
 
 **Backend Work**:
 ```
-backend/services/graph/
-├── builder.py       # Graph construction from PG data
-├── queries.py       # Cypher query templates
-├── sync.py          # Incremental graph updates
+backend/services/
+├── scraper/
+│   ├── __init__.py
+│   ├── daraz.py         # Daraz pageData JSON extractor
+│   └── matcher.py       # Fuzzy product matching
+├── scoring/
+│   ├── __init__.py
+│   ├── elasticity.py    # Variance scoring
+│   └── tiers.py         # Tier classification
+backend/api_gateway/routes/
+├── scraper.py           # Scraper trigger endpoints
+├── products.py          # Product CRUD + scoring
+└── dashboard.py         # Dashboard summary stats
 ```
 
-**Infra**: Neo4j container in docker-compose
+**DB Tables used**: `competitor_products`, `price_snapshots`, `platforms`
 
-**Exit Criteria**: Price change on Daraz → graph returns affected SME products in <100ms.
+**Scraping Strategy**:
+```python
+# Daraz embeds product data as window.pageData JSON
+# robots.txt allows /products/ and /catalog/
+# Cherry-picked queries, rate-limited: 1 req/5s
+import requests, re, json
+
+def scrape_daraz_search(query: str, limit: int = 10):
+    url = f"https://www.daraz.com.bd/catalog/?q={query}"
+    headers = {"User-Agent": "Mozilla/5.0 ..."}
+    resp = requests.get(url, headers=headers)
+    match = re.search(r'window\.pageData\s*=\s*(\{.+?\});', resp.text)
+    if match:
+        data = json.loads(match.group(1))
+        items = data['mods']['listItems']
+        return [{'name': item['name'], 'price': item['price'],
+                 'original_price': item.get('originalPrice'),
+                 'seller': item.get('sellerName'),
+                 'url': f"https:{item['productUrl']}",
+                 'platform': 'daraz'} for item in items[:limit]]
+```
+
+**Exit**: Upload CSV → scrape real Daraz prices → products scored with real market data.
 
 ---
 
-## Phase 5: Elasticity Scoring
+### Day 2 — May 13: AI Intelligence Layer
 
-**Goal**: Calculate market variance scores per product.
+**Goal**: RAG pipeline + decision engine. AI generates recommendations from real data.
 
-**Features**: F6 (Elasticity Scoring)
+#### Morning: RAG Pipeline
+- [ ] Set up Gemini API integration (`backend/services/rag/`)
+- [ ] Build retriever: pull product + competitor + score data from DB
+- [ ] Build prompt templates:
+  - **Pricing-RAG**: competitor prices + market conditions → suggested price
+  - **Marketing-RAG**: critical product data → campaign draft
+- [ ] API endpoint: `POST /api/v1/recommendations/generate`
 
-**Services Built**:
-- `scoring-service` (math engine)
+#### Afternoon: Decision Engine
+- [ ] Decision router: Score tier → action
+  - Safe → log only
+  - Opportunity → pricing recommendation via RAG
+  - Critical → campaign draft via RAG
+- [ ] Store recommendations in DB with source citations
+- [ ] API endpoint: `GET /api/v1/recommendations` (list all)
+- [ ] Batch scoring: score all products + generate recommendations
 
 **Backend Work**:
 ```
-backend/services/scoring/
-├── elasticity.py    # Cosine similarity scorer
-├── tiers.py         # Threshold classifier (Safe/Opportunity/Critical)
-├── batch.py         # Bulk scoring pipeline
+backend/services/
+├── rag/
+│   ├── __init__.py
+│   ├── retriever.py     # Context retrieval from DB
+│   ├── generator.py     # Gemini LLM API calls
+│   ├── pricing.py       # Pricing-RAG logic
+│   └── marketing.py     # Marketing-RAG logic
+├── decision/
+│   ├── __init__.py
+│   └── engine.py        # Tier → action router
+backend/api_gateway/routes/
+└── recommendations.py   # AI recommendation endpoints
 ```
 
-**Exit Criteria**: All products scored 0-100%. Tier classifications correct against test data.
+**DB Tables used**: `variance_scores`, `recommendations`
+
+**Exit**: Product score → AI generates pricing/campaign recommendation → stored in DB.
 
 ---
 
-## Phase 6: Decision Engine
+### Day 3 — May 14: Frontend Dashboard
 
-**Goal**: Automated action routing based on variance tiers.
+**Goal**: React dashboard showing real data + AI recommendations.
 
-**Features**: F7 (Decision Engine + Notifications)
+#### Morning: Foundation + Core Views
+- [ ] Initialize React + Vite project
+- [ ] Design system: dark theme, modern UI, BD color palette
+- [ ] Overview page: market health cards, alert counts, product stats
+- [ ] Inventory page: product table with search/filter + upload button
 
-**Services Built**:
-- `notification-service` (WebSocket + email)
-
-**Backend Work**:
-```
-backend/services/scoring/
-├── decision.py      # Tier → action router
-backend/services/notification/
-├── ws.py            # WebSocket manager
-├── email.py         # Email digest sender
-├── templates/       # Notification templates
-```
-
-**Exit Criteria**: Opportunity score → dashboard notification appears. Critical score → triggers RAG.
-
----
-
-## Phase 7: RAG Integration
-
-**Goal**: AI-generated pricing strategies and marketing campaigns.
-
-**Features**: F8 (RAG: Pricing + Marketing)
-
-**Services Built**:
-- `rag-service` (LLM orchestration)
-
-**Backend Work**:
-```
-backend/services/rag/
-├── retriever.py     # Context retrieval from DB + vector store
-├── augmenter.py     # Prompt construction
-├── generator.py     # LLM API calls
-├── pricing.py       # Pricing-RAG specific logic
-├── marketing.py     # Marketing-RAG specific logic
-```
-
-**Exit Criteria**: Opportunity zone → human-readable pricing suggestion. Critical zone → campaign draft with reasoning.
-
----
-
-## Phase 8: Dashboard Frontend
-
-**Goal**: Full SME dashboard with real-time market intelligence.
-
-**Features**: F9 (Dashboard)
+#### Afternoon: AI-Powered Views
+- [ ] Pricing panel: price comparison bar chart (Recharts)
+  - SME price vs competitor avg vs AI suggested price
+- [ ] Recommendations view: AI-generated cards with accept/reject
+- [ ] Simple Bangla/English toggle (i18n for key UI labels)
+- [ ] Connect all views to backend APIs
 
 **Frontend Work**:
 ```
@@ -238,38 +243,110 @@ frontend/
 │   ├── pages/
 │   │   ├── Overview.tsx
 │   │   ├── Pricing.tsx
-│   │   ├── Campaigns.tsx
-│   │   ├── Notifications.tsx
 │   │   ├── Inventory.tsx
-│   │   └── Settings.tsx
+│   │   └── Recommendations.tsx
 │   ├── components/
-│   │   ├── PriceChart.tsx      # Steam-chart style
-│   │   ├── VarianceGauge.tsx   # Market health indicator
+│   │   ├── PriceChart.tsx
+│   │   ├── VarianceGauge.tsx
 │   │   ├── AlertCard.tsx
-│   │   └── CampaignPreview.tsx
-│   ├── hooks/
-│   │   ├── useWebSocket.ts
-│   │   └── useMarketData.ts
+│   │   └── RecommendationCard.tsx
+│   └── hooks/
+│       └── useMarketData.ts
 ```
 
-**Exit Criteria**: Dashboard shows live market data. Notifications render. Price charts interactive.
+**Exit**: Full dashboard showing real data + AI recommendations.
 
 ---
 
-## Phase 9: Campaign Launcher + Polish
+### Day 4 — May 15: Demo + Submit
 
-**Goal**: End-to-end flow complete. User can act on AI recommendations.
+**Goal**: Polish, record 3-min video, write 1-page summary. SUBMIT.
 
-**Features**: F10 (Campaign Launcher)
+#### Morning: Polish + Test
+- [ ] End-to-end test: register → upload → scrape → score → AI recommendations
+- [ ] Fix bugs, polish UI animations
+- [ ] Pre-cache LLM responses for demo reliability
+- [ ] Prepare seed data script (one-command demo setup)
 
-**Work**:
-- Campaign editing UI
-- Export functionality
-- Ad platform integration hooks
-- E2E testing
-- Performance optimization
+#### Afternoon: Demo Production
+- [ ] Record 3-minute demo video:
+  - **0:00-0:30** — Problem: BD SMEs lack market intelligence, lose margins
+  - **0:30-1:00** — Solution: AI-powered pricing + campaign intelligence
+  - **1:00-2:00** — Live demo: upload → scrape Daraz → score → AI recommendation
+  - **2:00-2:30** — Architecture diagram + tech stack walkthrough
+  - **2:30-3:00** — Impact KPIs + scalability roadmap
+- [ ] Write 1-page structured project summary
+- [ ] Submit before deadline
 
-**Exit Criteria**: Full user journey works: Upload → Scrape → Score → Recommend → Act.
+**Exit**: Submission complete. 🎯
+
+---
+
+## Post-Sprint: Full Roadmap (After Qualification)
+
+> These phases resume after BuildFest qualification. Full implementation for June 12 physical event.
+
+### Phase 3: Market Vectorization (DEFERRED)
+
+**Goal**: Convert raw market data into ML embeddings.
+
+**Services**: `vector-service` — Prophet/XGBoost → pgvector embeddings.
+
+**Exit**: Each product has n-dim embedding. Semantic similarity queries work.
+
+---
+
+### Phase 4: Knowledge Graph (DEFERRED)
+
+**Goal**: Graph-based product-competitor relationships for fast candidate retrieval.
+
+**Services**: `graph-service` — Neo4j interface, Cypher queries.
+
+**Exit**: Price change on Daraz → graph returns affected SME products in <100ms.
+
+---
+
+### Phase 5: Advanced Scoring (DEFERRED)
+
+**Goal**: Cosine similarity scoring using vector embeddings.
+
+**Services**: `scoring-service` — full cosine similarity with embeddings.
+
+**Exit**: All products scored using ML embeddings, not just price comparison.
+
+---
+
+### Phase 6: Decision Engine v2 (DEFERRED)
+
+**Goal**: WebSocket notifications + email digests.
+
+**Services**: `notification-service` — real-time push + email.
+
+**Exit**: Opportunity → live dashboard notification. Critical → email + RAG trigger.
+
+---
+
+### Phase 7: RAG v2 (DEFERRED)
+
+**Goal**: Enhanced RAG with vector retrieval + source citations.
+
+**Exit**: RAG uses vector similarity for context, not just DB queries.
+
+---
+
+### Phase 8: Dashboard v2 (DEFERRED)
+
+**Goal**: Full dashboard with all 6 views + WebSocket real-time updates.
+
+**Exit**: Steam-chart pricing, campaign preview, notification center.
+
+---
+
+### Phase 9: Campaign Launcher (DEFERRED)
+
+**Goal**: End-to-end: AI draft → user edit → launch to ad platforms.
+
+**Exit**: Full user journey: Upload → Scrape → Score → Recommend → Act.
 
 ---
 
@@ -277,15 +354,34 @@ frontend/
 
 ```mermaid
 graph TD
-    P0[Phase 0: Skeleton] --> P1[Phase 1: Ingestion]
-    P1 --> P2[Phase 2: Scraping]
-    P2 --> P3[Phase 3: Vectorization]
-    P2 --> P4[Phase 4: Knowledge Graph]
-    P3 --> P5[Phase 5: Elasticity Scoring]
+    P0[Phase 0: Skeleton ✅] --> P1[Phase 1: Ingestion ⚡]
+    P1 --> D1[Day 1: Scraping + Scoring]
+    D1 --> D2[Day 2: RAG + Decision Engine]
+    D2 --> D3[Day 3: Frontend Dashboard]
+    D3 --> D4[Day 4: Demo + Submit 🎯]
+    D4 --> P3[Phase 3: Vectorization]
+    D4 --> P4[Phase 4: Knowledge Graph]
+    P3 --> P5[Phase 5: Advanced Scoring]
     P4 --> P5
-    P5 --> P6[Phase 6: Decision Engine]
-    P6 --> P7[Phase 7: RAG Layer]
-    P6 --> P8[Phase 8: Dashboard]
+    P5 --> P6[Phase 6: Notifications]
+    P6 --> P7[Phase 7: RAG v2]
+    P6 --> P8[Phase 8: Dashboard v2]
     P7 --> P8
     P8 --> P9[Phase 9: Campaign Launcher]
+    
+    style P0 fill:#22c55e
+    style P1 fill:#f59e0b
+    style D1 fill:#3b82f6
+    style D2 fill:#3b82f6
+    style D3 fill:#3b82f6
+    style D4 fill:#ef4444
+    style P3 fill:#6b7280
+    style P4 fill:#6b7280
+    style P5 fill:#6b7280
+    style P6 fill:#6b7280
+    style P7 fill:#6b7280
+    style P8 fill:#6b7280
+    style P9 fill:#6b7280
 ```
+
+**Legend**: 🟢 Complete | 🟡 In Progress | 🔵 Sprint Day | 🔴 Deadline | ⬜ Deferred
