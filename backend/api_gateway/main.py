@@ -8,13 +8,13 @@ from contextlib import asynccontextmanager
 
 from database.connection import get_db, engine, Base
 from api_gateway.auth import create_access_token, ACCESS_TOKEN_EXPIRE_MINUTES, verify_password
-from api_gateway.routes import ingest
+from api_gateway.routes import ingest, auth
 from services.ingest.models import User, Shop
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    # Base.metadata.create_all is removed because we use manual migrations (schema.sql)
+    # via Supabase MCP. Running create_all here can conflict with pgvector and poolers.
     yield
 
 app = FastAPI(title="Sanjibani API Gateway", version="1.0.0", lifespan=lifespan)
@@ -33,6 +33,7 @@ app.add_middleware(
 )
 
 app.include_router(ingest.router)
+app.include_router(auth.router)
 
 @app.post("/token")
 async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):

@@ -7,7 +7,7 @@
 -- ============================================
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-CREATE EXTENSION IF NOT EXISTS "pgvector";  -- Phase 3
+CREATE EXTENSION IF NOT EXISTS vector;  -- Phase 3
 
 -- Shops (SME businesses)
 CREATE TABLE shops (
