@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 
 from database.connection import get_db, engine, Base
 from api_gateway.auth import create_access_token, ACCESS_TOKEN_EXPIRE_MINUTES, verify_password
-from api_gateway.routes import ingest, auth
+from api_gateway.routes import ingest, auth, products, dashboard
 from services.ingest.models import User, Shop
 
 @asynccontextmanager
@@ -34,6 +34,8 @@ app.add_middleware(
 
 app.include_router(ingest.router)
 app.include_router(auth.router)
+app.include_router(products.router)
+app.include_router(dashboard.router)
 
 @app.post("/token")
 async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):

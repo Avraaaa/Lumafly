@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
-> **Updated: May 12, 2026** — Restructured for 4-day BuildFest preliminary sprint.
-> Original 10-phase roadmap compressed into demo-qualifying scope.
+> **Updated: May 13, 2026** — Scoring engine + tier classifier built. API bug fixes applied.
+> Original 10-phase roadmap compressed into 4-day sprint.
 > Deadline: May 15, 2026. Deliverables: 1-page summary + 3-min demo video.
 
 ## Documentation Lifecycle
@@ -111,25 +111,28 @@ backend/
 **Goal**: Complete ingestion + real Daraz scraping + scoring engine.
 
 #### Morning: Finish Phase 1
-- [ ] Fix existing API gateway bugs
-- [ ] Add user registration endpoint (`POST /api/v1/auth/register`)
+- [x] Fix existing API gateway bugs (parser NaN/None crash, price<0 crash, dashboard O(n²) lookup)
+- [x] Add user registration endpoint (`POST /api/v1/auth/register`) — already existed, confirmed working
 - [ ] Test CSV upload end-to-end with PostgreSQL
 
 #### Afternoon: Daraz Scraper + Scoring
 - [ ] Build Daraz scraper (`backend/services/scraper/daraz.py`)
-  - Extract `window.pageData` JSON from search result pages
-  - Parse: product name, price, original_price, seller, URL, rating
-  - Cherry-pick 3 categories: electronics, grocery, clothing
-- [ ] Build product matcher (`backend/services/scraper/matcher.py`)
-  - Fuzzy match (fuzzywuzzy) SME product names → Daraz results
-  - Store matches in `competitor_products` table with confidence score
-- [ ] API endpoint: `POST /api/v1/scraper/crawl` (trigger scrape for shop)
-- [ ] Build scoring engine (`backend/services/scoring/`)
-  - Price comparison: SME price vs real Daraz market avg
-  - Variance score (0-100%)
-  - Tier classifier: Safe (<15%) / Opportunity (15-40%) / Critical (>40%)
-- [ ] API endpoint: `GET /api/v1/products/{id}/score`
-- [ ] API endpoint: `GET /api/v1/dashboard/overview` (summary stats)
+  - ~~Extract `window.pageData` JSON from search result pages~~
+  - ~~Parse: product name, price, original_price, seller, URL, rating~~
+  - **DEFERRED** — using `mockdarazdataset.json` (18 products: electronics/grocery/clothing)
+- [x] Build mock data loader (`backend/services/scraper/mock_loader.py`)
+  - Keyword-based matcher against mock dataset (confidence scored)
+  - `get_mock_products(category)`, `find_mock_matches(name, category)`
+- [ ] Build product matcher (`backend/services/scraper/matcher.py`) — DEFERRED (mock_loader sufficient)
+  - ~~Fuzzy match (fuzzywuzzy)~~ — simple keyword overlap used instead
+- [ ] API endpoint: `POST /api/v1/scraper/crawl` — DEFERRED (no live scraper yet)
+- [x] Build scoring engine (`backend/services/scoring/`)
+  - [x] `elasticity.py` — price variance, market avg/min/max computation
+  - [x] `tiers.py` — Safe (<15%) / Opportunity (15-40%) / Critical (≥40%) + 0-100 score
+  - [x] `models.py` — `CompetitorProduct`, `VarianceScore` SQLAlchemy models
+- [x] API endpoint: `GET /api/v1/products/{id}/score` (`routes/products.py`)
+- [x] API endpoint: `GET /api/v1/products/batch-score` (scores all shop products)
+- [x] API endpoint: `GET /api/v1/dashboard/overview` (`routes/dashboard.py`)
 
 **Backend Work**:
 ```

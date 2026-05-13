@@ -32,13 +32,15 @@ def parse_inventory_file(file_contents: bytes, filename: str) -> Tuple[List[Dict
     # Validate each row
     for index, row in df.iterrows():
         # Replace NaN with None for JSON serialization
-        row_dict = {k: (None if pd.isna(v) else v) for k, v in row.to_dict().items()}
+        row_dict = {k: (None if (not isinstance(v, str) and pd.isna(v)) else v) for k, v in row.to_dict().items()}
         row_errors = []
         
-        if pd.isna(row_dict.get('name')) or not str(row_dict.get('name')).strip():
+        name_val = row_dict.get('name')
+        if name_val is None or not str(name_val).strip():
             row_errors.append("Name is required")
             
-        if pd.isna(row_dict.get('price')) or row_dict.get('price') < 0:
+        price_val = row_dict.get('price')
+        if price_val is None or float(price_val) < 0:
             row_errors.append("Price must be a positive number")
             
         if row_errors:

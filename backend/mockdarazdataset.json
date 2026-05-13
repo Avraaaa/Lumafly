@@ -1,0 +1,390 @@
+{
+  "electronics": [
+    {
+      "name": "Infinix Hot 60i 6GB/128GB - 120Hz 6.7\" Display","price": 14999,"original_price": 15500,
+      "seller": "Infinix Official Store",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/infinix-hot-60i-i1234567.html"
+    },
+    {
+      "name": "Realme C75x - 6GB RAM 128GB ROM",
+      "price": 17999,
+      "original_price": 19000,
+      "seller": "Realme Bangladesh",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/realme-c75x-i1234568.html"
+    },
+    {
+      "name": "Apple iPhone 15 Pro Max 256GB Titanium",
+      "price": 165000,
+      "original_price": 170000,
+      "seller": "iStore BD",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/iphone-15-pro-max-i1234569.html"
+    },
+    {
+      "name": "Lenovo IdeaPad Slim 3 Core i5 11th Gen 15.6\" Laptop","price": 68000,"original_price": 72000,
+      "seller": "Computer City Tech",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/lenovo-ideapad-slim-3-i1234570.html"
+    },
+    {
+      "name": "1TB Portable External SSD High-speed Type-C",
+      "price": 1984,
+      "original_price": 2900,
+      "seller": "Smalshop Global",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/1tb-portable-ssd-i1234571.html"
+    },
+    {
+      "name": "STN-28 Wireless Bluetooth Gaming Headset RGB",
+      "price": 485,
+      "original_price": 800,
+      "seller": "Gadget Hub",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/stn-28-gaming-headset-i1234572.html"
+    },
+    {
+      "name": "Samsung Galaxy S24 Ultra 5G - 12GB RAM 256GB ROM",
+      "price": 145000,
+      "original_price": 150000,
+      "seller": "Samsung Official",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/samsung-s24-ultra-i1234585.html"
+    },
+    {
+      "name": "Xiaomi Redmi Note 13 Pro+ 5G (8GB/256GB)",
+      "price": 38999,
+      "original_price": 41000,
+      "seller": "Xiaomi Authorized Store",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/redmi-note-13-pro-plus-i1234586.html"
+    },
+    {
+      "name": "Sony WH-1000XM5 Wireless Noise Canceling Headphones",
+      "price": 32500,
+      "original_price": 35000,
+      "seller": "AudioTech BD",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/sony-wh-1000xm5-i1234587.html"
+    },
+    {
+      "name": "Anker Soundcore Life Q20 Active Noise Cancelling Headphones",
+      "price": 5490,
+      "original_price": 6500,
+      "seller": "Gadget World",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/anker-soundcore-life-q20-i1234588.html"
+    },
+    {
+      "name": "HP Pavilion 15-eg2000 Core i5 12th Gen 15.6\" FHD Laptop","price": 78500,"original_price": 82000,
+      "seller": "HP Flagship",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/hp-pavilion-15-i1234589.html"
+    },
+    {
+      "name": "UGREEN 65W GaN Charger Fast Charger 3-Port",
+      "price": 2850,
+      "original_price": 3500,
+      "seller": "UGREEN Official",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/ugreen-65w-gan-charger-i1234590.html"
+    }
+  ],
+  "grocery": [
+    {
+      "name": "Fresh Rice Bran Oil - 5 Ltr",
+      "price": 849,
+      "original_price": 870,
+      "seller": "Fresh Official",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/fresh-rice-bran-oil-5l-i1234573.html"
+    },
+    {
+      "name": "Saffola Active Oil (Rice Bran Oil) 5 Litre",
+      "price": 1519,
+      "original_price": 1600,
+      "seller": "Health Foods",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/saffola-active-oil-5l-i1234574.html"
+    },
+    {
+      "name": "Fortune Special Biriyani Basmati Rice - 1kg",
+      "price": 285,
+      "original_price": 310,
+      "seller": "Daily Groceries",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/fortune-basmati-rice-i1234575.html"
+    },
+    {
+      "name": "MUSTARD OIL - GHANI BHANGA 1 Ltr",
+      "price": 245,
+      "original_price": 260,
+      "seller": "Tel Ghor",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/mustard-oil-ghani-bhanga-i1234576.html"
+    },
+    {
+      "name": "Ispahani Mirzapore Best Leaf Tea 400g",
+      "price": 195,
+      "original_price": 210,
+      "seller": "Ispahani Direct",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/ispahani-mirzapore-tea-i1234577.html"
+    },
+    {
+      "name": "Chashi Aromatic Chinigura Rice - 1kg",
+      "price": 140,
+      "original_price": 150,
+      "seller": "Chashi Official",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/chashi-chinigura-rice-i1234578.html"
+    },
+    {
+      "name": "Maggi 2-Minute Noodles Masala - 8 Packets",
+      "price": 160,
+      "original_price": 175,
+      "seller": "Nestle Everyday",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/maggi-noodles-masala-8p-i1234591.html"
+    },
+    {
+      "name": "Rupchanda Fortified Soyabean Oil - 2 Ltr",
+      "price": 335,
+      "original_price": 350,
+      "seller": "BEOL Direct",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/rupchanda-soyabean-oil-2l-i1234592.html"
+    },
+    {
+      "name": "Aarong Dairy Full Cream Liquid Milk - 1 Ltr",
+      "price": 90,
+      "original_price": 95,
+      "seller": "Aarong Dairy",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/aarong-liquid-milk-1l-i1234593.html"
+    },
+    {
+      "name": "Pran Tomato Ketchup - 340g",
+      "price": 75,
+      "original_price": 85,
+      "seller": "Pran Foods",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/pran-tomato-ketchup-340g-i1234594.html"
+    },
+    {
+      "name": "Bombay Sweets Potato Crackers - 50g",
+      "price": 15,
+      "original_price": 20,
+      "seller": "Snack Time",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/bombay-sweets-potato-crackers-i1234595.html"
+    },
+    {
+      "name": "Finlay Pure Green Tea - 50 Tea Bags",
+      "price": 135,
+      "original_price": 150,
+      "seller": "Finlay Tea",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/finlay-green-tea-50-bags-i1234596.html"
+    }
+  ],
+  "clothing": [
+    {
+      "name": "Premium Drop Shoulder Polo T-Shirt Maroon",
+      "price": 849,
+      "original_price": 999,
+      "seller": "Urban Style",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/premium-polo-maroon-i1234579.html"
+    },
+    {
+      "name": "B-d Premium Short Sleeve Collar Jersey For Man",
+      "price": 350,
+      "original_price": 450,
+      "seller": "Sports Gear BD",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/bd-premium-jersey-i1234580.html"
+    },
+    {
+      "name": "Denim Casual Full Shirt For Men",
+      "price": 398,
+      "original_price": 1280,
+      "seller": "Denim Lab",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/denim-casual-shirt-i1234581.html"
+    },
+    {
+      "name": "Exclusive Soft Silk Katan Saree for Women",
+      "price": 1270,
+      "original_price": 1800,
+      "seller": "Lal Saree",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/soft-silk-katan-saree-i1234582.html"
+    },
+    {
+      "name": "Traditional Benaroshi Katan Saree",
+      "price": 3500,
+      "original_price": 5000,
+      "seller": "Wedding Collection",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/benaroshi-katan-saree-i1234583.html"
+    },
+    {
+      "name": "Casual Stretchable Denim Jeans for Men",
+      "price": 1100,
+      "original_price": 1500,
+      "seller": "Denim Lab",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/stretchable-denim-jeans-i1234584.html"
+    },
+    {
+      "name": "Men's Solid Color Formal Shirt Slim Fit",
+      "price": 850,
+      "original_price": 1200,
+      "seller": "Gentleman's Choice",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/mens-formal-shirt-slim-fit-i1234597.html"
+    },
+    {
+      "name": "Women's Cotton Three Piece Salwar Kameez Unstitched",
+      "price": 950,
+      "original_price": 1400,
+      "seller": "Deshi Boutique",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/cotton-three-piece-unstitched-i1234598.html"
+    },
+    {
+      "name": "Stylish Printed T-shirt For Men Summer Collection",
+      "price": 250,
+      "original_price": 400,
+      "seller": "Trendz",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/stylish-printed-tshirt-men-i1234599.html"
+    },
+    {
+      "name": "Comfortable Cotton Panjabi for Men Eid Collection",
+      "price": 1200,
+      "original_price": 1800,
+      "seller": "Panjabi Ghar",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/cotton-panjabi-eid-collection-i1234600.html"
+    },
+    {
+      "name": "Women's Fashionable Georgette Kurti",
+      "price": 650,
+      "original_price": 900,
+      "seller": "Kurti Palace",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/fashionable-georgette-kurti-i1234601.html"
+    },
+    {
+      "name": "Men's Sports Running Shoes Lightweight",
+      "price": 1450,
+      "original_price": 2200,
+      "seller": "Active Wear BD",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/sports-running-shoes-men-i1234602.html"
+    }
+  ],
+  "home_appliances": [
+    {
+      "name": "Walton 1.5 Ton Inverter Air Conditioner (Split Type)",
+      "price": 62500,
+      "original_price": 65000,
+      "seller": "Walton Official",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/walton-15-ton-inverter-ac-i1234603.html"
+    },
+    {
+      "name": "Vision Blender VIS-SBL-005 (3 in 1)",
+      "price": 2450,
+      "original_price": 2800,
+      "seller": "Vision Emporium",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/vision-blender-3-in-1-i1234604.html"
+    },
+    {
+      "name": "Miyako Electric Oven 20L",
+      "price": 4500,
+      "original_price": 5200,
+      "seller": "Miyako BD",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/miyako-electric-oven-20l-i1234605.html"
+    },
+    {
+      "name": "Philips Dry Iron GC181 Heavy Weight",
+      "price": 1850,
+      "original_price": 2100,
+      "seller": "Philips Authorized",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/philips-dry-iron-gc181-i1234606.html"
+    },
+    {
+      "name": "Samsung 32 Inch Smart LED TV HD Ready",
+      "price": 22500,
+      "original_price": 25000,
+      "seller": "Samsung Electronics",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/samsung-32-inch-smart-tv-i1234607.html"
+    },
+    {
+      "name": "Singer Refrigerator Direct Cool 200L",
+      "price": 31000,
+      "original_price": 33500,
+      "seller": "Singer Bangladesh",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/singer-refrigerator-200l-i1234608.html"
+    }
+  ],
+  "health_beauty": [
+    {
+      "name": "CeraVe Hydrating Facial Cleanser 236ml",
+      "price": 1850,
+      "original_price": 2100,
+      "seller": "Beauty Care BD",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/cerave-hydrating-cleanser-i1234609.html"
+    },
+    {
+      "name": "The Ordinary Niacinamide 10% + Zinc 1% 30ml",
+      "price": 1150,
+      "original_price": 1400,
+      "seller": "Skin Care Solutions",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/ordinary-niacinamide-zinc-i1234610.html"
+    },
+    {
+      "name": "Sunsilk Black Shine Shampoo 340ml",
+      "price": 285,
+      "original_price": 320,
+      "seller": "Unilever Bangladesh",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/sunsilk-black-shine-shampoo-i1234611.html"
+    },
+    {
+      "name": "Parachute Advanced Coconut Hair Oil 250ml",
+      "price": 145,
+      "original_price": 160,
+      "seller": "Marico BD",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/parachute-advanced-coconut-oil-i1234612.html"
+    },
+    {
+      "name": "NIVEA Soft Light Moisturizer Cream 200ml",
+      "price": 450,
+      "original_price": 550,
+      "seller": "Nivea Official",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/nivea-soft-moisturizer-200ml-i1234613.html"
+    },
+    {
+      "name": "L'Oreal Paris Revitalift Hyaluronic Acid Serum 30ml",
+      "price": 1650,
+      "original_price": 1950,
+      "seller": "L'Oreal Paris BD",
+      "platform": "Daraz",
+      "url": "https://www.daraz.com.bd/products/loreal-hyaluronic-serum-i1234614.html"
+    }
+  ]
+}
