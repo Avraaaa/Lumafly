@@ -8,13 +8,19 @@ from contextlib import asynccontextmanager
 
 from database.connection import get_db, engine, Base
 from api_gateway.auth import create_access_token, ACCESS_TOKEN_EXPIRE_MINUTES, verify_password
-from api_gateway.routes import ingest, auth, products, dashboard
+from api_gateway.routes import ingest, auth, products, dashboard, recommendations
 from services.ingest.models import User, Shop
+from services.rag.models import Recommendation
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Base.metadata.create_all is removed because we use manual migrations (schema.sql)
-    # via Supabase MCP. Running create_all here can conflict with pgvector and poolers.
+    # Seed ChromaDB with mock Daraz data + ad templates
+    try:
+        from services.rag.chroma_store import seed_collections
+        seed_collections()
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning(f"ChromaDB seed skipped: {e}")
     yield
 
 app = FastAPI(title="Sanjibani API Gateway", version="1.0.0", lifespan=lifespan)
@@ -36,6 +42,7 @@ app.include_router(ingest.router)
 app.include_router(auth.router)
 app.include_router(products.router)
 app.include_router(dashboard.router)
+app.include_router(recommendations.router)
 
 @app.post("/token")
 async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):

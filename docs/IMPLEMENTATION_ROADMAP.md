@@ -184,21 +184,26 @@ def scrape_daraz_search(query: str, limit: int = 10):
 **Goal**: RAG pipeline + decision engine. AI generates recommendations from real data.
 
 #### Morning: RAG Pipeline
-- [ ] Set up Gemini API integration (`backend/services/rag/`)
-- [ ] Build retriever: pull product + competitor + score data from DB
-- [ ] Build prompt templates:
-  - **Pricing-RAG**: competitor prices + market conditions → suggested price
-  - **Marketing-RAG**: critical product data → campaign draft
-- [ ] API endpoint: `POST /api/v1/recommendations/generate`
+- [x] Set up Gemini API integration (`backend/services/rag/`)
+  - Tiered model pool: Embedding (Tier 1), Generation (Tier 4)
+  - Round-robin cycling + 20 req/min sliding-window rate limiter
+  - Ollama fallback on full exhaustion
+- [x] Build retriever: ChromaDB local vector store seeded from `mockdarazdataset.json`
+  - Pricing context: competitor products
+  - Marketing context: ad templates + trend snippets (5 each)
+- [x] Build prompt templates:
+  - **Pricing-RAG** (`pricing_rag.py`): structured JSON output `{suggested_price, reasoning}`
+  - **Marketing-RAG** (`marketing_rag.py`): few-shot → `{headline, body, cta, explanation}`
+- [x] API endpoint: `POST /api/v1/recommendations/generate`
 
 #### Afternoon: Decision Engine
-- [ ] Decision router: Score tier → action
-  - Safe → log only
-  - Opportunity → pricing recommendation via RAG
-  - Critical → campaign draft via RAG
-- [ ] Store recommendations in DB with source citations
-- [ ] API endpoint: `GET /api/v1/recommendations` (list all)
-- [ ] Batch scoring: score all products + generate recommendations
+- [x] Decision router (`services/decision/engine.py`): Score tier → action
+  - Safe → log only, skip
+  - Opportunity → `pricing_rag` → store Recommendation
+  - Critical → `marketing_rag` → store Recommendation
+- [x] Store recommendations in DB with source citations (uses existing `recommendations` table)
+- [x] API endpoint: `GET /api/v1/recommendations` (list all, filterable by type/status)
+- [x] Batch scoring script: `scripts/batch_score.py` (runnable via `uv run python scripts/batch_score.py`)
 
 **Backend Work**:
 ```
