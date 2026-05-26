@@ -1,156 +1,220 @@
-# Data Flow
+# Data Flow — CloudCamp SME Intelligence Platform
 
-> How data moves through system. Updated per phase as services built.
+## Overall Pipeline
 
-## Overview Flow
-
-```mermaid
-graph LR
-    subgraph Input
-        CSV[CSV Upload]
-        API[Platform APIs]
-        SCRAPE[Web Scraping]
-    end
-
-    subgraph Ingestion
-        PARSE[Parser + Validator]
-        NORM[Normalizer]
-    end
-
-    subgraph Storage
-        PG[(PostgreSQL)]
-        NEO[(Neo4j)]
-        VEC[(Vector Store)]
-        REDIS[(Redis)]
-    end
-
-    subgraph Processing
-        EMB[Vectorizer]
-        GRAPH[Graph Builder]
-        SCORE[Elasticity Scorer]
-        DECIDE[Decision Engine]
-    end
-
-    subgraph Output
-        PRAG[Pricing-RAG]
-        MRAG[Marketing-RAG]
-        NOTIFY[Notifications]
-        DASH[Dashboard]
-    end
-
-    CSV --> PARSE
-    API --> PARSE
-    PARSE --> NORM
-    NORM --> PG
-
-    SCRAPE --> PG
-    PG --> GRAPH
-    GRAPH --> NEO
-
-    PG --> EMB
-    EMB --> VEC
-
-    VEC --> SCORE
-    NEO --> SCORE
-    SCORE --> DECIDE
-
-    DECIDE -->|Safe| PG
-    DECIDE -->|Opportunity| PRAG
-    DECIDE -->|Critical| MRAG
-
-    PRAG --> NOTIFY
-    MRAG --> NOTIFY
-    NOTIFY --> DASH
+```
+Product Entry ──> PostgreSQL ──> Embeddings ──> pgvector
+                      │                            │
+Competitor Scraping ──┘                            │
+                      │                            │
+                      v                            v
+              Variance Scoring <──── Similarity Search
+                      │
+                      v
+              Decision Engine
+              ├── Safe: log only
+              ├── Opportunity: Pricing RAG ──> Approval Queue
+              └── Critical: Marketing RAG ──> Approval Queue
+                                                    │
+                                                    v
+                                            Owner Approves ──> Execute Action
+                                                    │
+                                                    v
+                                              Notifications
 ```
 
-## Phase 1: Ingestion Flow (Detail)
+## Flow 1: Product Ingestion
 
-```mermaid
-sequenceDiagram
-    actor SME as SME Owner
-    participant GW as API Gateway
-    participant ING as Ingest Service
-    participant DB as PostgreSQL
-
-    SME->>GW: POST /api/v1/inventory/upload (CSV)
-    GW->>GW: Validate JWT
-    GW->>ING: Forward file
-    ING->>ING: Parse CSV rows
-    ING->>ING: Validate schema
-    ING->>ING: Normalize (dedup SKUs)
-    
-    alt Valid rows
-        ING->>DB: INSERT products (batch)
-        ING->>DB: INSERT upload_log (success)
-    end
-    
-    alt Invalid rows
-        ING->>ING: Collect errors
-    end
-    
-    ING-->>GW: {inserted: N, errors: [...]}
-    GW-->>SME: Upload report
+```
+SME Owner
+    │
+    ├── Manual entry (admin dashboard form)
+    │   └── POST /api/products/ ──> validate (Pydantic) ──> INSERT products
+    │
+    └── CSV/Excel bulk import
+        └── POST /api/products/import
+            ──> parse file (pandas)
+            ──> validate schema + data types
+            ──> normalize (SKU dedup, price formatting)
+            ──> INSERT products (batch)
+            ──> INSERT upload_logs (success/error counts)
+            ──> return validation report to user
 ```
 
-## Phase 2: Scraping Flow (Detail)
+## Flow 2: Competitor Scraping
 
-> 🟡 To be populated when scraper-service built.
-
-```mermaid
-sequenceDiagram
-    participant SCHED as Scheduler
-    participant SCRAPE as Scraper
-    participant PLAT as Daraz/Pickaboo/Chaldal
-    participant DB as PostgreSQL
-    participant Q as Event Queue
-
-    SCHED->>SCRAPE: Trigger scrape job
-    SCRAPE->>DB: Fetch linked competitor URLs
-    
-    loop Each competitor product
-        SCRAPE->>PLAT: HTTP GET product page
-        PLAT-->>SCRAPE: HTML response
-        SCRAPE->>SCRAPE: Extract price, stock, seller
-        SCRAPE->>DB: INSERT price_snapshot
-        
-        alt Price changed > threshold
-            SCRAPE->>Q: Emit PRICE_CHANGED event
-        end
-    end
+```
+Celery Beat (every 6 hours)
+    │
+    v
+Scraper Service
+    ├── For each active platform (Daraz, Pickaboo, Chaldal):
+    │   ├── INSERT scrape_jobs (status: running)
+    │   ├── Fetch competitor product pages (httpx/BeautifulSoup)
+    │   ├── Extract: price, original_price, in_stock, seller
+    │   ├── INSERT price_snapshots
+    │   ├── UPDATE scrape_jobs (status: completed, products_scraped)
+    │   └── If price delta > threshold:
+    │       └── Emit PRICE_CHANGED event ──> trigger scoring
+    │
+    └── On error:
+        └── UPDATE scrape_jobs (status: failed, errors JSONB)
 ```
 
-## Phase 5-6: Scoring + Decision Flow (Detail)
+## Flow 3: Product Matching
 
-> 🟡 To be populated when scoring-service built.
+```
+New product added
+    │
+    v
+Matcher Service
+    ├── Fuzzy match product name against competitor listings
+    ├── Score match confidence (0.0 - 1.0)
+    ├── If confidence > 0.7:
+    │   └── INSERT competitor_products (is_verified: false)
+    └── Admin reviews matches in dashboard
+        └── UPDATE competitor_products (is_verified: true/delete)
+```
 
-```mermaid
-sequenceDiagram
-    participant Q as Event Queue
-    participant SCORE as Scoring Service
-    participant VEC as Vector Store
-    participant NEO as Neo4j
-    participant RAG as RAG Service
-    participant NOTIFY as Notification Service
-    participant DASH as Dashboard
+## Flow 4: Variance Scoring
 
-    Q->>SCORE: PRICE_CHANGED event
-    SCORE->>NEO: Get candidate SME products
-    SCORE->>VEC: Fetch embeddings (SME + market)
-    SCORE->>SCORE: Cosine similarity → variance %
-    
-    alt variance < 15%
-        SCORE->>SCORE: Log. No action.
-    end
-    
-    alt 15% <= variance <= 40%
-        SCORE->>RAG: Trigger Pricing-RAG
-        RAG-->>NOTIFY: Suggested price + reasoning
-        NOTIFY->>DASH: Push notification (WebSocket)
-    end
-    
-    alt variance > 40%
-        SCORE->>RAG: Trigger Marketing-RAG
-        RAG-->>NOTIFY: Campaign draft + explanation
-        NOTIFY->>DASH: Push critical alert (WebSocket)
-    end
+```
+PRICE_CHANGED event  OR  scheduled daily run
+    │
+    v
+Scoring Service
+    ├── Fetch product embeddings from pgvector
+    ├── Fetch competitor price vectors
+    ├── Cosine similarity: SME price vs market price
+    ├── Score = 0-100 (market variance percentage)
+    ├── Tier classification:
+    │   ├── <15%: safe
+    │   ├── 15-40%: opportunity
+    │   └── >40%: critical
+    ├── INSERT variance_scores
+    └── Route to Decision Engine
+```
+
+## Flow 5: RAG Recommendation Generation
+
+```
+Decision Engine trigger (opportunity/critical tier)
+    │
+    v
+RAG Engine
+    ├── 1. Retrieve: query pgvector for relevant context
+    │   ├── Product data, competitor prices, sales history
+    │   ├── Module-specific filtering (pricing vs marketing)
+    │   └── Top-k results (k=10)
+    │
+    ├── 2. Augment: build prompt with context
+    │   ├── System prompt (module-specific)
+    │   ├── Retrieved context
+    │   └── User query or trigger data
+    │
+    ├── 3. Generate: call Gemini (cycling) or Ollama fallback
+    │   ├── Try current model in rotation
+    │   ├── On rate limit: cycle to next model
+    │   ├── On all Gemini exhausted: fallback to Ollama
+    │   └── Parse structured JSON response
+    │
+    ├── INSERT recommendations (status: pending)
+    ├── INSERT approval_queue
+    └── INSERT notifications ──> WebSocket push to admin
+```
+
+## Flow 6: Approval Workflow
+
+```
+Owner opens /dashboard/approvals
+    │
+    v
+View pending items (sorted by priority, then created_at)
+    │
+    ├── Approve
+    │   ├── UPDATE approval_queue (status: approved)
+    │   ├── Execute action (update price / create campaign / etc.)
+    │   └── Log decision (decided_by, decided_at, notes)
+    │
+    ├── Reject
+    │   ├── UPDATE approval_queue (status: rejected)
+    │   └── Log reason
+    │
+    ├── Edit & Approve
+    │   ├── Owner modifies suggestion payload
+    │   ├── UPDATE approval_queue (status: edited, edited_payload)
+    │   └── Execute modified action
+    │
+    └── Schedule
+        ├── Owner sets execution date
+        ├── UPDATE approval_queue (status: scheduled)
+        └── Celery task executes at scheduled time
+```
+
+## Flow 7: Customer Service Chat
+
+```
+Customer opens chat widget on public site
+    │
+    v
+POST /api/chat/start ──> INSERT chat_conversations
+    │
+    v
+Customer sends message
+    │
+    v
+POST /api/chat/{id}/message
+    ├── INSERT chat_messages (role: customer)
+    ├── Intent classification (Gemini)
+    │   ├── product_question ──> RAG with product context
+    │   ├── policy_question ──> RAG with policy context
+    │   ├── comparison ──> RAG with comparison data
+    │   ├── complaint ──> check known issues ──> attempt resolution
+    │   └── unknown ──> offer escalation
+    ├── Generate response (sandboxed RAG - products + policies only)
+    ├── INSERT chat_messages (role: ai)
+    └── If confidence < 0.7:
+        └── Offer "connect with a human" option
+            └── POST /api/chat/{id}/escalate
+                ├── UPDATE chat_conversations (status: escalated)
+                └── Notify admin
+```
+
+## Flow 8: Analytics Events
+
+```
+User action on public site (page view, product view, search, cart, purchase)
+    │
+    v
+POST /api/analytics/event
+    ├── Rate limit check (30 req/min per IP)
+    ├── INSERT analytics_events (event_type, product_id, session_id, metadata)
+    └── UPDATE products.view_count (for product_view events, debounced)
+
+Admin views /dashboard/analytics
+    │
+    v
+GET /api/analytics/dashboard
+    ├── Aggregate queries on analytics_events
+    ├── Group by: time period, product, event_type
+    ├── Calculate: conversion rate, popular products, traffic sources
+    └── Return pre-computed summaries (cached in Redis, 60s TTL)
+```
+
+## Flow 9: Order Processing
+
+```
+Customer checkout
+    │
+    v
+POST /api/orders/
+    ├── Validate cart items (stock available, prices current)
+    ├── INSERT orders + order_items
+    ├── UPDATE products.stock_qty (decrement)
+    ├── UPDATE products.sales_count (increment)
+    ├── INSERT financial_records (type: revenue)
+    ├── INSERT financial_records (type: cost, from order_items.cost_price)
+    ├── UPDATE customers (total_orders, lifetime_value, last_purchase_at)
+    ├── Auto-segment customer (based on updated totals)
+    └── INSERT analytics_events (type: purchase)
 ```

@@ -1,231 +1,86 @@
-# Feature Specification
+# Feature Specification — CloudCamp SME Intelligence Platform
 
-> Each feature maps to a Phase in IMPLEMENTATION_ROADMAP.md. Acceptance criteria define "done."
+## Overview
 
----
+AI-powered all-in-one dashboard for Bangladeshi SMEs. Two surfaces: public customer storefront + admin business dashboard. AI recommends, human decides.
 
-## F1: Inventory Ingestion
+## User Roles
 
-**Phase**: 1  
-**Service**: ingest-service  
+| Role | Access | Description |
+|------|--------|-------------|
+| Owner | Full admin | Business owner. Approves AI suggestions, manages settings |
+| Staff | Limited admin | Manages products, views analytics. Cannot approve financial changes |
+| Viewer | Read-only admin | Views reports and analytics |
+| Customer | Public site | Browses products, uses chatbot, places orders |
 
-**User Story**: SME owner uploads CSV/Excel of current inventory → system validates, normalizes, stores in shop DB.
+## F1: Product Management
 
-**Inputs**:
-- CSV/Excel file (columns: product_name, sku, category, price, stock_qty, description)
-- Shop ID (from auth context)
+**Admin can:** add/edit/delete/archive products, upload images (Supabase Storage), assign categories, set price/cost/previous price, set stock quantity, set expiry/shelf-life date, add comparison data and tags, CSV/Excel bulk import with validation report.
 
-**Outputs**:
-- Normalized product records in PostgreSQL
-- Validation report (rejected rows + reasons)
+**Acceptance:** upload endpoint accepts <10MB files, validates schema, returns line-by-line errors, stores timestamp. Product CRUD fully functional with image gallery support.
 
-**Acceptance Criteria**:
-- [ ] Upload endpoint accepts CSV/Excel up to 10MB
-- [ ] Validates required columns exist
-- [ ] Rejects malformed rows, returns line-by-line error report
-- [ ] Deduplicates by SKU within same shop
-- [ ] Stores normalized records with `created_at`, `updated_at` timestamps
+## F2: Public Storefront
 
----
+Product catalog with search and filters, product detail pages with images/description/price/availability, category navigation with hierarchical breadcrumbs, product comparison (2-4 products side-by-side), shopping cart and checkout flow, customer account with order history.
 
-## F2: Competitor Linking
+**Acceptance:** SSR pages indexed by search engines, sub-second page loads, mobile-responsive.
 
-**Phase**: 2  
-**Service**: scraper-service  
+## F3: Customer Service AI
 
-**User Story**: After inventory upload, system auto-discovers matching products on Daraz/Pickaboo/Chaldal and links them.
+Public chatbot available on all storefront pages. Answers product questions, compares products, explains policies. Sandboxed: can only access product catalog and published policies. Never accesses admin data, financials, or other customers' PII. Escalates unknown issues to admin. Logs all conversations to admin dashboard.
 
-**Inputs**:
-- Product names + categories from shop inventory
-- Platform configs (scraping targets)
+**Acceptance:** chatbot responds in <3s, confidence-based escalation (threshold <0.7), conversation visible in admin, sandbox verified by test.
 
-**Outputs**:
-- Competitor product links stored in `competitor_products` table
-- Match confidence score per link
+## F4: AI Business Assistant
 
-**Acceptance Criteria**:
-- [ ] Fuzzy-match shop products to competitor listings (>70% similarity threshold)
-- [ ] Store competitor: platform, url, price, seller, last_scraped
-- [ ] Manual override: user can confirm/reject auto-matches from dashboard
-- [ ] Scraping respects rate limits (configurable per platform)
+Admin-facing RAG-powered Q&A. Can answer: which products sold most, what to stock up on, near-expiry products, offer suggestions, customer targeting, profit estimates, high-view-low-sale products. Full access to all shop data.
 
----
+**Acceptance:** answers cite specific products/numbers/dates, responds within 5s, handles ambiguous questions gracefully.
 
-## F3: Market Scraping Pipeline
+## F5: Analytics Engine
 
-**Phase**: 2  
-**Service**: scraper-service  
+Tracks: product views, sales trends, conversion rates, customer behavior, popular/low-performing products, traffic sources. Dashboard with date range picker, charts, KPI cards.
 
-**User Story**: System periodically scrapes linked competitor products for price/stock changes.
+**Acceptance:** events tracked via `analytics_events` table, dashboard loads in <2s, data refreshes within 1 minute.
 
-**Inputs**:
-- Linked competitor URLs from DB
-- Cron schedule (configurable, default: every 6 hours)
+## F6: Inventory Management
 
-**Outputs**:
-- Price history records in `price_snapshots` table
-- Change-detection events pushed to scoring pipeline
+Monitors: stock levels, low-stock alerts, overstock detection, expiry/shelf-life tracking. AI suggests: reorder quantities, discount for expiring items, dead stock actions.
 
-**Acceptance Criteria**:
-- [ ] Scheduled scraping via Celery/APScheduler
-- [ ] Handles anti-bot measures (proxy rotation, user-agent cycling)
-- [ ] Stores price + availability per scrape
-- [ ] Emits `PRICE_CHANGED` event when delta > configurable threshold
+**Acceptance:** daily automated analysis via Celery, suggestions routed to approval queue, expiry alerts 30 days before.
 
----
+## F7: Competitor Intelligence
 
-## F4: Market Vectorization
+Auto-discovers matching products on Daraz/Pickaboo/Chaldal. Fuzzy-matches shop products (>70% confidence). Tracks competitor prices on schedule (every 6h). Calculates market variance scores (0-100, tiers: safe/opportunity/critical).
 
-**Phase**: 3  
-**Service**: vector-service  
+**Acceptance:** scraper handles rate limits, price change events emitted, variance scores updated within 1 hour of scrape.
 
-**User Story**: System converts raw market data into vector embeddings capturing semantic market meaning.
+## F8: Pricing Engine
 
-**Inputs**:
-- Sales time-series data
-- Competitor price snapshots
-- Demand signals (search trends, stock levels)
+Competitor price comparison, cost + margin analysis, historical price elasticity, demand-based pricing suggestions. Variance scoring integration (safe/opportunity/critical tiers). Impact simulation before applying changes.
 
-**Outputs**:
-- Market state vector **S ∈ ℝⁿ** stored in vector DB
-- Per-product embedding updated on each scrape cycle
+**Acceptance:** suggestions include expected impact on sales/margin, warnings when discount reduces profit below threshold.
 
-**Acceptance Criteria**:
-- [ ] Prophet/XGBoost model trained on sales history
-- [ ] Generates n-dimensional embedding per product-market pair
-- [ ] Embeddings stored in pgvector or Qdrant
-- [ ] Batch + incremental update modes
+## F9: Marketing Engine
 
----
+AI-generated campaign suggestions: discounts, bundles, targeted promotions. Marketing copy generation for email, SMS, social media. Campaign performance tracking (impressions, clicks, conversions, revenue).
 
-## F5: Knowledge Graph Construction
+**Acceptance:** campaigns flow through approval queue, copy generated in <10s, performance tracked post-launch.
 
-**Phase**: 4  
-**Service**: graph-service  
+## F10: Accounting/Finance
 
-**User Story**: Products, competitors, and demand signals mapped as graph relationships for fast candidate retrieval.
+Revenue/cost tracking from orders. Product-level and campaign-level profitability. Monthly income estimation. BD tax estimates (VAT 15%, supplementary duty). Manual expense entry.
 
-**Inputs**:
-- Product catalog
-- Competitor links
-- Category taxonomy
+**Acceptance:** all outputs labeled ESTIMATES. Auto-generated financial records from orders. Downloadable reports.
 
-**Outputs**:
-- Neo4j graph with nodes: Product, Competitor, Category, Platform
-- Edges: COMPETES_WITH, SIMILAR_TO, SOLD_ON, TRENDING_IN
+## F11: Admin Approval System
 
-**Acceptance Criteria**:
-- [ ] Graph populated from PostgreSQL product + competitor data
-- [ ] Candidate retrieval: given a competitor price change, return all affected SME products in <100ms
-- [ ] Graph updates incrementally (no full rebuild per cycle)
+AI suggestions queued with status: pending -> approved/rejected/edited/scheduled/expired. Owner reviews with full context. Audit trail for every decision.
 
----
+**Acceptance:** notification on new pending item, one-click approve/reject, edit-and-approve flow, scheduled execution via Celery.
 
-## F6: Elasticity Scoring
+## F12: Customer Management
 
-**Phase**: 5  
-**Service**: scoring-service  
+Customer profiles with purchase history, behavioral preferences, support history. Segments: new, repeat, high_value, at_risk, churned. Lifetime value estimates.
 
-**User Story**: System calculates market variance score (0-100%) for each product using cosine similarity.
-
-**Inputs**:
-- SME price vector
-- Market price vector (from competitors + trends)
-
-**Outputs**:
-- Variance score per product
-- Tier classification: Safe / Opportunity / Critical
-
-**Acceptance Criteria**:
-- [ ] Cosine similarity formula implemented and unit-tested
-- [ ] Score normalized to 0-100%
-- [ ] Tier thresholds configurable (default: 15%, 40%)
-- [ ] Batch scoring across full inventory completes in <30s for 10K products
-
----
-
-## F7: Decision Engine + Notifications
-
-**Phase**: 6  
-**Service**: scoring-service + notification-service  
-
-**User Story**: Based on variance tier, system triggers appropriate action pipeline.
-
-**Decision Matrix**:
-
-| Tier | Variance | Action |
-|------|----------|--------|
-| Safe | <15% | Log only. No notification |
-| Opportunity | 15-40% | Push notification + suggested price + competitor data |
-| Critical | >40% | Generate campaign template + pricing recommendation |
-
-**Acceptance Criteria**:
-- [ ] Safe zone: scores logged, no user-facing action
-- [ ] Opportunity zone: WebSocket push to dashboard + email digest
-- [ ] Critical zone: triggers RAG pipeline, stores generated content
-- [ ] Notification history persisted for audit trail
-
----
-
-## F8: RAG Integration
-
-**Phase**: 7  
-**Service**: rag-service  
-
-**User Story**: AI generates human-readable pricing strategies and marketing campaigns from market data.
-
-**Sub-features**:
-
-### F8a: Pricing-RAG
-- **Trigger**: Opportunity zone score
-- **Retrieves**: Competitor margins, shipping costs, stock levels, sales velocity
-- **Generates**: Suggested price + reasoning + competitor comparison chart data
-
-### F8b: Marketing-RAG
-- **Trigger**: Critical trend score
-- **Retrieves**: Social media trends, ad templates, audience sentiment, product descriptions
-- **Generates**: Campaign draft (headline, body, CTA, target audience) + conversion explanation
-
-**Acceptance Criteria**:
-- [ ] RAG pipeline: Retrieve → Augment prompt → LLM Generate
-- [ ] LLM provider configurable (OpenAI / local model)
-- [ ] Generated content stored with source citations
-- [ ] User can edit generated content before publishing
-
----
-
-## F9: Dashboard
-
-**Phase**: 8  
-**Service**: Frontend (React)  
-
-**User Story**: SME owner views market intelligence, manages pricing, reviews campaigns from single interface.
-
-**Views**:
-1. **Overview**: Market health summary, active alerts count, inventory stats
-2. **Pricing Panel**: Steam-chart style price history, competitor overlay, suggested prices
-3. **Campaign Builder**: AI-generated drafts, edit interface, launch controls
-4. **Notifications**: Alert timeline with action buttons
-5. **Inventory**: Product list with search, filter, bulk actions
-6. **Settings**: Scraping config, threshold tuning, API keys
-
-**Acceptance Criteria**:
-- [ ] Responsive layout (desktop-first, mobile-friendly)
-- [ ] Real-time updates via WebSocket
-- [ ] Interactive price charts (Recharts or Chart.js)
-- [ ] Campaign preview with mock ad rendering
-
----
-
-## F10: Campaign Launcher
-
-**Phase**: 9  
-**Service**: rag-service + external APIs  
-
-**User Story**: User reviews AI-generated campaign, edits if needed, launches to ad platforms.
-
-**Acceptance Criteria**:
-- [ ] Campaign template editable in-dashboard
-- [ ] Export to common formats (image + copy)
-- [ ] Integration hooks for future ad platform APIs
-- [ ] Launch audit log with timestamp + user approval
+**Acceptance:** auto-segmentation based on purchase frequency/recency/value, profiles link to orders and chat history.
