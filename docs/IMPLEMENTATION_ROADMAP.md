@@ -1,5 +1,13 @@
 # Implementation Roadmap — CloudCamp SME Intelligence Platform
 
+## Status Audit
+
+- **Audit date:** 2026-05-26
+- **Completion standard:** Strict only. Mark an item complete only when behavior is implemented; scaffolds and placeholder routes do not count.
+- **Current backend status:** `backend/` is currently untracked and contains scaffolded code beyond the checked items.
+- **Note:** Backend routes exist for many future modules, but route handlers that return `"Not implemented"` are not counted as implemented.
+- **Schema count note:** `database/schema.sql` currently defines 23 tables. Model and migration completion is measured against those schema-defined tables.
+
 ## Phase Summary
 
 | Phase | Duration | Focus | Key Deliverables |
@@ -11,10 +19,10 @@
 ## Phase 1: Foundation + MVP (Weeks 1-6)
 
 ### Week 1: Project Bootstrap
-- [ ] FastAPI app skeleton (`main.py`, `config.py`, `deps.py`)
-- [ ] SQLAlchemy models for all 28 tables
-- [ ] Alembic migration setup + initial migration
-- [ ] Supabase Auth integration (register, login, role middleware)
+- [x] FastAPI app skeleton (`main.py`, `config.py`, `deps.py`)
+- [x] SQLAlchemy models for all schema-defined tables (23 tables)
+- [x] Alembic migration setup + initial migration
+- [x] Supabase Auth integration (register, login, role middleware)
 - [ ] Next.js app with Tailwind + shadcn/ui
 - [ ] Middleware for domain routing (public vs admin)
 - [ ] Supabase client setup in frontend
@@ -34,7 +42,7 @@
 - [ ] Responsive layout for mobile
 
 ### Week 4: RAG Engine
-- [ ] Gemini model cycling (`model_pool.py`)
+- [x] Gemini model cycling (`model_pool.py`)
 - [ ] Embedding generation (`embedder.py`)
 - [ ] pgvector similarity search (`retriever.py`)
 - [ ] LLM generation with fallback (`generator.py`)

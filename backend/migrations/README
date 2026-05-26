@@ -1,0 +1,8 @@
+Alembic migrations for the CloudCamp backend.
+
+Run from the repository root:
+
+    backend\.venv\Scripts\alembic.exe upgrade head
+
+The migration environment reads DATABASE_URL from the process environment first,
+then from backend/.env.

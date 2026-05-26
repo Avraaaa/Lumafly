@@ -1,0 +1,48 @@
+from pydantic_settings import BaseSettings
+from functools import lru_cache
+from pathlib import Path
+
+
+BACKEND_DIR = Path(__file__).resolve().parent
+
+
+class Settings(BaseSettings):
+    database_url: str
+    secret_key: str = "changeme"
+    algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
+
+    gemini_api_key: str = ""
+    ollama_base_url: str = "http://localhost:11434"
+
+    redis_url: str = "redis://localhost:6379/0"
+
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    supabase_service_role_key: str = ""
+
+    cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3001"]
+
+    embedding_dimension: int = 256
+    rag_top_k: int = 10
+    rag_rate_limit: int = 20
+
+    generation_models: list[str] = [
+        "gemini-2.5-flash-lite-preview",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-1.5-flash",
+        "gemini-2.5-flash",
+        "gemini-2.0-flash-lite",
+    ]
+    embedding_models: list[str] = [
+        "gemini-embedding-exp-03-07",
+        "text-embedding-004",
+    ]
+
+    model_config = {"env_file": BACKEND_DIR / ".env", "env_file_encoding": "utf-8"}
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
