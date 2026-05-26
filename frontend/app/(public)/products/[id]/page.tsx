@@ -9,6 +9,9 @@ import {
   getCatalogProduct,
   getPublicImageUrl,
 } from "../../catalog-data";
+import { TrackProductView } from "@/components/analytics/TrackProductView";
+
+const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +60,7 @@ export default async function ProductDetailPage({
 
   return (
     <article className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      {SHOP_ID && <TrackProductView shopId={SHOP_ID} productId={product.id} />}
       <nav className="mb-6 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <Link href="/" className="hover:text-foreground">
           Catalog

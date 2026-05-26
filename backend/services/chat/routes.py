@@ -1,41 +1,274 @@
+import uuid
+from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.deps import get_db, require_role
+from backend.models.chat import ChatConversation, ChatMessage
+from backend.models.shop import User
+from backend.rag.engine import EmbeddingUnavailableError, RAGEngine
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 
-@router.post("/start")
-async def start_chat_session():
-    """Start a new chat conversation session."""
-    return {"message": "Not implemented"}
+class StartChatRequest(BaseModel):
+    shop_id: UUID
+    session_id: Optional[str] = None
 
 
-@router.post("/{conversation_id}/message")
-async def send_message(conversation_id: UUID):
-    """Send a message in an existing conversation."""
-    return {"message": "Not implemented"}
+class StartChatResponse(BaseModel):
+    conversation_id: UUID
+    session_id: str
+
+
+class SendMessageRequest(BaseModel):
+    content: str
+
+
+class MessageOut(BaseModel):
+    id: UUID
+    role: str
+    content: str
+    created_at: str
+
+
+class SendMessageResponse(BaseModel):
+    conversation_id: UUID
+    user_message: MessageOut
+    ai_message: MessageOut
+
+
+@router.post("/start", response_model=StartChatResponse)
+async def start_chat_session(
+    body: StartChatRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Start a new customer chat session for a specific shop (no auth required)."""
+    session_id = body.session_id or str(uuid.uuid4())
+    conversation = ChatConversation(
+        shop_id=body.shop_id,
+        session_id=session_id,
+        status="active",
+    )
+    db.add(conversation)
+    await db.flush()
+    return StartChatResponse(conversation_id=conversation.id, session_id=session_id)
+
+
+@router.post("/{conversation_id}/message", response_model=SendMessageResponse)
+async def send_message(
+    conversation_id: UUID,
+    body: SendMessageRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Send a customer message and receive an AI response (no auth required)."""
+    result = await db.execute(
+        select(ChatConversation).where(ChatConversation.id == conversation_id)
+    )
+    conversation = result.scalar_one_or_none()
+    if conversation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    if conversation.status != "active":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Conversation is no longer active")
+
+    # Persist customer message first
+    customer_msg = ChatMessage(
+        conversation_id=conversation_id,
+        role="customer",
+        content=body.content,
+    )
+    db.add(customer_msg)
+    await db.flush()
+
+    # Run RAG sandboxed to this shop with customer-service tone
+    engine = RAGEngine(db)
+    try:
+        rag_result = await engine.query(
+            body.content,
+            shop_id=conversation.shop_id,
+            customer_mode=True,
+        )
+        ai_content = rag_result["answer"]
+    except EmbeddingUnavailableError:
+        ai_content = "Sorry, I'm having trouble answering right now. Please try again shortly."
+
+    # Persist AI reply
+    ai_msg = ChatMessage(
+        conversation_id=conversation_id,
+        role="ai",
+        content=ai_content,
+    )
+    db.add(ai_msg)
+    await db.flush()
+
+    def _fmt(msg: ChatMessage) -> MessageOut:
+        return MessageOut(
+            id=msg.id,
+            role=msg.role,
+            content=msg.content,
+            created_at=msg.created_at.isoformat(),
+        )
+
+    return SendMessageResponse(
+        conversation_id=conversation_id,
+        user_message=_fmt(customer_msg),
+        ai_message=_fmt(ai_msg),
+    )
 
 
 @router.get("/{conversation_id}/history")
-async def get_conversation_history(conversation_id: UUID):
-    """Retrieve the full message history for a conversation."""
-    return {"message": "Not implemented"}
+async def get_conversation_history(
+    conversation_id: UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    """Retrieve the full message history for a conversation (no auth required)."""
+    result = await db.execute(
+        select(ChatConversation).where(ChatConversation.id == conversation_id)
+    )
+    conversation = result.scalar_one_or_none()
+    if conversation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+
+    msgs_result = await db.execute(
+        select(ChatMessage)
+        .where(ChatMessage.conversation_id == conversation_id)
+        .order_by(ChatMessage.created_at)
+    )
+    messages = msgs_result.scalars().all()
+
+    return {
+        "conversation_id": str(conversation_id),
+        "status": conversation.status,
+        "messages": [
+            {
+                "id": str(m.id),
+                "role": m.role,
+                "content": m.content,
+                "created_at": m.created_at.isoformat(),
+            }
+            for m in messages
+        ],
+    }
 
 
 @router.post("/{conversation_id}/escalate")
-async def escalate_conversation(conversation_id: UUID):
-    """Escalate a conversation to a human admin."""
-    return {"message": "Not implemented"}
+async def escalate_conversation(
+    conversation_id: UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    """Mark a conversation as escalated for human review."""
+    result = await db.execute(
+        select(ChatConversation).where(ChatConversation.id == conversation_id)
+    )
+    conversation = result.scalar_one_or_none()
+    if conversation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    conversation.status = "escalated"
+    return {"status": "escalated", "conversation_id": str(conversation_id)}
 
 
 @router.get("/admin/conversations")
-async def list_admin_conversations():
-    """List all chat conversations (admin view)."""
-    return {"message": "Not implemented"}
+async def list_admin_conversations(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff")),
+):
+    """List all conversations for the caller's shop (admin)."""
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+
+    result = await db.execute(
+        select(ChatConversation)
+        .where(ChatConversation.shop_id == user.shop_id)
+        .order_by(ChatConversation.created_at.desc())
+    )
+    conversations = result.scalars().all()
+
+    return {
+        "items": [
+            {
+                "id": str(c.id),
+                "shop_id": str(c.shop_id),
+                "session_id": c.session_id,
+                "status": c.status,
+                "created_at": c.created_at.isoformat(),
+            }
+            for c in conversations
+        ]
+    }
+
+
+@router.get("/admin/conversations/{conversation_id}")
+async def get_admin_conversation(
+    conversation_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff")),
+):
+    """Get a specific conversation with its messages (admin)."""
+    result = await db.execute(
+        select(ChatConversation).where(ChatConversation.id == conversation_id)
+    )
+    conversation = result.scalar_one_or_none()
+    if conversation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    if user.shop_id and conversation.shop_id != user.shop_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot view conversations from other shops")
+
+    msgs_result = await db.execute(
+        select(ChatMessage)
+        .where(ChatMessage.conversation_id == conversation_id)
+        .order_by(ChatMessage.created_at)
+    )
+    messages = msgs_result.scalars().all()
+
+    return {
+        "id": str(conversation.id),
+        "shop_id": str(conversation.shop_id),
+        "session_id": conversation.session_id,
+        "status": conversation.status,
+        "created_at": conversation.created_at.isoformat(),
+        "messages": [
+            {
+                "id": str(m.id),
+                "role": m.role,
+                "content": m.content,
+                "created_at": m.created_at.isoformat(),
+            }
+            for m in messages
+        ],
+    }
 
 
 @router.post("/admin/{conversation_id}/reply")
-async def admin_reply(conversation_id: UUID):
-    """Send an admin reply to a conversation."""
-    return {"message": "Not implemented"}
+async def admin_reply(
+    conversation_id: UUID,
+    body: SendMessageRequest,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff")),
+):
+    """Send an admin message into a conversation."""
+    result = await db.execute(
+        select(ChatConversation).where(ChatConversation.id == conversation_id)
+    )
+    conversation = result.scalar_one_or_none()
+    if conversation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    if user.shop_id and conversation.shop_id != user.shop_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot reply to conversations from other shops")
+
+    msg = ChatMessage(
+        conversation_id=conversation_id,
+        role="admin",
+        content=body.content,
+    )
+    db.add(msg)
+    await db.flush()
+    return {
+        "id": str(msg.id),
+        "role": msg.role,
+        "content": msg.content,
+        "created_at": msg.created_at.isoformat(),
+    }

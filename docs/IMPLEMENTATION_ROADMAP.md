@@ -49,16 +49,16 @@
 - [x] Product catalog embedding pipeline (`/api/ai/embed-products`)
 
 ### Week 5: AI Features
-- [ ] Business assistant RAG chain + admin UI
-- [ ] Customer service chatbot RAG chain (sandboxed)
-- [ ] Chat widget on public site
-- [ ] Conversation persistence + admin chat viewer
+- [x] Business assistant RAG chain + admin UI
+- [x] Customer service chatbot RAG chain (sandboxed)
+- [x] Chat widget on public site
+- [x] Conversation persistence + admin chat viewer
 
 ### Week 6: Analytics + Approval Queue
-- [ ] Analytics event tracking (product views, searches)
-- [ ] Dashboard overview with KPI cards
-- [ ] Approval queue backend + UI
-- [ ] Notification system (WebSocket)
+- [x] Analytics event tracking (product views, searches)
+- [x] Dashboard overview with KPI cards
+- [x] Approval queue backend + UI
+- [x] Notification system (WebSocket)
 
 **Phase 1 Exit Criteria:** Owner can register, add products, see them on public site, ask AI questions, customer can browse and chat with bot, analytics tracking live, approval queue functional.
 

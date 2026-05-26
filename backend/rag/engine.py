@@ -124,7 +124,7 @@ class RAGEngine:
         result = await self._db.execute(sql, params)
         return [dict(row) for row in result.mappings().all()]
 
-    async def generate(self, prompt: str, context: list[dict[str, Any]]) -> tuple[str, str]:
+    async def generate(self, prompt: str, context: list[dict[str, Any]], *, customer_mode: bool = False) -> tuple[str, str]:
         """Generate an answer given a question and retrieved context.
 
         Returns:
@@ -149,14 +149,24 @@ class RAGEngine:
                 lines.append(line)
             context_block = "\n".join(lines)
 
-        full_prompt = (
-            "You are a business advisor for a Bangladeshi SME shop owner.\n"
-            "Use the following product catalog context to answer the question.\n"
-            "If the context does not contain enough information, say so clearly.\n\n"
-            f"Product Catalog:\n{context_block}\n\n"
-            f"Question: {prompt}\n\n"
-            "Answer in clear, actionable language:"
-        )
+        if customer_mode:
+            full_prompt = (
+                "You are a helpful customer service assistant for a shop.\n"
+                "Use the product catalog below to answer the customer's question.\n"
+                "Be friendly and concise. If a product is not in the catalog, say it's not available.\n\n"
+                f"Available Products:\n{context_block}\n\n"
+                f"Customer Question: {prompt}\n\n"
+                "Answer:"
+            )
+        else:
+            full_prompt = (
+                "You are a business advisor for a Bangladeshi SME shop owner.\n"
+                "Use the following product catalog context to answer the question.\n"
+                "If the context does not contain enough information, say so clearly.\n\n"
+                f"Product Catalog:\n{context_block}\n\n"
+                f"Question: {prompt}\n\n"
+                "Answer in clear, actionable language:"
+            )
 
         model_name = self._pool.next_generation_model()
         if model_name == FALLBACK_MODEL:
@@ -188,11 +198,12 @@ class RAGEngine:
         *,
         top_k: int | None = None,
         shop_id: UUID | None = None,
+        customer_mode: bool = False,
     ) -> dict[str, Any]:
         """End-to-end RAG query: embed -> retrieve -> generate."""
         embedding = await self.embed_text(question)
         context = await self.retrieve(embedding, top_k=top_k, shop_id=shop_id)
-        answer, model_used = await self.generate(question, context)
+        answer, model_used = await self.generate(question, context, customer_mode=customer_mode)
         return {
             "answer": answer,
             "sources": [row["id"] for row in context],
