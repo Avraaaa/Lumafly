@@ -23,9 +23,9 @@
 - [x] SQLAlchemy models for all schema-defined tables (23 tables)
 - [x] Alembic migration setup + initial migration
 - [x] Supabase Auth integration (register, login, role middleware)
-- [ ] Next.js app with Tailwind + shadcn/ui
-- [ ] Middleware for domain routing (public vs admin)
-- [ ] Supabase client setup in frontend
+- [x] Next.js app with Tailwind + shadcn/ui
+- [x] Middleware for domain routing (public vs admin)
+- [x] Supabase client setup in frontend
 
 ### Week 2: Product Management
 - [ ] Product CRUD endpoints + admin UI
