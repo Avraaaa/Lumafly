@@ -28,11 +28,11 @@
 - [x] Supabase client setup in frontend
 
 ### Week 2: Product Management
-- [ ] Product CRUD endpoints + admin UI
-- [ ] Category management
-- [ ] Image upload via Supabase Storage
-- [ ] CSV/Excel bulk import with validation
-- [ ] Product list/detail pages in admin dashboard
+- [x] Product CRUD endpoints + admin UI
+- [x] Category management
+- [x] Image upload via Supabase Storage
+- [x] CSV/Excel bulk import with validation
+- [x] Product list/detail pages in admin dashboard
 
 ### Week 3: Public Storefront
 - [ ] Product catalog with SSR (Next.js)
