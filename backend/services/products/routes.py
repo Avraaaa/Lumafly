@@ -431,10 +431,22 @@ async def upload_product_image(
     if not (await db.execute(prod_stmt)).scalar_one_or_none():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
 
+    # Reject users not linked to a shop — prevents "None/..." prefix bypass.
+    if current_user.shop_id is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User account is not linked to a shop")
+
     # Validate storage path matches convention {shop_id}/{product_id}/...
     expected_prefix = f"{current_user.shop_id}/{product_id}/"
     if not data.storage_path.startswith(expected_prefix):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid storage path convention")
+
+    # Unset other primaries BEFORE staging the new row so autoflush cannot clobber it.
+    if data.is_primary:
+        await db.execute(
+            update(ProductImage)
+            .where(ProductImage.product_id == product_id)
+            .values(is_primary=False)
+        )
 
     new_img = ProductImage(
         product_id=product_id,
@@ -444,16 +456,6 @@ async def upload_product_image(
         is_primary=data.is_primary,
     )
     db.add(new_img)
-    
-    # If this is set as primary, unset other primary images
-    if data.is_primary:
-        update_stmt = (
-            update(ProductImage)
-            .where(ProductImage.product_id == product_id)
-            .values(is_primary=False)
-        )
-        await db.execute(update_stmt)
-
     await db.commit()
     await db.refresh(new_img)
     return new_img

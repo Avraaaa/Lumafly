@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, text
+from sqlalchemy import DateTime, ForeignKey, Index, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,6 +12,7 @@ from backend.models.base import Base, UUIDPrimaryKey, Vector
 class MarketEmbedding(Base, UUIDPrimaryKey):
     __tablename__ = "market_embeddings"
     __table_args__ = (
+        UniqueConstraint("product_id", name="uq_market_embeddings_product_id"),
         Index(
             "idx_market_embeddings_vector",
             "embedding",

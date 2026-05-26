@@ -4,14 +4,14 @@ import asyncio
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.deps import get_db, get_current_user, require_role
 from backend.models.shop import User
-from backend.rag.engine import RAGEngine, get_model_pool
+from backend.rag.engine import EmbeddingUnavailableError, RAGEngine, get_model_pool
 from backend.rag.model_pool import FALLBACK_MODEL
 
 logger = logging.getLogger(__name__)
@@ -36,11 +36,20 @@ async def ask_business_question(
     user: User = Depends(get_current_user),
 ):
     """Ask a free-form business question answered via RAG pipeline."""
+    shop_id = body.shop_id or user.shop_id
+    if not shop_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No shop context available — provide shop_id or ensure your account is linked to a shop",
+        )
     engine = RAGEngine(db)
-    result = await engine.query(
-        body.question,
-        shop_id=body.shop_id or user.shop_id,
-    )
+    try:
+        result = await engine.query(body.question, shop_id=shop_id)
+    except EmbeddingUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Embedding service temporarily unavailable: {exc}",
+        ) from exc
     return AskResponse(**result)
 
 
@@ -51,10 +60,13 @@ async def trigger_embedding_pipeline(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_role("owner", "staff")),
 ):
-    """Embed all un-embedded active products for a shop into market_embeddings."""
-    target_shop = shop_id or user.shop_id
+    """Embed all un-embedded active products for the caller's shop into market_embeddings."""
+    target_shop = user.shop_id
     if not target_shop:
-        raise HTTPException(status_code=400, detail="No shop_id available")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User account is not linked to a shop")
+    # Reject if an explicit shop_id was supplied but doesn't match the caller's shop.
+    if shop_id and shop_id != target_shop:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot trigger embedding for another shop")
     background_tasks.add_task(_run_embedding_pipeline, target_shop)
     return {"status": "started", "shop_id": str(target_shop)}
 
@@ -119,7 +131,11 @@ async def _run_embedding_pipeline(shop_id: UUID) -> None:
                                 (id, product_id, embedding, model_version, computed_at)
                             VALUES
                                 (uuid_generate_v4(), :product_id::uuid, CAST(:embedding AS vector), :model_version, NOW())
-                            ON CONFLICT DO NOTHING
+                            ON CONFLICT ON CONSTRAINT uq_market_embeddings_product_id
+                            DO UPDATE SET
+                                embedding = EXCLUDED.embedding,
+                                model_version = EXCLUDED.model_version,
+                                computed_at = EXCLUDED.computed_at
                         """),
                         {
                             "product_id": product["id"],
