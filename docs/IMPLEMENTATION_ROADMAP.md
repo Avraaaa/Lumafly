@@ -35,18 +35,18 @@
 - [x] Product list/detail pages in admin dashboard
 
 ### Week 3: Public Storefront
-- [ ] Product catalog with SSR (Next.js)
-- [ ] Product detail pages with images
-- [ ] Search with text filtering
-- [ ] Category navigation with breadcrumbs
-- [ ] Responsive layout for mobile
+- [x] Product catalog with SSR (Next.js)
+- [x] Product detail pages with images
+- [x] Search with text filtering
+- [x] Category navigation with breadcrumbs
+- [x] Responsive layout for mobile
 
 ### Week 4: RAG Engine
 - [x] Gemini model cycling (`model_pool.py`)
-- [ ] Embedding generation (`embedder.py`)
-- [ ] pgvector similarity search (`retriever.py`)
-- [ ] LLM generation with fallback (`generator.py`)
-- [ ] Product catalog embedding pipeline
+- [x] Embedding generation (`engine.embed_text`)
+- [x] pgvector similarity search (`engine.retrieve`)
+- [x] LLM generation with fallback (`engine.generate`)
+- [x] Product catalog embedding pipeline (`/api/ai/embed-products`)
 
 ### Week 5: AI Features
 - [ ] Business assistant RAG chain + admin UI

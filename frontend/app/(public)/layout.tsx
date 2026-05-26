@@ -15,6 +15,12 @@ export default function PublicLayout({
           </Link>
           <nav className="flex items-center gap-4 text-sm">
             <Link
+              href="/"
+              className="text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Catalog
+            </Link>
+            <Link
               href="/register"
               className="text-muted-foreground hover:text-foreground transition-colors"
             >
