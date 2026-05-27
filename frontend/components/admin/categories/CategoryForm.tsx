@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createCategory, updateCategory, listCategories } from "@/lib/api/client";
+import { Category } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -32,12 +33,12 @@ type CategoryFormValues = z.input<typeof categorySchema>;
 interface CategoryFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  initialData?: any;
+  initialData?: Category | null;
   onSuccess: () => void;
 }
 
 export function CategoryForm({ open, onOpenChange, initialData, onSuccess }: CategoryFormProps) {
-  const [categories, setCategories] = useState<any[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<CategoryFormValues>({
@@ -69,7 +70,8 @@ export function CategoryForm({ open, onOpenChange, initialData, onSuccess }: Cat
   }, [open, initialData, form]);
 
   // Auto-generate slug from name
-  const nameValue = form.watch("name");
+  const nameValue = useWatch({ control: form.control, name: "name" });
+  const parentIdValue = useWatch({ control: form.control, name: "parent_id" });
   useEffect(() => {
     if (!initialData && nameValue) {
       form.setValue("slug", nameValue.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)+/g, ""));
@@ -95,8 +97,8 @@ export function CategoryForm({ open, onOpenChange, initialData, onSuccess }: Cat
       }
       onSuccess();
       onOpenChange(false);
-    } catch (error: any) {
-      toast.error(error.message || "An error occurred");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "An error occurred");
     } finally {
       setIsLoading(false);
     }
@@ -126,8 +128,8 @@ export function CategoryForm({ open, onOpenChange, initialData, onSuccess }: Cat
 
           <div className="grid gap-2">
             <Label htmlFor="parent_id">Parent Category</Label>
-            <Select 
-              value={form.watch("parent_id")} 
+            <Select
+              value={parentIdValue}
               onValueChange={(val) => form.setValue("parent_id", val === "none" ? "" : (val || ""))}
             >
               <SelectTrigger>

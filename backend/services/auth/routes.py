@@ -123,6 +123,25 @@ async def supabase_request(method: str, path: str, **kwargs: Any) -> httpx.Respo
         )
 
 
+async def _delete_supabase_user(auth_user_id: str) -> None:
+    """Best-effort cleanup: delete a Supabase auth user via admin API to avoid orphaned accounts."""
+    if not settings.supabase_service_role_key:
+        logger.warning("Cannot clean up orphaned Supabase user %s: service role key not configured", auth_user_id)
+        return
+    supabase_url, _ = supabase_auth_config()
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            await client.delete(
+                f"{supabase_url}/auth/v1/admin/users/{auth_user_id}",
+                headers={
+                    "apikey": settings.supabase_service_role_key,
+                    "Authorization": f"Bearer {settings.supabase_service_role_key}",
+                },
+            )
+    except Exception as exc:
+        logger.warning("Failed to delete orphaned Supabase user %s: %s", auth_user_id, exc)
+
+
 async def get_local_user_by_auth_id(db: AsyncSession, auth_user_id: uuid.UUID) -> User | None:
     result = await db.execute(select(User).where(User.auth_user_id == auth_user_id))
     return result.scalar_one_or_none()
@@ -186,12 +205,7 @@ async def register(payload: RegisterRequest, db: AsyncSession = Depends(get_db))
         await db.flush()
     except IntegrityError:
         await db.rollback()
-        # Supabase account was created but local rows failed — log for manual cleanup.
-        logger.warning(
-            "Registration IntegrityError for %s; Supabase auth_id=%s may be orphaned",
-            payload.email,
-            auth_user_id,
-        )
+        await _delete_supabase_user(auth_user_id)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Email is already registered",

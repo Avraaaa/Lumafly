@@ -62,28 +62,27 @@ export default function ConversationsPage() {
   const [detailLoading, setDetailLoading] = useState(false);
 
   useEffect(() => {
+    async function loadConversations() {
+      setLoading(true);
+      try {
+        const data = await listAdminConversations();
+        setConversations(data.items);
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Failed to load conversations");
+      } finally {
+        setLoading(false);
+      }
+    }
     loadConversations();
   }, []);
-
-  async function loadConversations() {
-    setLoading(true);
-    try {
-      const data = await listAdminConversations();
-      setConversations(data.items);
-    } catch (err: any) {
-      toast.error(err.message || "Failed to load conversations");
-    } finally {
-      setLoading(false);
-    }
-  }
 
   async function openConversation(id: string) {
     setDetailLoading(true);
     try {
       const data = await getAdminConversation(id);
       setSelected(data);
-    } catch (err: any) {
-      toast.error(err.message || "Failed to load conversation");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to load conversation");
     } finally {
       setDetailLoading(false);
     }

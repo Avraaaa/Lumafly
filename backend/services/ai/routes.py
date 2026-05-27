@@ -11,8 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.deps import get_db, get_current_user, require_role
 from backend.models.shop import User
-from backend.rag.engine import EmbeddingUnavailableError, RAGEngine, get_model_pool
-from backend.rag.model_pool import FALLBACK_MODEL
+from backend.rag.engine import EmbeddingUnavailableError, RAGEngine
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["ai"])
@@ -114,7 +113,7 @@ async def _run_embedding_pipeline(shop_id: UUID) -> None:
                 text_parts = filter(None, [product["name"], product["description"], product["sku"]])
                 text_content = " ".join(text_parts)
                 try:
-                    loop = asyncio.get_event_loop()
+                    loop = asyncio.get_running_loop()
                     embedding = await loop.run_in_executor(
                         None, lambda t=text_content: st_model.encode(t, normalize_embeddings=True).tolist()
                     )

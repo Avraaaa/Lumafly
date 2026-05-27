@@ -207,7 +207,7 @@ CREATE TABLE scrape_jobs (
 CREATE TABLE market_embeddings (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
-    embedding vector(256),  -- dimension configurable, 256 default
+    embedding vector(384),  -- all-MiniLM-L6-v2 output dimension
     model_version VARCHAR(50),
     computed_at TIMESTAMPTZ DEFAULT NOW()
 );

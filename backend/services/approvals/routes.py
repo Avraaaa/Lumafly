@@ -3,7 +3,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +24,11 @@ class CreateApprovalRequest(BaseModel):
 
 class DecisionRequest(BaseModel):
     notes: Optional[str] = None
+
+
+class EditApprovalRequest(BaseModel):
+    details: dict
+    notes: Optional[str] = Field(None, max_length=2000)
 
 
 def _serialize(item: ApprovalQueue) -> dict:
@@ -149,7 +154,7 @@ async def reject(
 @router.post("/{approval_id}/edit")
 async def edit_and_approve(
     approval_id: UUID,
-    body: dict,
+    body: EditApprovalRequest,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_role("owner", "staff")),
 ):
@@ -161,7 +166,8 @@ async def edit_and_approve(
     item.status = "edited"
     item.decided_by = user.id
     item.decided_at = datetime.now(timezone.utc)
-    item.edited_payload = body
+    item.edited_payload = body.details
+    item.decision_notes = body.notes
     return _serialize(item)
 
 
@@ -170,6 +176,8 @@ async def _get_item(db: AsyncSession, approval_id: UUID, user: User) -> Approval
     item = result.scalar_one_or_none()
     if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Approval item not found")
-    if user.shop_id and item.shop_id != user.shop_id:
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+    if item.shop_id != user.shop_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
     return item

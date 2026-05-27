@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
-import { ApiError } from "@/lib/api/client";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
 
@@ -25,7 +24,7 @@ export default function RegisterPage() {
     setError(null);
 
     startTransition(async () => {
-      let data: any;
+      let data: { detail?: string; access_token?: string; refresh_token?: string } | undefined;
       try {
         const res = await fetch(`${API_BASE_URL}/auth/register`, {
           method: "POST",

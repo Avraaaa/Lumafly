@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.deps import get_db, require_role
 from backend.models.chat import ChatConversation, ChatMessage
-from backend.models.shop import User
+from backend.models.shop import Shop, User
 from backend.rag.engine import EmbeddingUnavailableError, RAGEngine
 
 router = APIRouter(tags=["chat"])
@@ -48,6 +48,9 @@ async def start_chat_session(
     db: AsyncSession = Depends(get_db),
 ):
     """Start a new customer chat session for a specific shop (no auth required)."""
+    shop = await db.scalar(select(Shop.id).where(Shop.id == body.shop_id))
+    if shop is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shop not found")
     session_id = body.session_id or str(uuid.uuid4())
     conversation = ChatConversation(
         shop_id=body.shop_id,
@@ -158,6 +161,7 @@ async def get_conversation_history(
 @router.post("/{conversation_id}/escalate")
 async def escalate_conversation(
     conversation_id: UUID,
+    session_id: str,
     db: AsyncSession = Depends(get_db),
 ):
     """Mark a conversation as escalated for human review."""
@@ -167,6 +171,8 @@ async def escalate_conversation(
     conversation = result.scalar_one_or_none()
     if conversation is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    if conversation.session_id != session_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid session")
     conversation.status = "escalated"
     return {"status": "escalated", "conversation_id": str(conversation_id)}
 

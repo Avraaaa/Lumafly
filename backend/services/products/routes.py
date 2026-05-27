@@ -145,7 +145,7 @@ async def delete_category(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
 
     # Check for assigned products
-    prod_stmt = select(Product).where(Product.category_id == category_id, Product.is_active == True)
+    prod_stmt = select(Product).where(Product.category_id == category_id, Product.is_active.is_(True))
     if (await db.execute(prod_stmt.limit(1))).scalar_one_or_none():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot delete category because products are assigned to it")
         
@@ -223,7 +223,7 @@ async def import_products(
             validated.append((row_num, ProductCreate(**row_data)))
         except ValidationError as e:
             rows_rejected += 1
-            errors[str(row_num)] = [f"{'.'.join(str(l) for l in err['loc'])}: {err['msg']}" for err in e.errors()]
+            errors[str(row_num)] = [f"{'.'.join(str(loc_part) for loc_part in err['loc'])}: {err['msg']}" for err in e.errors()]
         except ValueError as e:
             rows_rejected += 1
             errors[str(row_num)] = [str(e)]

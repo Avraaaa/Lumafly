@@ -51,8 +51,8 @@ export default function AssistantPage() {
           model: result.model_used,
         },
       ]);
-    } catch (err: any) {
-      toast.error(err.message || "Failed to get answer");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to get answer");
       setMessages((prev) => [
         ...prev,
         {
@@ -70,8 +70,8 @@ export default function AssistantPage() {
     try {
       await triggerEmbedding();
       toast.success("Embedding pipeline started — your products are being indexed in the background.");
-    } catch (err: any) {
-      toast.error(err.message || "Failed to start embedding");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to start embedding");
     } finally {
       setEmbedding(false);
     }

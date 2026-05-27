@@ -13,40 +13,41 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { listProducts, archiveProduct } from "@/lib/api/client";
+import { Product } from "@/lib/types";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { ImportDialog } from "@/components/admin/products/ImportDialog";
 
 export default function ProductsPage() {
-  const [products, setProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    loadProducts();
-  }, [search]);
-
-  async function loadProducts() {
-    setLoading(true);
-    try {
-      const data = await listProducts({ search });
-      setProducts(data.items);
-    } catch (error: any) {
-      toast.error("Failed to load products");
-    } finally {
-      setLoading(false);
+    async function run() {
+      setLoading(true);
+      try {
+        const data = await listProducts({ search });
+        setProducts(data.items);
+      } catch {
+        toast.error("Failed to load products");
+      } finally {
+        setLoading(false);
+      }
     }
-  }
+    run();
+  }, [search, revision]);
 
   async function handleArchive(id: string) {
     if (!confirm("Are you sure you want to archive this product? It will no longer be visible to customers.")) return;
-    
+
     try {
       await archiveProduct(id);
       toast.success("Product archived");
-      loadProducts();
-    } catch (error: any) {
-      toast.error(error.message || "Failed to archive product");
+      setRevision((v) => v + 1);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Failed to archive product");
     }
   }
 
@@ -55,7 +56,7 @@ export default function ProductsPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold tracking-tight">Products</h1>
         <div className="flex items-center gap-2">
-          <ImportDialog onSuccess={loadProducts} />
+          <ImportDialog onSuccess={() => setRevision((v) => v + 1)} />
           <Link href="/admin/products/new" className={buttonVariants()}>
             <Plus className="mr-2 h-4 w-4" /> Add Product
           </Link>

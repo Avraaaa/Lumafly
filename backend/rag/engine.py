@@ -13,14 +13,13 @@ from uuid import UUID
 import asyncio
 
 # import google.generativeai as genai  # Gemini — re-enable when switching back
-import httpx
 from groq import AsyncGroq
 from sentence_transformers import SentenceTransformer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.config import get_settings
-from backend.rag.model_pool import ModelPool, FALLBACK_MODEL
+from backend.rag.model_pool import ModelPool
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +85,7 @@ class RAGEngine:
         # --------------------------------------------------------
         try:
             model = _get_st_model()
-            loop = asyncio.get_event_loop()
+            loop = asyncio.get_running_loop()
             embedding: list[float] = await loop.run_in_executor(
                 None, lambda: model.encode(text_content, normalize_embeddings=True).tolist()
             )

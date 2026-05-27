@@ -61,7 +61,7 @@ async def get_dashboard_summary(
 
     # Total active products
     total_products_row = await db.execute(
-        select(func.count()).where(Product.shop_id == shop_id, Product.is_active == True)
+        select(func.count()).where(Product.shop_id == shop_id, Product.is_active.is_(True))
     )
     total_products = total_products_row.scalar_one()
 
