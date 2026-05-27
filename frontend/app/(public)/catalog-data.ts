@@ -171,5 +171,5 @@ export function catalogHref(options: {
   }
 
   const query = params.toString();
-  return query ? `/?${query}` : "/";
+  return query ? `/shop?${query}` : "/shop";
 }

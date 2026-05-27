@@ -1,0 +1,408 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight, Filter, Search, X } from "lucide-react";
+import { useCallback, useState } from "react";
+import { cn } from "@/lib/utils";
+import { StoreProductCard } from "@/components/shop/StoreProductCard";
+import type { CatalogCategory, CatalogProduct } from "@/app/(public)/catalog-data";
+
+const PAGE_SIZE = 24;
+
+const SORT_OPTIONS = [
+  { value: "relevance", label: "Relevance" },
+  { value: "newest", label: "Newest" },
+  { value: "price-asc", label: "Price: Low to High" },
+  { value: "price-desc", label: "Price: High to Low" },
+  { value: "best", label: "Best Sellers" },
+];
+
+function categoryLabel(category: CatalogCategory) {
+  return category.active_product_count > 0
+    ? `${category.name} (${category.active_product_count})`
+    : category.name;
+}
+
+function getPages(current: number, totalPages: number): Array<number | "..."> {
+  if (totalPages <= 5) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+  if (current <= 3) return [1, 2, 3, "...", totalPages];
+  if (current >= totalPages - 2) {
+    return [1, "...", totalPages - 2, totalPages - 1, totalPages];
+  }
+  return [1, "...", current, "...", totalPages];
+}
+
+function sortProducts(products: CatalogProduct[], sort: string) {
+  const sorted = [...products];
+  if (sort === "price-asc") {
+    sorted.sort((left, right) => left.price - right.price);
+  }
+  if (sort === "price-desc") {
+    sorted.sort((left, right) => right.price - left.price);
+  }
+  return sorted;
+}
+
+export function StoreShop({
+  products,
+  categories,
+  total,
+  page,
+  heading,
+}: {
+  products: CatalogProduct[];
+  categories: CatalogCategory[];
+  total: number;
+  page: number;
+  heading: string;
+}) {
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const searchParams = useSearchParams();
+  const sort = searchParams.get("sort") ?? "relevance";
+  const visibleProducts = sortProducts(products, sort);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  return (
+    <div className="mx-auto max-w-container px-6 py-10">
+      <nav className="mb-6 flex items-center gap-2 text-xs text-content-muted">
+        <Link href="/" className="transition-colors hover:text-primary">
+          Home
+        </Link>
+        <span>/</span>
+        <Link href="/shop" className="transition-colors hover:text-primary">
+          Shop
+        </Link>
+      </nav>
+
+      <div className="mb-8">
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-content">
+          {heading}
+        </h1>
+        <p className="mt-1 text-sm text-content-muted">
+          {total === 0
+            ? "No products found"
+            : `Showing ${(page - 1) * PAGE_SIZE + 1}-${Math.min(
+                page * PAGE_SIZE,
+                total,
+              )} of ${total} products`}
+        </p>
+      </div>
+
+      <div className="flex gap-10">
+        <div className="hidden w-52 shrink-0 md:block">
+          <ShopFilters categories={categories} />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <ShopToolbar
+            total={total}
+            onMobileFilterToggle={() => setMobileFiltersOpen(true)}
+          />
+          <ProductGrid products={visibleProducts} />
+          <Pagination totalPages={totalPages} current={page} />
+        </div>
+      </div>
+
+      {mobileFiltersOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <button
+            type="button"
+            aria-label="Close filters"
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setMobileFiltersOpen(false)}
+          />
+          <div className="absolute bottom-0 right-0 top-0 w-72 overflow-y-auto bg-white p-6 shadow-floating">
+            <div className="mb-6 flex items-center justify-between">
+              <h2 className="font-heading font-bold text-content">Filters</h2>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="rounded-lg p-1.5 transition-colors hover:bg-surface-low"
+              >
+                <X size={20} className="text-content-secondary" />
+              </button>
+            </div>
+            <ShopFilters categories={categories} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ShopFilters({ categories }: { categories: CatalogCategory[] }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const category = params.get("category") ?? "";
+  const query = params.get("q") ?? "";
+  const hasFilters = Boolean(category || query);
+
+  const update = useCallback(
+    (key: string, value: string | null) => {
+      const next = new URLSearchParams(params.toString());
+      if (!value) {
+        next.delete(key);
+      } else {
+        next.set(key, value);
+      }
+      next.delete("page");
+      router.push(`/shop${next.toString() ? `?${next.toString()}` : ""}`);
+    },
+    [params, router],
+  );
+
+  return (
+    <aside className="flex w-full flex-col gap-7">
+      <div className="flex items-center justify-between">
+        <h3 className="font-heading text-sm font-bold uppercase tracking-widest text-content">
+          Filters
+        </h3>
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => router.push("/shop")}
+            className="text-xs font-semibold text-accent transition-colors hover:text-accent-hover"
+          >
+            Clear All
+          </button>
+        )}
+      </div>
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          update("q", String(form.get("q") ?? "").trim() || null);
+        }}
+        className="flex flex-col gap-3"
+      >
+        <p className="text-xs font-semibold uppercase tracking-widest text-content">
+          Search
+        </p>
+        <div className="flex gap-2">
+          <input
+            name="q"
+            defaultValue={query}
+            placeholder="Search products"
+            className="min-w-0 flex-1 rounded-lg border border-transparent bg-surface-low px-3 py-2 text-sm outline-none transition-all focus:border-primary focus:bg-white"
+          />
+          <button
+            type="submit"
+            className="rounded-lg bg-primary px-3 py-2 text-white"
+            aria-label="Search products"
+          >
+            <Search size={16} />
+          </button>
+        </div>
+      </form>
+
+      <div className="h-px bg-border" />
+
+      <div className="flex flex-col gap-3">
+        <p className="text-xs font-semibold uppercase tracking-widest text-content">
+          Category
+        </p>
+        <ul className="flex flex-col gap-2">
+          <li>
+            <label className="group flex cursor-pointer items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={category === ""}
+                onChange={() => update("category", null)}
+                className="h-4 w-4 rounded border-border-strong accent-primary"
+              />
+              <span
+                className={cn(
+                  "text-sm transition-colors",
+                  category === ""
+                    ? "font-semibold text-content"
+                    : "text-content-secondary group-hover:text-content",
+                )}
+              >
+                All Products
+              </span>
+            </label>
+          </li>
+          {categories.map((item) => (
+            <li key={item.id}>
+              <label className="group flex cursor-pointer items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={category === item.id}
+                  onChange={() =>
+                    update("category", category === item.id ? null : item.id)
+                  }
+                  className="h-4 w-4 rounded border-border-strong accent-primary"
+                />
+                <span
+                  className={cn(
+                    "text-sm transition-colors",
+                    category === item.id
+                      ? "font-semibold text-content"
+                      : "text-content-secondary group-hover:text-content",
+                  )}
+                >
+                  {categoryLabel(item)}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </aside>
+  );
+}
+
+function ShopToolbar({
+  total,
+  onMobileFilterToggle,
+}: {
+  total: number;
+  onMobileFilterToggle: () => void;
+}) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const sort = params.get("sort") ?? "relevance";
+
+  function handleSort(value: string) {
+    const next = new URLSearchParams(params.toString());
+    next.set("sort", value);
+    next.delete("page");
+    router.push(`/shop?${next.toString()}`);
+  }
+
+  return (
+    <div className="mb-6 flex items-center justify-between">
+      <p className="text-sm text-content-muted">
+        Showing{" "}
+        <span className="font-semibold text-content">
+          {Math.min(PAGE_SIZE, total)}
+        </span>{" "}
+        of <span className="font-semibold text-content">{total}</span> products
+      </p>
+
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onMobileFilterToggle}
+          className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-content-secondary transition-colors hover:bg-surface-low md:hidden"
+        >
+          <Filter size={15} /> Filters
+        </button>
+
+        <div className="flex items-center gap-2">
+          <span className="hidden text-sm text-content-muted md:inline">
+            Sort By:
+          </span>
+          <select
+            value={sort}
+            onChange={(event) => handleSort(event.target.value)}
+            className="rounded-lg border border-border bg-white px-3 py-2 text-sm text-content outline-none focus:border-primary"
+            title="Sort products by"
+          >
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProductGrid({ products }: { products: CatalogProduct[] }) {
+  if (products.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-center">
+        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-surface-container">
+          <Search size={28} className="text-content-muted" strokeWidth={1.5} />
+        </div>
+        <h3 className="font-heading mb-1 text-lg font-semibold text-content">
+          No products found
+        </h3>
+        <p className="text-sm text-content-muted">
+          Try adjusting your filters or search terms.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-2 gap-5 lg:grid-cols-3">
+      {products.map((product) => (
+        <StoreProductCard key={product.id} product={product} />
+      ))}
+    </div>
+  );
+}
+
+function Pagination({
+  totalPages,
+  current,
+}: {
+  totalPages: number;
+  current: number;
+}) {
+  const router = useRouter();
+  const params = useSearchParams();
+
+  if (totalPages <= 1) return null;
+
+  function goTo(page: number) {
+    const next = new URLSearchParams(params.toString());
+    next.set("page", String(page));
+    router.push(`/shop?${next.toString()}`);
+  }
+
+  return (
+    <div className="mt-12 flex items-center justify-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => goTo(current - 1)}
+        disabled={current === 1}
+        className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-content-secondary transition-colors hover:bg-surface-low disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <ChevronLeft size={16} />
+      </button>
+
+      {getPages(current, totalPages).map((page, index) =>
+        page === "..." ? (
+          <span
+            key={`ellipsis-${index}`}
+            className="flex h-9 w-9 items-center justify-center text-sm text-content-muted"
+          >
+            ...
+          </span>
+        ) : (
+          <button
+            key={page}
+            type="button"
+            onClick={() => goTo(page)}
+            className={cn(
+              "flex h-9 w-9 items-center justify-center rounded-lg text-sm font-semibold transition-colors",
+              page === current
+                ? "bg-primary text-white shadow-raised"
+                : "border border-border text-content-secondary hover:bg-surface-low",
+            )}
+          >
+            {page}
+          </button>
+        ),
+      )}
+
+      <button
+        type="button"
+        onClick={() => goTo(current + 1)}
+        disabled={current === totalPages}
+        className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-content-secondary transition-colors hover:bg-surface-low disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <ChevronRight size={16} />
+      </button>
+    </div>
+  );
+}

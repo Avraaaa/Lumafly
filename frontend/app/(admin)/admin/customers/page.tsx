@@ -30,8 +30,23 @@ const customerSegments: Array<CustomerSegment | ""> = [
   "churned",
 ];
 
+const segmentLeftBorder: Record<CustomerSegment, string> = {
+  new: "border-l-4 border-l-blue-500",
+  repeat: "border-l-4 border-l-green-500",
+  high_value: "border-l-4 border-l-purple-500",
+  at_risk: "border-l-4 border-l-amber-500",
+  churned: "border-l-4 border-l-slate-400",
+};
+
+function titleize(value: string) {
+  return value
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
 function segmentLabel(segment: CustomerSegment | "") {
-  return segment ? segment.replace("_", " ") : "All segments";
+  return segment ? titleize(segment) : "All";
 }
 
 export default function AdminCustomersPage() {
@@ -94,11 +109,14 @@ export default function AdminCustomersPage() {
           .map((item) => {
             const summary = segments.find((entry) => entry.segment === item);
             return (
-              <div key={item} className="rounded-lg border p-4">
+              <div
+                key={item}
+                className={`rounded-xl border border-border p-5 shadow-sm overflow-hidden ${segmentLeftBorder[item]}`}
+              >
                 <div className="mb-3">
                   <SegmentBadge segment={item} />
                 </div>
-                <div className="text-2xl font-semibold">
+                <div className="text-2xl font-bold">
                   {summary?.customer_count ?? 0}
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
@@ -117,19 +135,22 @@ export default function AdminCustomersPage() {
           onChange={(event) => setSearch(event.target.value)}
           className="max-w-sm"
         />
-        <select
-          value={segment}
-          onChange={(event) =>
-            setSegment(event.target.value as CustomerSegment | "")
-          }
-          className="h-8 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
+        <div className="flex flex-wrap gap-1.5">
           {customerSegments.map((item) => (
-            <option key={item || "all"} value={item}>
+            <button
+              key={item || "all"}
+              type="button"
+              onClick={() => setSegment(item)}
+              className={
+                segment === item
+                  ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground"
+                  : "px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:bg-muted transition-colors"
+              }
+            >
               {segmentLabel(item)}
-            </option>
+            </button>
           ))}
-        </select>
+        </div>
       </div>
 
       {error && (
@@ -138,7 +159,7 @@ export default function AdminCustomersPage() {
         </div>
       )}
 
-      <div className="rounded-md border">
+      <div className="rounded-xl border shadow-sm overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
@@ -154,13 +175,13 @@ export default function AdminCustomersPage() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center">
+                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
                   Loading customers...
                 </TableCell>
               </TableRow>
             ) : customers.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center">
+                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
                   No customers found.
                 </TableCell>
               </TableRow>
@@ -168,18 +189,29 @@ export default function AdminCustomersPage() {
               customers.map((customer) => (
                 <TableRow key={customer.id}>
                   <TableCell>
-                    <div className="font-medium">
-                      {customer.name || customer.email || "Unnamed customer"}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {customer.email || customer.phone || "-"}
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                        {(customer.name || customer.email || "?")
+                          .charAt(0)
+                          .toUpperCase()}
+                      </div>
+                      <div>
+                        <div className="font-medium">
+                          {customer.name || customer.email || "Unnamed customer"}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {customer.email || customer.phone || "-"}
+                        </div>
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell>
                     <SegmentBadge segment={customer.segment} />
                   </TableCell>
                   <TableCell>{customer.total_orders}</TableCell>
-                  <TableCell>{formatMoney(customer.lifetime_value)}</TableCell>
+                  <TableCell className="font-medium text-foreground">
+                    {formatMoney(customer.lifetime_value)}
+                  </TableCell>
                   <TableCell>{formatDate(customer.last_purchase_at)}</TableCell>
                   <TableCell>{formatDate(customer.created_at)}</TableCell>
                   <TableCell className="text-right">

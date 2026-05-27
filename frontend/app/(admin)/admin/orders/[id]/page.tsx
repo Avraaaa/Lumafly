@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -104,7 +104,12 @@ export default function AdminOrderDetailPage() {
   }
 
   if (loading) {
-    return <div className="py-12 text-center text-muted-foreground">Loading...</div>;
+    return (
+      <div className="flex items-center justify-center py-12 text-muted-foreground gap-2">
+        <Loader2 className="h-5 w-5 animate-spin" />
+        <span className="text-sm">Loading order...</span>
+      </div>
+    );
   }
 
   if (error || !order) {
@@ -112,7 +117,7 @@ export default function AdminOrderDetailPage() {
       <div className="space-y-4">
         <Link
           href="/admin/orders"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Orders
         </Link>
@@ -129,7 +134,7 @@ export default function AdminOrderDetailPage() {
         <div className="space-y-2">
           <Link
             href="/admin/orders"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Orders
           </Link>
@@ -167,7 +172,7 @@ export default function AdminOrderDetailPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1.4fr_0.8fr]">
         <div className="space-y-4">
-          <section className="rounded-lg border p-4">
+          <section className="rounded-xl border border-border p-5 shadow-sm">
             <h2 className="mb-3 text-base font-semibold">Line Items</h2>
             <Table>
               <TableHeader>
@@ -197,13 +202,13 @@ export default function AdminOrderDetailPage() {
             </Table>
           </section>
 
-          <section className="rounded-lg border p-4">
+          <section className="rounded-xl border border-border p-5 shadow-sm">
             <h2 className="mb-3 text-base font-semibold">Shipping Address</h2>
             <JsonSummary value={order.shipping_address} />
           </section>
 
           {order.notes && (
-            <section className="rounded-lg border p-4">
+            <section className="rounded-xl border border-border p-5 shadow-sm">
               <h2 className="mb-2 text-base font-semibold">Notes</h2>
               <p className="whitespace-pre-wrap text-sm">{order.notes}</p>
             </section>
@@ -211,7 +216,7 @@ export default function AdminOrderDetailPage() {
         </div>
 
         <div className="space-y-4">
-          <section className="rounded-lg border p-4">
+          <section className="rounded-xl border border-border p-5 shadow-sm">
             <h2 className="mb-3 text-base font-semibold">Customer</h2>
             {order.customer ? (
               <dl className="space-y-3">
@@ -232,7 +237,7 @@ export default function AdminOrderDetailPage() {
             )}
           </section>
 
-          <section className="rounded-lg border p-4">
+          <section className="rounded-xl border border-border p-5 shadow-sm">
             <h2 className="mb-3 text-base font-semibold">Totals</h2>
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-4">
@@ -258,7 +263,7 @@ export default function AdminOrderDetailPage() {
             </dl>
           </section>
 
-          <section className="rounded-lg border p-4">
+          <section className="rounded-xl border border-border p-5 shadow-sm">
             <h2 className="mb-3 text-base font-semibold">Order Metadata</h2>
             <dl className="space-y-3">
               <Field label="Payment Method" value={formatUnknown(order.payment_method)} />

@@ -91,7 +91,7 @@ export default function AdminCustomerDetailPage() {
       <div className="space-y-4">
         <Link
           href="/admin/customers"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Customers
         </Link>
@@ -107,18 +107,23 @@ export default function AdminCustomerDetailPage() {
       <div className="space-y-2">
         <Link
           href="/admin/customers"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Customers
         </Link>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">
-              {customer.name || customer.email || "Unnamed customer"}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {customer.email || customer.phone || customer.id}
-            </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-bold text-primary">
+              {(customer.name || customer.email || "?").charAt(0).toUpperCase()}
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">
+                {customer.name || customer.email || "Unnamed customer"}
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                {customer.email || customer.phone || customer.id}
+              </p>
+            </div>
           </div>
           <SegmentBadge segment={customer.segment} />
         </div>
@@ -126,7 +131,7 @@ export default function AdminCustomerDetailPage() {
 
       <div className="grid gap-4 lg:grid-cols-[0.9fr_1.3fr]">
         <div className="space-y-4">
-          <section className="rounded-lg border p-4">
+          <section className="rounded-xl border border-border p-5 shadow-sm">
             <h2 className="mb-3 text-base font-semibold">Profile</h2>
             <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
               <Field label="Name" value={formatUnknown(customer.name)} />
@@ -138,87 +143,89 @@ export default function AdminCustomerDetailPage() {
             </dl>
           </section>
 
-          <section className="rounded-lg border p-4">
+          <section className="rounded-xl border border-border p-5 shadow-sm">
             <h2 className="mb-3 text-base font-semibold">Purchase Metrics</h2>
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-              <Field label="Total Orders" value={customer.total_orders} />
-              <Field
-                label="Lifetime Value"
-                value={formatMoney(customer.lifetime_value)}
-              />
-              <Field
-                label="First Purchase"
-                value={formatDate(customer.first_purchase_at)}
-              />
-              <Field
-                label="Last Purchase"
-                value={formatDate(customer.last_purchase_at)}
-              />
-            </dl>
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { label: "Total Orders", value: customer.total_orders },
+                { label: "Lifetime Value", value: formatMoney(customer.lifetime_value) },
+                { label: "First Purchase", value: formatDate(customer.first_purchase_at) },
+                { label: "Last Purchase", value: formatDate(customer.last_purchase_at) },
+              ].map(({ label, value }) => (
+                <div key={label} className="rounded-lg bg-muted/40 p-3">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {label}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold">{value}</p>
+                </div>
+              ))}
+            </div>
           </section>
 
-          <section className="rounded-lg border p-4">
+          <section className="rounded-xl border border-border p-5 shadow-sm">
             <h2 className="mb-3 text-base font-semibold">Saved Address</h2>
             <JsonSummary value={customer.address_json} />
           </section>
         </div>
 
-        <section className="rounded-lg border p-4">
+        <section className="rounded-xl border border-border p-5 shadow-sm">
           <h2 className="mb-3 text-base font-semibold">Purchase History</h2>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Order</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Payment</TableHead>
-                <TableHead>Total</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {orders.length === 0 ? (
+          <div className="rounded-xl border shadow-sm overflow-hidden">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">
-                    No orders found for this customer.
-                  </TableCell>
+                  <TableHead>Order</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Payment</TableHead>
+                  <TableHead>Total</TableHead>
+                  <TableHead>Created</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
-              ) : (
-                orders.map((order) => (
-                  <TableRow key={order.id}>
-                    <TableCell className="font-medium">
-                      <Link
-                        href={`/admin/orders/${order.id}`}
-                        className="hover:underline"
-                      >
-                        {order.order_number}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      <OrderStatusBadge status={order.status} />
-                    </TableCell>
-                    <TableCell>
-                      <PaymentStatusBadge status={order.payment_status} />
-                    </TableCell>
-                    <TableCell>{formatMoney(order.total)}</TableCell>
-                    <TableCell>{formatDate(order.created_at)}</TableCell>
-                    <TableCell className="text-right">
-                      <Link
-                        href={`/admin/orders/${order.id}`}
-                        className={buttonVariants({
-                          variant: "ghost",
-                          size: "icon",
-                        })}
-                        aria-label={`View ${order.order_number}`}
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Link>
+              </TableHeader>
+              <TableBody>
+                {orders.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                      No orders found for this customer.
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+                ) : (
+                  orders.map((order) => (
+                    <TableRow key={order.id}>
+                      <TableCell className="font-medium">
+                        <Link
+                          href={`/admin/orders/${order.id}`}
+                          className="text-primary hover:underline"
+                        >
+                          {order.order_number}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <OrderStatusBadge status={order.status} />
+                      </TableCell>
+                      <TableCell>
+                        <PaymentStatusBadge status={order.payment_status} />
+                      </TableCell>
+                      <TableCell>{formatMoney(order.total)}</TableCell>
+                      <TableCell>{formatDate(order.created_at)}</TableCell>
+                      <TableCell className="text-right">
+                        <Link
+                          href={`/admin/orders/${order.id}`}
+                          className={buttonVariants({
+                            variant: "ghost",
+                            size: "icon",
+                          })}
+                          aria-label={`View ${order.order_number}`}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Link>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </section>
       </div>
     </div>
