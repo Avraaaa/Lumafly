@@ -14,6 +14,8 @@ from __future__ import annotations
 import time
 from collections import deque
 
+from backend.config import get_settings
+
 
 # Gemini model lists — commented out while using sentence-transformers locally.
 # Re-enable by uncommenting and wiring back into ModelPool.next_generation_model /
@@ -50,6 +52,7 @@ class ModelPool:
     def __init__(self) -> None:
         self._gen_index: int = 0
         self._emb_index: int = 0
+        self._groq_model: str = get_settings().groq_model
 
         # Sliding window timestamps for rate limiting (per tier)
         self._gen_timestamps: deque[float] = deque()
@@ -71,7 +74,7 @@ class ModelPool:
         timestamps.append(time.monotonic())
 
     def next_generation_model(self) -> str:
-        """Return Ollama fallback while Gemini generation is disabled."""
+        """Return the configured Groq model while Gemini generation is disabled."""
         # Gemini rotation disabled — re-enable by restoring GENERATION_MODELS list
         # and the cycling logic below:
         # if self._is_rate_limited(self._gen_timestamps):
@@ -80,7 +83,7 @@ class ModelPool:
         # self._gen_index += 1
         # self._record_request(self._gen_timestamps)
         # return model
-        return FALLBACK_MODEL
+        return self._groq_model
 
     def next_embedding_model(self) -> str:
         """Embedding handled by sentence-transformers; this always returns fallback."""
@@ -96,7 +99,7 @@ class ModelPool:
 
     @property
     def current_generation_model(self) -> str:
-        return FALLBACK_MODEL
+        return self._groq_model
 
     @property
     def current_embedding_model(self) -> str:
