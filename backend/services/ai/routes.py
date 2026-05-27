@@ -148,4 +148,4 @@ async def _run_embedding_pipeline(shop_id: UUID) -> None:
 @router.get("/history")
 async def get_ai_history(user: User = Depends(get_current_user)):
     """Retrieve previous AI conversation history."""
-    return {"message": "Not implemented"}
+    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Not implemented")

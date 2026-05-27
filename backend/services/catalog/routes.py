@@ -262,4 +262,4 @@ async def get_category_tree(
 @router.post("/compare")
 async def compare_products():
     """Compare multiple products side-by-side."""
-    return {"message": "Not implemented"}
+    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Not implemented")
