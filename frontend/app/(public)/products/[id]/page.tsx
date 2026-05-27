@@ -10,6 +10,7 @@ import {
   getPublicImageUrl,
 } from "../../catalog-data";
 import { TrackProductView } from "@/components/analytics/TrackProductView";
+import { AddToCartButton } from "@/components/shop/AddToCartButton";
 
 const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
 
@@ -159,6 +160,21 @@ export default async function ProductDetailPage({
               {inStock ? `${product.stock_qty} in stock` : "Out of stock"}
             </span>
           </div>
+
+          <AddToCartButton
+            item={{
+              product_id: product.id,
+              name: product.name,
+              unit_price: product.price,
+              quantity: 1,
+              image_url: primaryImageUrl,
+              sku: product.sku,
+              stock_qty: product.stock_qty,
+            }}
+            disabled={!inStock}
+            size="lg"
+            className="w-full sm:w-auto"
+          />
 
           <div className="border-t border-border pt-6">
             <h2 className="text-sm font-medium uppercase text-muted-foreground">
