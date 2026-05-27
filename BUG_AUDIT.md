@@ -721,6 +721,7 @@ All P0 and P1 findings (B-01 through B-07) have been addressed. Selected P2 item
 | B-11 | **Fixed** | `list_notifications` in `services/notifications/routes.py` now uses `db.scalar(select(func.count()).where(...))` for `unread_count` instead of loading all notification rows into Python and calling `len()`. |
 | B-12 | **Fixed** | Module-level `_groq_client` singleton added to `rag/engine.py`. `_get_groq_client(api_key)` lazy-initialises it once; `_generate_groq` uses it on every call instead of constructing a new `AsyncGroq` instance per generation. |
 | B-15 | **Fixed** | `httpx` import was already removed from `rag/engine.py` in the prior Ruff-cleanup pass (Ruff Fix 3). No code change needed; marking fixed. |
+| B-10 | **Fixed** | `ProductForm.tsx` now includes `shelf_life_days` (number input, `z.coerce.number().int().min(0).optional()`) and `expiry_date` (date input, `z.string().optional()`) in the Zod schema, `useForm` defaults, `onSubmit` payload (empty → `undefined`), and rendered JSX. Backend schemas and `types.ts` already supported both fields. |
 
 ### Verification runs
 

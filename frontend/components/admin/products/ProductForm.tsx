@@ -25,6 +25,8 @@ const productSchema = z.object({
   stock_qty: z.coerce.number().int().min(0, "Stock must be >= 0").default(0),
   weight: z.coerce.number().min(0).optional().or(z.literal("")),
   unit: z.string().max(20).optional().or(z.literal("")),
+  shelf_life_days: z.coerce.number().int().min(0).optional().or(z.literal("")),
+  expiry_date: z.string().optional().or(z.literal("")),
   is_active: z.boolean().default(true),
 });
 
@@ -51,6 +53,8 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
       stock_qty: initialData?.stock_qty || 0,
       weight: initialData?.weight || "",
       unit: initialData?.unit || "",
+      shelf_life_days: initialData?.shelf_life_days ?? "",
+      expiry_date: initialData?.expiry_date || "",
       is_active: initialData?.is_active ?? true,
     },
   });
@@ -121,6 +125,8 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
         previous_price: data.previous_price === "" ? undefined : data.previous_price,
         cost_price: data.cost_price === "" ? undefined : data.cost_price,
         weight: data.weight === "" ? undefined : data.weight,
+        shelf_life_days: data.shelf_life_days === "" ? undefined : data.shelf_life_days,
+        expiry_date: data.expiry_date || undefined,
       };
 
       if (initialData) {
@@ -203,6 +209,19 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
         <div className="space-y-2 col-span-2">
           <Label htmlFor="description_bn">Description (Bengali)</Label>
           <Input id="description_bn" {...form.register("description_bn")} />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="shelf_life_days">Shelf Life (days)</Label>
+          <Input id="shelf_life_days" type="number" {...form.register("shelf_life_days")} />
+          {form.formState.errors.shelf_life_days && (
+            <p className="text-sm text-red-500">{form.formState.errors.shelf_life_days.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="expiry_date">Expiry Date</Label>
+          <Input id="expiry_date" type="date" {...form.register("expiry_date")} />
         </div>
       </div>
 
