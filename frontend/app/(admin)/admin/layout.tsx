@@ -36,6 +36,8 @@ export default async function AdminLayout({
           <NavLink href="/admin/dashboard">Dashboard</NavLink>
           <NavLink href="/admin/products">Products</NavLink>
           <NavLink href="/admin/categories">Categories</NavLink>
+          <NavLink href="/admin/orders">Orders</NavLink>
+          <NavLink href="/admin/customers">Customers</NavLink>
           <NavLink href="/admin/assistant">AI Assistant</NavLink>
           <NavLink href="/admin/conversations">Conversations</NavLink>
           <NavLink href="/admin/approvals">Approvals</NavLink>
