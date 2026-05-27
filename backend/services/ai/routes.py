@@ -15,7 +15,7 @@ from backend.rag.engine import EmbeddingUnavailableError, RAGEngine, get_model_p
 from backend.rag.model_pool import FALLBACK_MODEL
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/ai", tags=["ai"])
+router = APIRouter(tags=["ai"])
 
 
 class AskRequest(BaseModel):
@@ -72,14 +72,17 @@ async def trigger_embedding_pipeline(
 
 
 async def _run_embedding_pipeline(shop_id: UUID) -> None:
-    import google.generativeai as genai
+    # --- Gemini embedding pipeline (re-enable when switching back) ---
+    # import google.generativeai as genai
+    # from backend.config import get_settings
+    # settings = get_settings()
+    # genai.configure(api_key=settings.gemini_api_key)
+    # pool = get_model_pool()
+    # ... (genai.embed_content call inside loop)
+    # -----------------------------------------------------------------
 
-    from backend.config import get_settings
     from backend.deps import async_session
-
-    settings = get_settings()
-    genai.configure(api_key=settings.gemini_api_key)
-    pool = get_model_pool()
+    from backend.rag.engine import _get_st_model
 
     async with async_session() as session:
         result = await session.execute(
@@ -87,7 +90,7 @@ async def _run_embedding_pipeline(shop_id: UUID) -> None:
                 SELECT p.id::text AS id, p.name, p.description, p.sku
                 FROM products p
                 LEFT JOIN market_embeddings me ON me.product_id = p.id
-                WHERE p.shop_id = :shop_id::uuid
+                WHERE p.shop_id = CAST(:shop_id AS uuid)
                   AND p.is_active = true
                   AND me.id IS NULL
                 ORDER BY p.created_at
@@ -101,6 +104,7 @@ async def _run_embedding_pipeline(shop_id: UUID) -> None:
         return
 
     logger.info("Embedding %d products for shop %s", len(products), shop_id)
+    st_model = _get_st_model()
 
     BATCH_SIZE = 10
     for i in range(0, len(products), BATCH_SIZE):
@@ -109,28 +113,18 @@ async def _run_embedding_pipeline(shop_id: UUID) -> None:
             for product in batch:
                 text_parts = filter(None, [product["name"], product["description"], product["sku"]])
                 text_content = " ".join(text_parts)
-
-                model_name = pool.next_embedding_model()
-                if model_name == FALLBACK_MODEL:
-                    logger.warning("Rate limited; skipping product %s", product["id"])
-                    continue
-
                 try:
-                    api_model = model_name if model_name.startswith("models/") else f"models/{model_name}"
-                    emb_result = genai.embed_content(
-                        model=api_model,
-                        content=text_content,
-                        task_type="retrieval_document",
-                        output_dimensionality=settings.embedding_dimension,
+                    loop = asyncio.get_event_loop()
+                    embedding = await loop.run_in_executor(
+                        None, lambda t=text_content: st_model.encode(t, normalize_embeddings=True).tolist()
                     )
-                    embedding = emb_result["embedding"]
                     vec_str = "[" + ",".join(str(v) for v in embedding) + "]"
                     await session.execute(
                         text("""
                             INSERT INTO market_embeddings
                                 (id, product_id, embedding, model_version, computed_at)
                             VALUES
-                                (uuid_generate_v4(), :product_id::uuid, CAST(:embedding AS vector), :model_version, NOW())
+                                (uuid_generate_v4(), CAST(:product_id AS uuid), CAST(:embedding AS vector), :model_version, NOW())
                             ON CONFLICT ON CONSTRAINT uq_market_embeddings_product_id
                             DO UPDATE SET
                                 embedding = EXCLUDED.embedding,
@@ -140,7 +134,7 @@ async def _run_embedding_pipeline(shop_id: UUID) -> None:
                         {
                             "product_id": product["id"],
                             "embedding": vec_str,
-                            "model_version": model_name,
+                            "model_version": "all-MiniLM-L6-v2",
                         },
                     )
                     await session.commit()

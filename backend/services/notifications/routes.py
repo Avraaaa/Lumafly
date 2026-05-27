@@ -11,7 +11,7 @@ from backend.models.recommendation import Notification
 from backend.models.shop import User
 from backend.services.notifications.manager import manager
 
-router = APIRouter(prefix="/notifications", tags=["notifications"])
+router = APIRouter(tags=["notifications"])
 
 
 def _serialize(n: Notification) -> dict:

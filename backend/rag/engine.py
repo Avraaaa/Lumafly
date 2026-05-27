@@ -10,8 +10,12 @@ import logging
 from typing import Any
 from uuid import UUID
 
-import google.generativeai as genai
+import asyncio
+
+# import google.generativeai as genai  # Gemini — re-enable when switching back
 import httpx
+from groq import AsyncGroq
+from sentence_transformers import SentenceTransformer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,13 +30,22 @@ class EmbeddingUnavailableError(RuntimeError):
 
 
 _pool: ModelPool | None = None
+_st_model: SentenceTransformer | None = None
+
+ST_MODEL_NAME = "all-MiniLM-L6-v2"  # 384-dim, ~90 MB
+
+
+def _get_st_model() -> SentenceTransformer:
+    global _st_model
+    if _st_model is None:
+        _st_model = SentenceTransformer(ST_MODEL_NAME)
+    return _st_model
 
 
 def get_model_pool() -> ModelPool:
     global _pool
     if _pool is None:
-        settings = get_settings()
-        genai.configure(api_key=settings.gemini_api_key)
+        # genai.configure(api_key=get_settings().gemini_api_key)  # Gemini — re-enable when switching back
         _pool = ModelPool()
     return _pool
 
@@ -50,27 +63,37 @@ class RAGEngine:
         self._settings = get_settings()
 
     async def embed_text(self, text_content: str) -> list[float]:
-        """Generate a 256-dimensional embedding vector for the given text.
+        """Generate a 384-dimensional embedding using sentence-transformers (local).
 
-        Raises EmbeddingUnavailableError if the embedding cannot be produced,
-        so callers can surface a clear error rather than proceeding with a zero vector.
+        Runs the CPU-bound encode in a thread pool so it doesn't block the event loop.
         """
-        model_name = self._pool.next_embedding_model()
-        if model_name == FALLBACK_MODEL:
-            raise EmbeddingUnavailableError("Embedding models are rate-limited")
-
+        # --- Gemini embedding (re-enable when switching back) ---
+        # model_name = self._pool.next_embedding_model()
+        # if model_name == FALLBACK_MODEL:
+        #     raise EmbeddingUnavailableError("Embedding models are rate-limited")
+        # try:
+        #     api_model = model_name if model_name.startswith("models/") else f"models/{model_name}"
+        #     result = genai.embed_content(
+        #         model=api_model,
+        #         content=text_content,
+        #         task_type="retrieval_document",
+        #         output_dimensionality=self._settings.embedding_dimension,
+        #     )
+        #     return result["embedding"]
+        # except Exception as e:
+        #     logger.error("Embedding failed with %s: %s", model_name, e)
+        #     raise EmbeddingUnavailableError(f"Embedding API error: {e}") from e
+        # --------------------------------------------------------
         try:
-            api_model = model_name if model_name.startswith("models/") else f"models/{model_name}"
-            result = genai.embed_content(
-                model=api_model,
-                content=text_content,
-                task_type="retrieval_document",
-                output_dimensionality=self._settings.embedding_dimension,
+            model = _get_st_model()
+            loop = asyncio.get_event_loop()
+            embedding: list[float] = await loop.run_in_executor(
+                None, lambda: model.encode(text_content, normalize_embeddings=True).tolist()
             )
-            return result["embedding"]
+            return embedding
         except Exception as e:
-            logger.error("Embedding failed with %s: %s", model_name, e)
-            raise EmbeddingUnavailableError(f"Embedding API error: {e}") from e
+            logger.error("sentence-transformers embedding failed: %s", e)
+            raise EmbeddingUnavailableError(f"Local embedding error: {e}") from e
 
     async def retrieve(
         self,
@@ -97,7 +120,7 @@ class RAGEngine:
                 FROM market_embeddings me
                 JOIN products p ON p.id = me.product_id
                 WHERE p.is_active = true
-                  AND p.shop_id = :shop_id_val::uuid
+                  AND p.shop_id = CAST(:shop_id_val AS uuid)
                 ORDER BY distance
                 LIMIT :top_k
             """)
@@ -168,29 +191,44 @@ class RAGEngine:
                 "Answer in clear, actionable language:"
             )
 
-        model_name = self._pool.next_generation_model()
-        if model_name == FALLBACK_MODEL:
-            return await self._generate_ollama(full_prompt), FALLBACK_MODEL
+        # Gemini generation disabled — re-enable by restoring GENERATION_MODELS and
+        # uncommenting the genai block below, then changing fallback back to _generate_ollama.
+        # model_name = self._pool.next_generation_model()
+        # if model_name != FALLBACK_MODEL:
+        #     try:
+        #         model = genai.GenerativeModel(model_name)
+        #         response = model.generate_content(full_prompt)
+        #         return response.text, model_name
+        #     except Exception as e:
+        #         logger.error("Generation failed with %s: %s", model_name, e)
 
-        try:
-            model = genai.GenerativeModel(model_name)
-            response = model.generate_content(full_prompt)
-            return response.text, model_name
-        except Exception as e:
-            logger.error("Generation failed with %s: %s", model_name, e)
-            return await self._generate_ollama(full_prompt), FALLBACK_MODEL
+        return await self._generate_groq(full_prompt), self._settings.groq_model
 
-    async def _generate_ollama(self, prompt: str) -> str:
+    async def _generate_groq(self, prompt: str) -> str:
         try:
-            async with httpx.AsyncClient(timeout=30) as client:
-                resp = await client.post(
-                    f"{self._settings.ollama_base_url}/api/generate",
-                    json={"model": "llama3", "prompt": prompt, "stream": False},
-                )
-                return resp.json().get("response", "Unable to generate answer.")
+            client = AsyncGroq(api_key=self._settings.groq_api_key)
+            response = await client.chat.completions.create(
+                model=self._settings.groq_model,
+                messages=[{"role": "user", "content": prompt}],
+                max_tokens=1024,
+            )
+            return response.choices[0].message.content or "No answer generated."
         except Exception as e:
-            logger.error("Ollama fallback failed: %s", e)
-            return "AI generation temporarily unavailable."
+            logger.error("Groq generation failed: %s", e)
+            return "AI generation temporarily unavailable. Please check your GROQ_API_KEY."
+
+    # Ollama fallback — kept for reference if Ollama is available locally
+    # async def _generate_ollama(self, prompt: str) -> str:
+    #     try:
+    #         async with httpx.AsyncClient(timeout=30) as client:
+    #             resp = await client.post(
+    #                 f"{self._settings.ollama_base_url}/api/generate",
+    #                 json={"model": "llama3", "prompt": prompt, "stream": False},
+    #             )
+    #             return resp.json().get("response", "Unable to generate answer.")
+    #     except Exception as e:
+    #         logger.error("Ollama fallback failed: %s", e)
+    #         return "AI generation temporarily unavailable."
 
     async def query(
         self,

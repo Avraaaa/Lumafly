@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-router = APIRouter(prefix="/finance", tags=["finance"])
+router = APIRouter(tags=["finance"])
 
 
 @router.get("/summary")

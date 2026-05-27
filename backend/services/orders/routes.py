@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter
 
-router = APIRouter(prefix="/orders", tags=["orders"])
+router = APIRouter(tags=["orders"])
 
 
 @router.get("/")

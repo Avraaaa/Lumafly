@@ -11,7 +11,7 @@ from backend.deps import get_db, require_role
 from backend.models.recommendation import ApprovalQueue
 from backend.models.shop import User
 
-router = APIRouter(prefix="/approvals", tags=["approvals"])
+router = APIRouter(tags=["approvals"])
 
 
 class CreateApprovalRequest(BaseModel):
