@@ -327,6 +327,9 @@ async def create_product(
     try:
         await db.commit()
         await db.refresh(new_prod)
+        new_prod = (await db.execute(
+            select(Product).options(selectinload(Product.images)).where(Product.id == new_prod.id)
+        )).scalar_one()
         return new_prod
     except IntegrityError as e:
         await db.rollback()

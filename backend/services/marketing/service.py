@@ -2,16 +2,19 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import case, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.config import get_settings
+from backend.models.analytics import AnalyticsEvent
 from backend.models.marketing import MarketingCampaign
+from backend.models.order import Order, OrderItem
 from backend.models.recommendation import ApprovalQueue
 
 logger = logging.getLogger(__name__)
@@ -53,6 +56,206 @@ def _derive_status(campaign: MarketingCampaign) -> str:
     return "draft"
 
 
+BASELINE_WINDOW_DAYS = 30
+_UUID_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    re.IGNORECASE,
+)
+
+
+async def _fetch_scope_metrics(
+    db: AsyncSession,
+    shop_id: UUID,
+    product_ids: list[str] | None,
+    window_start: datetime,
+    window_end: datetime,
+) -> dict[str, Any]:
+    """Fetch views, orders, units_sold, revenue for a product scope and time window."""
+    uuids = [UUID(p) for p in product_ids] if product_ids else []
+
+    # Views
+    view_q = select(func.count().label("n")).where(
+        AnalyticsEvent.shop_id == shop_id,
+        AnalyticsEvent.event_type == "product_view",
+        AnalyticsEvent.created_at >= window_start,
+        AnalyticsEvent.created_at < window_end,
+    )
+    if uuids:
+        view_q = view_q.where(AnalyticsEvent.product_id.in_(uuids))
+    views = (await db.execute(view_q)).scalar_one() or 0
+
+    base_order_where = [
+        Order.shop_id == shop_id,
+        Order.created_at >= window_start,
+        Order.created_at < window_end,
+        Order.status.notin_(["cancelled", "returned"]),
+    ]
+
+    if uuids:
+        item_q = (
+            select(
+                func.count(Order.id.distinct()).label("orders"),
+                func.coalesce(func.sum(OrderItem.quantity), 0).label("units_sold"),
+                func.coalesce(func.sum(OrderItem.total), 0).label("revenue"),
+            )
+            .select_from(OrderItem)
+            .join(Order, OrderItem.order_id == Order.id)
+            .where(*base_order_where, OrderItem.product_id.in_(uuids))
+        )
+        row = (await db.execute(item_q)).mappings().one()
+        orders = int(row["orders"] or 0)
+        units_sold = int(row["units_sold"] or 0)
+        revenue = float(row["revenue"] or 0)
+    else:
+        ord_q = select(
+            func.count().label("orders"),
+            func.coalesce(func.sum(Order.total), 0).label("revenue"),
+        ).where(*base_order_where)
+        ord_row = (await db.execute(ord_q)).mappings().one()
+        orders = int(ord_row["orders"] or 0)
+        revenue = float(ord_row["revenue"] or 0)
+
+        units_q = (
+            select(func.coalesce(func.sum(OrderItem.quantity), 0).label("u"))
+            .select_from(OrderItem)
+            .join(Order, OrderItem.order_id == Order.id)
+            .where(*base_order_where)
+        )
+        units_sold = int((await db.execute(units_q)).scalar_one() or 0)
+
+    return {"views": int(views), "orders": orders, "units_sold": units_sold, "revenue": revenue}
+
+
+async def _capture_baseline(db: AsyncSession, campaign: MarketingCampaign) -> None:
+    """Store a before-campaign metrics snapshot in campaign.config['_baseline']."""
+    now = datetime.now(timezone.utc)
+    window_end = campaign.starts_at or now
+    if window_end.tzinfo is None:
+        window_end = window_end.replace(tzinfo=timezone.utc)
+    window_start = window_end - timedelta(days=BASELINE_WINDOW_DAYS)
+
+    cfg = campaign.config or {}
+    raw_ids = cfg.get("product_ids") or []
+    product_ids = [str(pid) for pid in raw_ids if _UUID_RE.match(str(pid))]
+    scope = "specific_products" if product_ids else "shop_wide"
+
+    try:
+        metrics = await _fetch_scope_metrics(
+            db,
+            campaign.shop_id,
+            product_ids if product_ids else None,
+            window_start,
+            window_end,
+        )
+    except Exception as exc:
+        logger.warning("Failed to capture campaign baseline for %s: %s", campaign.id, exc)
+        return
+
+    updated_config = dict(cfg)
+    updated_config["_baseline"] = {
+        "captured_at": now.isoformat(),
+        "window_days": BASELINE_WINDOW_DAYS,
+        "window_start": window_start.isoformat(),
+        "window_end": window_end.isoformat(),
+        "scope": scope,
+        "product_ids": product_ids,
+        **metrics,
+    }
+    campaign.config = updated_config
+
+
+async def compute_campaign_lift(db: AsyncSession, campaign: MarketingCampaign) -> dict[str, Any] | None:
+    """Compute before/after lift vs the stored baseline. Returns None if no baseline."""
+    cfg = campaign.config or {}
+    baseline = cfg.get("_baseline")
+    if not baseline:
+        return None
+
+    try:
+        period_start = datetime.fromisoformat(baseline["window_end"])
+    except (KeyError, ValueError):
+        return None
+    if period_start.tzinfo is None:
+        period_start = period_start.replace(tzinfo=timezone.utc)
+
+    now = datetime.now(timezone.utc)
+    period_end = now
+    if campaign.ends_at:
+        ends = campaign.ends_at
+        if ends.tzinfo is None:
+            ends = ends.replace(tzinfo=timezone.utc)
+        period_end = min(now, ends)
+
+    baseline_days = float(baseline.get("window_days", BASELINE_WINDOW_DAYS))
+    campaign_days = max((period_end - period_start).total_seconds() / 86400, 0.0)
+    product_ids = baseline.get("product_ids") or []
+
+    if campaign_days > 0:
+        try:
+            current = await _fetch_scope_metrics(
+                db,
+                campaign.shop_id,
+                product_ids if product_ids else None,
+                period_start,
+                period_end,
+            )
+        except Exception as exc:
+            logger.warning("Failed to compute campaign lift for %s: %s", campaign.id, exc)
+            return None
+    else:
+        current = {"views": 0, "orders": 0, "units_sold": 0, "revenue": 0.0}
+
+    def _pct(b_val: float, c_val: float) -> float | None:
+        b_pd = b_val / max(baseline_days, 1)
+        c_pd = c_val / max(campaign_days, 0.5)
+        if b_pd <= 0:
+            return None
+        return round(((c_pd - b_pd) / b_pd) * 100, 1)
+
+    b_rev_pd = baseline["revenue"] / max(baseline_days, 1)
+    c_rev_pd = current["revenue"] / max(campaign_days, 0.5)
+    est_incremental = round((c_rev_pd - b_rev_pd) * campaign_days, 2)
+
+    return {
+        "scope": baseline.get("scope", "shop_wide"),
+        "baseline_days": baseline_days,
+        "campaign_days_elapsed": round(campaign_days, 1),
+        "views_before": baseline["views"],
+        "views_after": current["views"],
+        "views_pct_change": _pct(baseline["views"], current["views"]),
+        "orders_before": baseline["orders"],
+        "orders_after": current["orders"],
+        "orders_pct_change": _pct(baseline["orders"], current["orders"]),
+        "units_before": baseline["units_sold"],
+        "units_after": current["units_sold"],
+        "revenue_before": baseline["revenue"],
+        "revenue_after": current["revenue"],
+        "revenue_pct_change": _pct(baseline["revenue"], current["revenue"]),
+        "estimated_incremental_revenue": est_incremental,
+        "note": "Estimated lift: observed change in product metrics, not causal attribution.",
+    }
+
+
+def _effective_status_col(now: datetime):
+    """SQLAlchemy column expression that mirrors _derive_status() for use in WHERE/ORDER clauses."""
+    return case(
+        (MarketingCampaign.status.in_(["paused", "cancelled"]), MarketingCampaign.status),
+        (
+            (MarketingCampaign.ends_at.isnot(None)) & (MarketingCampaign.ends_at <= now),
+            "completed",
+        ),
+        (
+            (MarketingCampaign.starts_at.isnot(None)) & (MarketingCampaign.starts_at <= now),
+            "active",
+        ),
+        (
+            (MarketingCampaign.starts_at.isnot(None)) & (MarketingCampaign.starts_at > now),
+            "scheduled",
+        ),
+        else_="draft",
+    )
+
+
 def _empty_performance() -> dict[str, Any]:
     return {
         "views": 0,
@@ -70,20 +273,27 @@ def _calculate_conversion_rate(views: int, clicks: int, conversions: int) -> flo
     return round((conversions / denominator) * 100, 2)
 
 
-def campaign_to_response(c: MarketingCampaign, performance: dict[str, Any] | None = None) -> dict[str, Any]:
+def campaign_to_response(
+    c: MarketingCampaign,
+    performance: dict[str, Any] | None = None,
+    lift: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     calculated_performance = performance or _empty_performance()
+    # Expose config without internal _baseline key to keep the response clean
+    public_config = {k: v for k, v in (c.config or {}).items() if not k.startswith("_")}
     return {
         "id": str(c.id),
         "shop_id": str(c.shop_id),
         "name": c.name,
         "type": c.type,
         "status": _derive_status(c),
-        "config": c.config or {},
+        "config": public_config,
         "starts_at": c.starts_at.isoformat() if c.starts_at else None,
         "ends_at": c.ends_at.isoformat() if c.ends_at else None,
         "budget": str(c.budget) if c.budget is not None else None,
         "results": c.results or {},
         "performance": calculated_performance,
+        "lift": lift,
         "created_by": str(c.created_by) if c.created_by else None,
         "created_at": c.created_at.isoformat(),
         "updated_at": c.updated_at.isoformat(),
@@ -97,16 +307,21 @@ async def list_campaigns(
     limit: int = 20,
     offset: int = 0,
 ) -> tuple[list[dict], int]:
+    now = datetime.now(timezone.utc)
     q = select(MarketingCampaign).where(MarketingCampaign.shop_id == shop_id)
     if status_filter:
-        q = q.where(MarketingCampaign.status == status_filter)
+        q = q.where(_effective_status_col(now) == status_filter)
     count_q = select(func.count()).select_from(q.subquery())
     total = (await db.execute(count_q)).scalar_one()
     q = q.order_by(MarketingCampaign.created_at.desc()).offset(offset).limit(limit)
     result = await db.execute(q)
     campaigns = result.scalars().all()
     performance = await get_campaign_performance(db, shop_id)
-    items = [campaign_to_response(c, performance.get(str(c.id))) for c in campaigns]
+    lift_map: dict[str, dict[str, Any] | None] = {}
+    for c in campaigns:
+        if (c.config or {}).get("_baseline"):
+            lift_map[str(c.id)] = await compute_campaign_lift(db, c)
+    items = [campaign_to_response(c, performance.get(str(c.id)), lift_map.get(str(c.id))) for c in campaigns]
     return items, total
 
 
@@ -234,6 +449,8 @@ async def create_campaign(
         budget=Decimal(str(data["budget"])) if data.get("budget") is not None else None,
     )
     campaign.status = _derive_status(campaign)
+    if campaign.status == "active":
+        await _capture_baseline(db, campaign)
     db.add(campaign)
     await db.flush()
     await db.refresh(campaign)
@@ -247,6 +464,7 @@ async def update_campaign(
     data: dict[str, Any],
 ) -> MarketingCampaign:
     campaign = await get_campaign(db, shop_id, campaign_id)
+    old_status = campaign.status
     if "name" in data and data["name"] is not None:
         campaign.name = data["name"]
     if "type" in data and data["type"] is not None:
@@ -262,6 +480,8 @@ async def update_campaign(
     if "results" in data and data["results"] is not None:
         campaign.results = data["results"]
     campaign.status = _derive_status(campaign)
+    if campaign.status == "active" and old_status != "active" and not (campaign.config or {}).get("_baseline"):
+        await _capture_baseline(db, campaign)
     await db.flush()
     await db.refresh(campaign)
     return campaign
@@ -280,6 +500,8 @@ async def update_campaign_status(
     if new_status not in allowed:
         raise ValueError(f"Cannot transition from '{campaign.status}' to '{new_status}'")
     campaign.status = new_status
+    if new_status == "active" and not (campaign.config or {}).get("_baseline"):
+        await _capture_baseline(db, campaign)
     await db.flush()
     await db.refresh(campaign)
     return campaign
@@ -296,17 +518,29 @@ async def delete_campaign(db: AsyncSession, shop_id: UUID, campaign_id: UUID) ->
 async def get_marketing_summary(db: AsyncSession, shop_id: UUID) -> dict[str, Any]:
     result = await db.execute(
         text("""
+            WITH effective AS (
+                SELECT
+                    CASE
+                        WHEN status IN ('paused', 'cancelled') THEN status
+                        WHEN ends_at IS NOT NULL AND ends_at <= NOW() THEN 'completed'
+                        WHEN starts_at IS NOT NULL AND starts_at <= NOW() THEN 'active'
+                        WHEN starts_at IS NOT NULL AND starts_at > NOW() THEN 'scheduled'
+                        ELSE 'draft'
+                    END AS eff_status,
+                    budget
+                FROM marketing_campaigns
+                WHERE shop_id = CAST(:shop_id AS uuid)
+            )
             SELECT
-                COUNT(*)                                                    AS total,
-                COUNT(*) FILTER (WHERE status = 'draft')                   AS draft,
-                COUNT(*) FILTER (WHERE status = 'active')                  AS active,
-                COUNT(*) FILTER (WHERE status = 'scheduled')               AS scheduled,
-                COUNT(*) FILTER (WHERE status = 'paused')                  AS paused,
-                COUNT(*) FILTER (WHERE status = 'completed')               AS completed,
-                COUNT(*) FILTER (WHERE status = 'cancelled')               AS cancelled,
-                COALESCE(SUM(budget) FILTER (WHERE status = 'active'), 0)  AS active_budget
-            FROM marketing_campaigns
-            WHERE shop_id = CAST(:shop_id AS uuid)
+                COUNT(*)                                                          AS total,
+                COUNT(*) FILTER (WHERE eff_status = 'draft')                     AS draft,
+                COUNT(*) FILTER (WHERE eff_status = 'active')                    AS active,
+                COUNT(*) FILTER (WHERE eff_status = 'scheduled')                 AS scheduled,
+                COUNT(*) FILTER (WHERE eff_status = 'paused')                    AS paused,
+                COUNT(*) FILTER (WHERE eff_status = 'completed')                 AS completed,
+                COUNT(*) FILTER (WHERE eff_status = 'cancelled')                 AS cancelled,
+                COALESCE(SUM(budget) FILTER (WHERE eff_status = 'active'), 0)    AS active_budget
+            FROM effective
         """),
         {"shop_id": str(shop_id)},
     )

@@ -14,6 +14,7 @@ from backend.services.marketing.service import (
     VALID_STATUSES,
     VALID_TYPES,
     campaign_to_response,
+    compute_campaign_lift,
     create_campaign,
     delete_campaign,
     generate_copy,
@@ -129,7 +130,8 @@ async def get_campaign_route(
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
     performance = await get_campaign_performance(db, shop_id)
-    return campaign_to_response(campaign, performance.get(str(campaign.id)))
+    lift = await compute_campaign_lift(db, campaign)
+    return campaign_to_response(campaign, performance.get(str(campaign.id)), lift)
 
 
 @router.put("/campaigns/{campaign_id}")
@@ -166,7 +168,8 @@ async def update_status_route(
         campaign = await update_campaign_status(db, shop_id, campaign_id, body.status)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
-    return campaign_to_response(campaign)
+    lift = await compute_campaign_lift(db, campaign)
+    return campaign_to_response(campaign, None, lift)
 
 
 @router.delete("/campaigns/{campaign_id}", status_code=status.HTTP_204_NO_CONTENT)

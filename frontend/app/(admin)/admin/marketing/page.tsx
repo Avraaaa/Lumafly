@@ -55,6 +55,7 @@ import { listApprovals, approveItem, rejectItem, listProducts } from "@/lib/api/
 import { formatMoney } from "@/components/admin/store-format";
 import type {
   Campaign,
+  CampaignLift,
   MarketingSummary,
   CampaignCopyVariant,
   Product,
@@ -106,6 +107,79 @@ const STATUS_TRANSITIONS: Record<string, string[]> = {
   completed: [],
   cancelled: [],
 };
+
+// ── Lift helpers ──────────────────────────────────────────────────────────────
+
+function fmtPct(v: number | null): string {
+  if (v === null) return "—";
+  const sign = v > 0 ? "+" : "";
+  return `${sign}${v.toFixed(1)}%`;
+}
+
+function LiftPanel({ lift }: { lift: CampaignLift }) {
+  const scopeLabel =
+    lift.scope === "specific_products" ? "specific products" : "shop-wide";
+
+  type LiftRow = { label: string; before: number | string; after: number | string; pct: number | null; money?: boolean };
+  const rows: LiftRow[] = [
+    { label: "Product Views", before: lift.views_before, after: lift.views_after, pct: lift.views_pct_change },
+    { label: "Orders", before: lift.orders_before, after: lift.orders_after, pct: lift.orders_pct_change },
+    { label: "Units Sold", before: lift.units_before, after: lift.units_after, pct: null },
+    { label: "Revenue (৳)", before: lift.revenue_before, after: lift.revenue_after, pct: lift.revenue_pct_change, money: true },
+  ];
+
+  return (
+    <div className="mt-3 rounded-md border border-border bg-muted/30 p-3">
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Estimated Lift — Observed Change
+        </p>
+        <span className="text-[11px] text-muted-foreground capitalize">{scopeLabel}</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs border-collapse">
+          <thead>
+            <tr className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              <th className="text-left py-1 pr-3 font-medium">Metric</th>
+              <th className="text-right py-1 pr-3 font-medium">Before ({lift.baseline_days}d)</th>
+              <th className="text-right py-1 pr-3 font-medium">During ({lift.campaign_days_elapsed}d)</th>
+              <th className="text-right py-1 font-medium">Change</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/50">
+            {rows.map((r) => (
+              <tr key={r.label}>
+                <td className="py-1 pr-3 text-foreground/80">{r.label}</td>
+                <td className="py-1 pr-3 text-right tabular-nums">
+                  {r.money ? formatMoney(r.before) : r.before.toLocaleString()}
+                </td>
+                <td className="py-1 pr-3 text-right tabular-nums">
+                  {r.money ? formatMoney(r.after) : (r.after as number).toLocaleString()}
+                </td>
+                <td className={`py-1 text-right tabular-nums font-medium ${
+                  r.pct === null ? "text-muted-foreground" :
+                  r.pct > 0 ? "text-green-600" : r.pct < 0 ? "text-red-500" : "text-muted-foreground"
+                }`}>
+                  {fmtPct(r.pct)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {lift.estimated_incremental_revenue !== 0 && (
+        <p className="mt-2 text-xs">
+          <span className="text-muted-foreground">Est. incremental revenue: </span>
+          <span className={`font-semibold ${lift.estimated_incremental_revenue > 0 ? "text-green-600" : "text-red-500"}`}>
+            {lift.estimated_incremental_revenue > 0 ? "+" : ""}
+            {formatMoney(lift.estimated_incremental_revenue)}
+          </span>
+        </p>
+      )}
+      <p className="mt-2 text-[10px] text-muted-foreground italic">{lift.note}</p>
+    </div>
+  );
+}
 
 // ── Small components ──────────────────────────────────────────────────────────
 
@@ -840,7 +914,7 @@ export default function MarketingPage() {
                               )}
                             </div>
                             <div>
-                              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-1">Calculated performance</p>
+                              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-1">Direct attribution (campaign links)</p>
                               <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                                 <span>Views: {c.performance.views}</span>
                                 <span>Clicks: {c.performance.clicks}</span>
@@ -848,6 +922,7 @@ export default function MarketingPage() {
                                 <span>Revenue: {formatMoney(c.performance.revenue)}</span>
                                 <span>Rate: {c.performance.conversion_rate}%</span>
                               </div>
+                              {c.lift && <LiftPanel lift={c.lift} />}
                             </div>
                             {Object.keys(c.results ?? {}).length > 0 && (
                               <div>
