@@ -87,7 +87,6 @@ async def get_dashboard_summary(
     from backend.models.order import Order
     from backend.models.customer import Customer
     from backend.models.marketing import MarketingCampaign
-    from backend.models.recommendation import VarianceScore
     from backend.services.inventory.service import get_stock_status
 
     if not user.shop_id:
@@ -124,16 +123,31 @@ async def get_dashboard_summary(
     # Active Campaigns
     active_campaigns = await safe_fetch(select(func.count()).where(MarketingCampaign.shop_id == shop_id, MarketingCampaign.status == "active"))
 
-    # Pricing Signals
-    pricing_signals = await safe_fetch(select(func.count()).where(VarianceScore.product_id.in_(
-        select(Product.id).where(Product.shop_id == shop_id)
-    ), VarianceScore.tier.in_(["opportunity", "critical"])))
+    # Pricing Signals — count pending pricing items in the approval queue
+    # (VarianceScore may be empty if the scoring pipeline hasn't run; the queue is the source of truth)
+    pricing_signals = await safe_fetch(
+        select(func.count()).where(
+            ApprovalQueue.shop_id == shop_id,
+            ApprovalQueue.module == "pricing",
+            ApprovalQueue.status == "pending",
+        )
+    )
 
-    # Inventory Alerts (Using existing service logic)
+    # Inventory Alerts — combine real stock issues with pending inventory queue items
     inventory_alerts = None
     try:
         inv_status = await get_stock_status(db, shop_id)
-        inventory_alerts = inv_status["out_of_stock"] + inv_status["low_stock"] + inv_status["expiring_soon"]
+        stock_alerts = inv_status["out_of_stock"] + inv_status["low_stock"] + inv_status["expiring_soon"]
+        queue_alerts_row = await db.execute(
+            select(func.count()).where(
+                ApprovalQueue.shop_id == shop_id,
+                ApprovalQueue.module == "inventory",
+                ApprovalQueue.status == "pending",
+            )
+        )
+        queue_alerts = queue_alerts_row.scalar_one()
+        # Use the higher of the two: real stock status or queued AI alerts
+        inventory_alerts = max(stock_alerts, queue_alerts)
     except Exception:
         pass
 

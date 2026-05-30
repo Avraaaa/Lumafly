@@ -109,8 +109,10 @@
       "ordersToday": "Orders (Today)",
       "totalCustomers": "Customers",
       "activeCampaigns": "Active Campaigns",
-      "inventoryAlerts": "Inventory Alerts",
-      "pricingSignals": "Pricing Signals"
+      "inventoryAlerts": "Inventory Health",
+      "pricingSignals": "Pricing Signals",
+      "demandSignals": "Customer Demand",
+      "review": "Review"
     }
   },
   "product": {

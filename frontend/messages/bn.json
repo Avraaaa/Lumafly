@@ -109,8 +109,10 @@
       "ordersToday": "অর্ডার (আজ)",
       "totalCustomers": "গ্রাহক",
       "activeCampaigns": "সক্রিয় প্রচারাভিযান",
-      "inventoryAlerts": "ইনভেন্টরি সতর্কতা",
-      "pricingSignals": "মূল্য সংকেত"
+      "inventoryAlerts": "ইনভেন্টরি অবস্থা",
+      "pricingSignals": "মূল্য সংকেত",
+      "demandSignals": "গ্রাহক চাহিদা",
+      "review": "পর্যালোচনা"
     }
   },
   "product": {

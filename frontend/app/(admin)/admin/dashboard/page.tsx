@@ -2,25 +2,71 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { 
-  Package, 
-  MessageSquare, 
-  Clock, 
-  Eye, 
-  Search, 
-  Loader2, 
-  TrendingUp, 
-  Users, 
-  AlertTriangle, 
-  Tag, 
+import {
+  Package,
+  Loader2,
+  TrendingUp,
+  Users,
+  AlertTriangle,
+  Tag,
   Megaphone,
   CheckCircle,
-  ArrowRight
+  ArrowRight,
+  MessageSquare,
+  Search,
+  ShoppingCart,
+  Clock,
+  Zap,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { getDashboardSummary, DashboardSummary } from "@/lib/api/client";
-import { Button } from "@/components/ui/button";
 
+// ─── Semantic color map ────────────────────────────────────────────────────────
+const MODULE_COLORS: Record<string, { border: string; badge: string; text: string; icon: string }> = {
+  marketing: {
+    border: "border-l-violet-500",
+    badge: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
+    text: "text-violet-700 dark:text-violet-300",
+    icon: "bg-violet-100 text-violet-600 dark:bg-violet-900/40",
+  },
+  pricing: {
+    border: "border-l-purple-500",
+    badge: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
+    text: "text-purple-700 dark:text-purple-300",
+    icon: "bg-purple-100 text-purple-600 dark:bg-purple-900/40",
+  },
+  inventory: {
+    border: "border-l-amber-500",
+    badge: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
+    text: "text-amber-700 dark:text-amber-300",
+    icon: "bg-amber-100 text-amber-600 dark:bg-amber-900/40",
+  },
+  finance: {
+    border: "border-l-green-500",
+    badge: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
+    text: "text-green-700 dark:text-green-300",
+    icon: "bg-green-100 text-green-600 dark:bg-green-900/40",
+  },
+  conversations: {
+    border: "border-l-teal-500",
+    badge: "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300",
+    text: "text-teal-700 dark:text-teal-300",
+    icon: "bg-teal-100 text-teal-600 dark:bg-teal-900/40",
+  },
+};
+
+const PRIORITY_COLORS: Record<string, string> = {
+  critical: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+  high: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
+  normal: "bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300",
+  low: "bg-muted text-muted-foreground",
+};
+
+function getModuleColor(module: string) {
+  return MODULE_COLORS[module.toLowerCase()] ?? MODULE_COLORS.finance;
+}
+
+// ─── KPI Card ─────────────────────────────────────────────────────────────────
 interface KpiCardProps {
   label: string;
   value: string | number;
@@ -28,33 +74,121 @@ interface KpiCardProps {
   icon: React.ReactNode;
   loading?: boolean;
   href?: string;
-  isAlert?: boolean;
+  accentClass?: string; // e.g. "border-l-green-500"
+  valueClass?: string;  // e.g. "text-green-600"
+  badge?: { label: string; cls: string };
 }
 
-function KpiCard({ label, value, sub, icon, loading, href, isAlert }: KpiCardProps) {
-  const CardContent = (
-    <div className={`rounded-xl border ${isAlert ? 'border-destructive/50 bg-destructive/5' : 'border-border bg-card'} p-5 flex flex-col gap-3 transition-colors hover:border-primary/30 h-full`}>
-      <div className="flex items-center justify-between">
-        <span className={`text-xs uppercase tracking-wider font-medium ${isAlert ? 'text-destructive' : 'text-muted-foreground'}`}>{label}</span>
-        <span className={isAlert ? 'text-destructive' : 'text-muted-foreground'}>{icon}</span>
-      </div>
-      {loading ? (
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-      ) : (
-        <div className="flex flex-col gap-1">
-          <span className={`text-2xl font-bold ${isAlert ? 'text-destructive' : 'text-card-foreground'}`}>{value}</span>
-          {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+function KpiCard({ label, value, sub, icon, loading, href, accentClass, valueClass, badge }: KpiCardProps) {
+  const inner = (
+    <div
+      className={`relative bg-card border border-border rounded-lg border-l-4 ${accentClass ?? "border-l-border"} p-4 flex flex-col gap-2 h-full transition-all hover:shadow-sm hover:border-r-border group`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-col gap-1 min-w-0 flex-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground leading-none">
+            {label}
+          </span>
+          {badge && (
+            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-sm w-fit ${badge.cls}`}>
+              {badge.label}
+            </span>
+          )}
         </div>
+        <span className="text-muted-foreground shrink-0 group-hover:text-foreground transition-colors">
+          {icon}
+        </span>
+      </div>
+
+      {loading ? (
+        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+      ) : (
+        <div className="flex flex-col gap-0.5">
+          <span className={`text-2xl font-bold tracking-tight ${valueClass ?? "text-foreground"}`}>
+            {value}
+          </span>
+          {sub && (
+            <span className="text-xs text-muted-foreground leading-tight">{sub}</span>
+          )}
+        </div>
+      )}
+
+      {href && (
+        <ArrowRight className="absolute bottom-3.5 right-3.5 h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-muted-foreground transition-colors" />
       )}
     </div>
   );
 
-  if (href) {
-    return <Link href={href} className="block h-full">{CardContent}</Link>;
-  }
-  return CardContent;
+  if (href) return <Link href={href} className="block h-full">{inner}</Link>;
+  return inner;
 }
 
+// ─── Operations Widget ────────────────────────────────────────────────────────
+interface OpsWidgetProps {
+  label: string;
+  value: string | number;
+  sub?: string;
+  icon: React.ReactNode;
+  loading?: boolean;
+  href?: string;
+  borderCls: string;
+  valueCls?: string;
+  statusBadge?: { label: string; cls: string };
+  chips?: string[];
+}
+
+function OpsWidget({ label, value, sub, icon, loading, href, borderCls, valueCls, statusBadge, chips }: OpsWidgetProps) {
+  const inner = (
+    <div
+      className={`bg-card border border-border rounded-lg border-l-4 ${borderCls} px-4 py-3 flex items-center justify-between gap-3 transition-all hover:shadow-sm group`}
+    >
+      <div className="flex items-center gap-3 min-w-0 flex-1">
+        <span className="shrink-0 text-muted-foreground group-hover:text-foreground transition-colors">
+          {icon}
+        </span>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {label}
+            </span>
+            {statusBadge && (
+              <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-sm ${statusBadge.cls}`}>
+                {statusBadge.label}
+              </span>
+            )}
+          </div>
+          {!loading && chips && chips.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-1">
+              {chips.map((c) => (
+                <span key={c} className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-sm">
+                  {c}
+                </span>
+              ))}
+            </div>
+          )}
+          {!loading && sub && !chips?.length && (
+            <span className="text-xs text-muted-foreground">{sub}</span>
+          )}
+        </div>
+      </div>
+      <div className="shrink-0 flex items-center gap-2">
+        {loading ? (
+          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+        ) : (
+          <span className={`text-xl font-bold tabular-nums ${valueCls ?? "text-foreground"}`}>
+            {value}
+          </span>
+        )}
+        {href && <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-muted-foreground transition-colors" />}
+      </div>
+    </div>
+  );
+
+  if (href) return <Link href={href} className="block">{inner}</Link>;
+  return inner;
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 export default function DashboardPage() {
   const t = useTranslations("dashboard");
   const tAdmin = useTranslations("admin");
@@ -64,153 +198,320 @@ export default function DashboardPage() {
   useEffect(() => {
     getDashboardSummary()
       .then(setStats)
-      .catch(() => {
-        // Non-critical — stats just stay null
-      })
+      .catch(() => {/* dashboard stays null — handled below */})
       .finally(() => setLoading(false));
   }, []);
 
-  // Generate an AI-like top summary
-  let aiSummary = "";
-  if (stats && !loading) {
-    const alerts = [];
-    if (stats.inventory_alerts && stats.inventory_alerts > 0) alerts.push(`${stats.inventory_alerts} inventory risks`);
-    if (stats.pricing_signals > 0) alerts.push(`${stats.pricing_signals} pricing signals`);
-    if (stats.pending_approvals > 0) alerts.push(`${stats.pending_approvals} actions pending`);
-    
-    if (alerts.length > 0) {
-      aiSummary = `Store operations are running. You have ${alerts.join(", ")} that need your attention.`;
-    } else {
-      aiSummary = "All systems operational. No critical alerts or pending actions at this time.";
-    }
-  }
+  // ── AI summary (rule-based, fast) ──────────────────────────────────────────
+  const aiSummary = (() => {
+    if (!stats) return null;
+    const parts: string[] = [];
+    if (stats.pending_approvals > 0) parts.push(`${stats.pending_approvals} pending actions`);
+    if (stats.inventory_alerts && stats.inventory_alerts > 0) parts.push(`${stats.inventory_alerts} inventory alerts`);
+    if (stats.pricing_signals > 0) parts.push(`${stats.pricing_signals} pricing signals`);
+    if (parts.length === 0) return { text: "All systems operational. No critical alerts.", isAlert: false };
+    return { text: `Attention needed: ${parts.join(" · ")}`, isAlert: true };
+  })();
+
+  // ── Demand signals card data ───────────────────────────────────────────────
+  const demandChips = stats?.conversations_summary
+    ?.slice(0, 3)
+    .map((c) => c.category) ?? [];
+  const demandTotal =
+    (stats?.conversations_summary?.reduce((s, c) => s + c.count, 0) ?? 0) +
+    (stats?.searches_7d ?? 0);
 
   return (
-    <div className="space-y-8 pb-10">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div className="space-y-7 pb-12">
+
+      {/* ── Header ───────────────────────────────────────────────────────── */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-border pb-5">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight text-foreground">SME Command Center</h2>
-          <p className="text-sm text-muted-foreground mt-1">{t("subtitle")}</p>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
+            SME Command Center
+          </h2>
+          <p className="text-sm text-muted-foreground mt-0.5">{t("subtitle")}</p>
         </div>
-        {!loading && stats && (
-          <div className="bg-primary/5 text-primary border border-primary/20 px-4 py-3 rounded-lg max-w-md flex gap-3 items-start">
-            <CheckCircle className="h-5 w-5 shrink-0 mt-0.5" />
-            <p className="text-sm font-medium leading-relaxed">{aiSummary}</p>
+
+        {/* AI pulse banner */}
+        {!loading && aiSummary && (
+          <div
+            className={`flex items-start gap-2.5 rounded-md border px-3.5 py-2.5 text-sm font-medium max-w-sm ${
+              aiSummary.isAlert
+                ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+                : "border-green-300 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-300"
+            }`}
+          >
+            {aiSummary.isAlert ? (
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            ) : (
+              <CheckCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            )}
+            <span className="leading-snug">{aiSummary.text}</span>
           </div>
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* ── KPI row ──────────────────────────────────────────────────────── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <KpiCard
-          label={t("kpi.revenueMonth") || "Revenue (Month)"}
-          value={stats ? (stats.revenue_month !== null ? `৳${stats.revenue_month.toLocaleString()}` : "Unavailable") : "—"}
+          label={t("kpi.revenueMonth")}
+          value={
+            stats
+              ? stats.revenue_month !== null
+                ? `৳${stats.revenue_month.toLocaleString()}`
+                : "—"
+              : "—"
+          }
+          sub={stats?.revenue_month !== null ? "This month" : "Unavailable"}
           icon={<TrendingUp className="h-4 w-4" />}
           loading={loading}
           href="/admin/finance"
+          accentClass="border-l-green-500"
+          valueClass="text-green-700 dark:text-green-400"
         />
         <KpiCard
-          label={t("kpi.ordersToday") || "Orders (Today)"}
+          label={t("kpi.ordersToday")}
           value={stats?.orders_today ?? "—"}
-          sub={stats ? `${stats.orders_month} orders this month` : undefined}
-          icon={<Package className="h-4 w-4" />}
+          sub={stats ? `${stats.orders_month} this month` : undefined}
+          icon={<ShoppingCart className="h-4 w-4" />}
           loading={loading}
           href="/admin/orders"
+          accentClass="border-l-blue-500"
         />
         <KpiCard
-          label={t("kpi.totalCustomers") || "Customers"}
+          label={t("kpi.totalCustomers")}
           value={stats?.total_customers ?? "—"}
+          sub="Registered accounts"
           icon={<Users className="h-4 w-4" />}
           loading={loading}
           href="/admin/customers"
+          accentClass="border-l-teal-500"
         />
         <KpiCard
-          label={t("kpi.activeCampaigns") || "Active Campaigns"}
+          label={t("kpi.activeCampaigns")}
           value={stats?.active_campaigns ?? "—"}
+          sub={stats?.active_campaigns ? "Running now" : "None running"}
           icon={<Megaphone className="h-4 w-4" />}
           loading={loading}
           href="/admin/marketing"
+          accentClass="border-l-violet-500"
+          badge={
+            stats?.active_campaigns
+              ? { label: "Active", cls: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300" }
+              : undefined
+          }
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-2 space-y-6">
+      {/* ── Main content: Action Center + Operations ─────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        {/* AI Action Center — 2/3 */}
+        <div className="lg:col-span-2 flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xl font-semibold tracking-tight">AI Action Center</h3>
-            <Link href="/admin/approvals" className="text-sm text-primary hover:underline flex items-center gap-1">
-              View all <ArrowRight className="h-4 w-4" />
+            <div className="flex items-center gap-2">
+              <Zap className="h-4 w-4 text-amber-500" />
+              <h3 className="text-base font-semibold tracking-tight">AI Action Center</h3>
+              {!loading && stats?.pending_approvals ? (
+                <span className="text-[11px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 px-1.5 py-0.5 rounded-sm">
+                  {stats.pending_approvals} pending
+                </span>
+              ) : null}
+            </div>
+            <Link
+              href="/admin/approvals"
+              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+            >
+              View all <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
-          
-          <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+
+          <div className="bg-card rounded-lg border border-border overflow-hidden">
             {loading ? (
-              <div className="p-8 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+              <div className="p-10 flex justify-center">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
             ) : stats?.action_items && stats.action_items.length > 0 ? (
               <div className="divide-y divide-border">
-                {stats.action_items.map(action => (
-                  <div key={action.id} className="p-4 hover:bg-muted/30 flex items-start justify-between gap-4 transition-colors">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full uppercase">
-                          {action.module}
-                        </span>
-                        <span className="text-xs text-muted-foreground font-medium">
-                          {action.action_type.replace(/_/g, ' ')}
-                        </span>
+                {stats.action_items.map((action) => {
+                  const mc = getModuleColor(action.module);
+                  const pc = PRIORITY_COLORS[action.priority] ?? PRIORITY_COLORS.normal;
+                  return (
+                    <div
+                      key={action.id}
+                      className={`flex items-start justify-between gap-3 px-4 py-3 hover:bg-muted/30 transition-colors border-l-2 ${mc.border}`}
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm uppercase tracking-wide ${mc.badge}`}>
+                            {action.module}
+                          </span>
+                          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-sm uppercase ${pc}`}>
+                            {action.priority}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">
+                            {action.action_type.replace(/_/g, " ")}
+                          </span>
+                        </div>
+                        <p className="text-sm text-foreground leading-snug line-clamp-2">
+                          {action.summary}
+                        </p>
                       </div>
-                      <p className="text-sm text-foreground">{action.summary}</p>
+                      <Link href="/admin/approvals" className="shrink-0">
+                        <span className="text-xs font-medium border border-border rounded px-2.5 py-1 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors whitespace-nowrap">
+                          {t("kpi.review")}
+                        </span>
+                      </Link>
                     </div>
-                    <Link href="/admin/approvals">
-                      <Button variant="outline" size="sm">Review</Button>
-                    </Link>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
-              <div className="p-8 text-center text-sm text-muted-foreground flex flex-col items-center gap-2">
-                <CheckCircle className="h-8 w-8 text-muted-foreground/50" />
-                <p>No pending AI recommendations.</p>
+              <div className="py-10 flex flex-col items-center gap-2 text-muted-foreground">
+                <CheckCircle className="h-7 w-7 text-green-500/60" />
+                <p className="text-sm">No pending AI recommendations.</p>
               </div>
             )}
           </div>
         </div>
 
-        <div className="space-y-6">
-          <h3 className="text-xl font-semibold tracking-tight">Operations</h3>
-          <div className="grid grid-cols-1 gap-4">
-            <KpiCard
-              label={t("kpi.inventoryAlerts") || "Inventory Alerts"}
-              value={stats ? (stats.inventory_alerts ?? "Unavailable") : "—"}
-              sub={stats?.inventory_alerts && stats.inventory_alerts > 0 ? "Requires review" : "Healthy"}
+        {/* Operations — 1/3 */}
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <h3 className="text-base font-semibold tracking-tight">Operations</h3>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            {/* Inventory Health */}
+            <OpsWidget
+              label={t("kpi.inventoryAlerts")}
+              value={
+                stats
+                  ? stats.inventory_alerts !== null
+                    ? stats.inventory_alerts
+                    : "—"
+                  : "—"
+              }
+              sub={
+                stats?.inventory_alerts == null
+                  ? "Could not load"
+                  : stats.inventory_alerts > 0
+                  ? "Low stock / expiring"
+                  : "All healthy"
+              }
               icon={<AlertTriangle className="h-4 w-4" />}
               loading={loading}
-              isAlert={stats?.inventory_alerts ? stats.inventory_alerts > 0 : false}
               href="/admin/inventory"
+              borderCls={
+                stats?.inventory_alerts && stats.inventory_alerts > 0
+                  ? "border-l-amber-500"
+                  : "border-l-green-400"
+              }
+              valueCls={
+                stats?.inventory_alerts && stats.inventory_alerts > 0
+                  ? "text-amber-600 dark:text-amber-400"
+                  : "text-green-600 dark:text-green-400"
+              }
+              statusBadge={
+                stats?.inventory_alerts && stats.inventory_alerts > 0
+                  ? { label: "Review", cls: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" }
+                  : { label: "Healthy", cls: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" }
+              }
             />
-            <KpiCard
-              label={t("kpi.pricingSignals") || "Pricing Signals"}
+
+            {/* Pricing Signals */}
+            <OpsWidget
+              label={t("kpi.pricingSignals")}
               value={stats?.pricing_signals ?? "—"}
+              sub={
+                stats
+                  ? stats.pricing_signals > 0
+                    ? "Pending pricing actions"
+                    : "No signals"
+                  : undefined
+              }
               icon={<Tag className="h-4 w-4" />}
               loading={loading}
               href="/admin/pricing"
+              borderCls={
+                stats?.pricing_signals && stats.pricing_signals > 0
+                  ? "border-l-purple-500"
+                  : "border-l-muted"
+              }
+              valueCls={
+                stats?.pricing_signals && stats.pricing_signals > 0
+                  ? "text-purple-600 dark:text-purple-400"
+                  : undefined
+              }
+              statusBadge={
+                stats?.pricing_signals && stats.pricing_signals > 0
+                  ? { label: "Action needed", cls: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300" }
+                  : { label: "Clear", cls: "bg-muted text-muted-foreground" }
+              }
             />
-            <KpiCard
-              label={t("kpi.escalatedConversations")}
-              value={stats?.escalated_conversations ?? "—"}
-              sub={t("kpi.escalatedSub")}
-              icon={<MessageSquare className="h-4 w-4" />}
+
+            {/* Customer Demand Signals (replaces Escalated Chats) */}
+            <OpsWidget
+              label={t("kpi.demandSignals")}
+              value={demandTotal > 0 ? demandTotal : "—"}
+              sub={demandTotal === 0 ? "No demand signals yet" : "From chats & searches"}
+              icon={<Search className="h-4 w-4" />}
               loading={loading}
               href="/admin/conversations"
+              borderCls="border-l-teal-500"
+              valueCls="text-teal-600 dark:text-teal-400"
+              chips={demandChips.length > 0 ? demandChips : undefined}
+              statusBadge={
+                demandTotal > 0
+                  ? { label: "Active", cls: "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300" }
+                  : { label: "Quiet", cls: "bg-muted text-muted-foreground" }
+              }
+            />
+
+            {/* Pending Actions compact row */}
+            <OpsWidget
+              label={t("kpi.pendingApprovals")}
+              value={stats?.pending_approvals ?? "—"}
+              sub="In approval queue"
+              icon={<Clock className="h-4 w-4" />}
+              loading={loading}
+              href="/admin/approvals"
+              borderCls={
+                stats?.pending_approvals && stats.pending_approvals > 0
+                  ? "border-l-amber-500"
+                  : "border-l-muted"
+              }
+              valueCls={
+                stats?.pending_approvals && stats.pending_approvals > 0
+                  ? "text-amber-600 dark:text-amber-400"
+                  : undefined
+              }
+              statusBadge={
+                stats?.pending_approvals && stats.pending_approvals > 0
+                  ? { label: "Review", cls: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" }
+                  : { label: "Clear", cls: "bg-muted text-muted-foreground" }
+              }
             />
           </div>
         </div>
       </div>
 
+      {/* ── Empty state ───────────────────────────────────────────────────── */}
       {!loading && stats?.total_products === 0 && (
-        <div className="rounded-xl border border-dashed border-primary/30 bg-primary/5 p-8 text-center flex flex-col items-center gap-3">
-          <Package className="h-10 w-10 text-primary/60" />
-          <h3 className="text-lg font-semibold">Welcome to your new SME Platform</h3>
-          <p className="text-sm text-muted-foreground max-w-md">
-            No products yet. Go to <Link href="/admin/products" className="underline font-medium hover:text-foreground">{tAdmin("nav.products")}</Link> to add your first product, then use <Link href="/admin/assistant" className="underline font-medium hover:text-foreground">{tAdmin("nav.assistant")}</Link> to query them.
+        <div className="rounded-lg border border-dashed border-border p-8 text-center flex flex-col items-center gap-3">
+          <Package className="h-8 w-8 text-muted-foreground/40" />
+          <h3 className="text-base font-semibold">Welcome to your new SME Platform</h3>
+          <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">
+            No products yet. Go to{" "}
+            <Link href="/admin/products" className="underline hover:text-foreground font-medium">
+              {tAdmin("nav.products")}
+            </Link>{" "}
+            to add your first product, then use{" "}
+            <Link href="/admin/assistant" className="underline hover:text-foreground font-medium">
+              {tAdmin("nav.assistant")}
+            </Link>{" "}
+            to index and query them.
           </p>
         </div>
       )}
