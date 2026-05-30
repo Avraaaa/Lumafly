@@ -1,3 +1,4 @@
+import logging
 import uuid
 from typing import Any, Literal
 
@@ -5,6 +6,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.config import get_settings
@@ -13,6 +15,7 @@ from backend.models.shop import Shop, User
 
 router = APIRouter(tags=["auth"])
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 UserRole = Literal["owner", "staff", "viewer"]
 
@@ -161,25 +164,38 @@ async def register(payload: RegisterRequest, db: AsyncSession = Depends(get_db))
     if not auth_user_id:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth did not return a user id")
 
-    shop = Shop(
-        name=payload.shop_name,
-        owner_email=str(payload.email),
-        category=payload.category,
-    )
-    db.add(shop)
-    await db.flush()
+    try:
+        shop = Shop(
+            name=payload.shop_name,
+            owner_email=str(payload.email),
+            category=payload.category,
+        )
+        db.add(shop)
+        await db.flush()
 
-    user = User(
-        shop_id=shop.id,
-        auth_user_id=uuid.UUID(auth_user_id),
-        email=str(payload.email),
-        name=payload.name,
-        password_hash="managed_by_supabase",
-        role="owner",
-        is_active=True,
-    )
-    db.add(user)
-    await db.flush()
+        user = User(
+            shop_id=shop.id,
+            auth_user_id=uuid.UUID(auth_user_id),
+            email=str(payload.email),
+            name=payload.name,
+            password_hash="managed_by_supabase",
+            role="owner",
+            is_active=True,
+        )
+        db.add(user)
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        # Supabase account was created but local rows failed — log for manual cleanup.
+        logger.warning(
+            "Registration IntegrityError for %s; Supabase auth_id=%s may be orphaned",
+            payload.email,
+            auth_user_id,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email is already registered",
+        )
 
     session = supabase_payload.get("session") or {}
     return AuthResponse(
@@ -214,8 +230,15 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)) -> Au
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
 
+    access_token = session.get("access_token")
+    if not access_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Login succeeded but no active session was returned. Your account may require email confirmation.",
+        )
+
     return AuthResponse(
-        access_token=session.get("access_token"),
+        access_token=access_token,
         refresh_token=session.get("refresh_token"),
         expires_in=session.get("expires_in"),
         user=build_user_response(user),

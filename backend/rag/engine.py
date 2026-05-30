@@ -20,6 +20,11 @@ from backend.rag.model_pool import ModelPool, FALLBACK_MODEL
 
 logger = logging.getLogger(__name__)
 
+
+class EmbeddingUnavailableError(RuntimeError):
+    """Raised when embedding cannot be produced (rate-limited or API failure)."""
+
+
 _pool: ModelPool | None = None
 
 
@@ -45,11 +50,14 @@ class RAGEngine:
         self._settings = get_settings()
 
     async def embed_text(self, text_content: str) -> list[float]:
-        """Generate a 256-dimensional embedding vector for the given text."""
+        """Generate a 256-dimensional embedding vector for the given text.
+
+        Raises EmbeddingUnavailableError if the embedding cannot be produced,
+        so callers can surface a clear error rather than proceeding with a zero vector.
+        """
         model_name = self._pool.next_embedding_model()
         if model_name == FALLBACK_MODEL:
-            logger.warning("Embedding rate limited; returning zero vector")
-            return [0.0] * self._settings.embedding_dimension
+            raise EmbeddingUnavailableError("Embedding models are rate-limited")
 
         try:
             api_model = model_name if model_name.startswith("models/") else f"models/{model_name}"
@@ -62,7 +70,7 @@ class RAGEngine:
             return result["embedding"]
         except Exception as e:
             logger.error("Embedding failed with %s: %s", model_name, e)
-            return [0.0] * self._settings.embedding_dimension
+            raise EmbeddingUnavailableError(f"Embedding API error: {e}") from e
 
     async def retrieve(
         self,
