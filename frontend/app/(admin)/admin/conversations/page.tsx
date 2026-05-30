@@ -108,6 +108,7 @@ export default function ConversationsPage() {
   const [selected, setSelected] = useState<ConversationDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [resolving, setResolving] = useState(false);
+  const [resolvingAll, setResolvingAll] = useState(false);
   const [sort, setSort] = useState<SortState<ConversationSortKey>>({
     key: "started",
     direction: "desc",
@@ -187,6 +188,26 @@ export default function ConversationsPage() {
     } finally {
       setDetailLoading(false);
     }
+  }
+
+  async function handleResolveAll() {
+    const resolvable = conversations.filter(
+      (c) => !["resolved", "escalated"].includes(c.derived_status),
+    );
+    if (resolvable.length === 0) return;
+    setResolvingAll(true);
+    const results = await Promise.allSettled(
+      resolvable.map((c) => resolveConversation(c.id)),
+    );
+    const resolved = results.filter((r) => r.status === "fulfilled").length;
+    const failed = results.filter((r) => r.status === "rejected").length;
+    if (failed === 0) {
+      toast.success(t("resolveAllSuccess", { count: resolved }));
+    } else {
+      toast.warning(t("resolveAllPartial", { resolved, total: resolvable.length, failed }));
+    }
+    await loadConversations();
+    setResolvingAll(false);
   }
 
   async function handleResolve(id: string) {
@@ -291,11 +312,36 @@ export default function ConversationsPage() {
   }
 
   // ---------- List view ----------
+  const resolvableCount = conversations.filter(
+    (c) => !["resolved", "escalated"].includes(c.derived_status),
+  ).length;
+
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{t("subtitle")}</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
+          <p className="text-sm text-muted-foreground mt-1">{t("subtitle")}</p>
+        </div>
+        {resolvableCount > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleResolveAll}
+            disabled={resolvingAll || loading}
+            className="shrink-0"
+          >
+            {resolvingAll ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <CheckCircle className="h-4 w-4 mr-2" />
+            )}
+            {resolvingAll ? t("btnResolvingAll") : t("btnResolveAll")}
+            <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium">
+              {resolvableCount}
+            </span>
+          </Button>
+        )}
       </div>
 
       <div className="rounded-md border">
