@@ -1159,9 +1159,13 @@ export default function MarketingPage() {
                       variant="ghost"
                       size="icon"
                       title="Copy to clipboard"
-                      onClick={() => {
-                        navigator.clipboard.writeText(`${variant.headline}\n\n${variant.body}\n\n${variant.cta}`);
-                        toast.success("Copied to clipboard");
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(`${variant.headline}\n\n${variant.body}\n\n${variant.cta}`);
+                          toast.success("Copied to clipboard");
+                        } catch {
+                          toast.error("Could not copy to clipboard");
+                        }
                       }}
                     >
                       <Copy className="h-4 w-4" />

@@ -44,6 +44,7 @@ import {
 } from "@/lib/api/client";
 import { toast } from "sonner";
 import { localizeActionSummary, localizeActionType, localizePriority, localizeModule } from "@/lib/actionLocalize";
+import { ApprovalDetailsRenderer } from "@/components/admin/ApprovalDetailsRenderer";
 import type { ActionLocale } from "@/lib/actionLocalize";
 import { translateApprovalStatus } from "@/lib/i18n-labels";
 
@@ -461,9 +462,10 @@ export default function ApprovalsPage() {
                     {isExpanded && (
                       <TableRow key={`${item.id}-details`} className="bg-muted/20">
                         <TableCell />
-                        <TableCell colSpan={5}>
-                          <div className="grid gap-4 py-3 lg:grid-cols-[0.8fr_1.2fr]">
-                            <div className="space-y-3">
+                        <TableCell colSpan={5} className="max-w-0 w-full overflow-hidden">
+                          <div className="w-full min-w-0 overflow-hidden space-y-4 py-3">
+                            {/* Compact meta strip: status + decision notes */}
+                            <div className="flex flex-wrap gap-6">
                               <div>
                                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                                   {t("detailStatus")}
@@ -471,24 +473,20 @@ export default function ApprovalsPage() {
                                 <p className="mt-1 text-sm capitalize">{translateApprovalStatus(tLabels, item.status)}</p>
                               </div>
                               {item.decision_notes ? (
-                                <div>
+                                <div className="min-w-0 flex-1">
                                   <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                                     {t("detailDecisionReason")}
                                   </p>
-                                  <p className="mt-1 rounded-md border border-border bg-background p-3 text-sm">
-                                    {item.decision_notes}
-                                  </p>
+                                  <p className="mt-1 text-sm text-foreground/80">{item.decision_notes}</p>
                                 </div>
                               ) : null}
                             </div>
-                            <div>
-                              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                {t("detailDetails")}
-                              </p>
-                              <pre className="mt-1 max-h-56 overflow-auto rounded-md border border-border bg-background p-3 text-xs text-muted-foreground">
-                                {JSON.stringify(item.details, null, 2)}
-                              </pre>
-                            </div>
+                            {/* Human-friendly details renderer */}
+                            <ApprovalDetailsRenderer
+                              module={item.module}
+                              actionType={item.action_type}
+                              details={item.details}
+                            />
                           </div>
                         </TableCell>
                       </TableRow>

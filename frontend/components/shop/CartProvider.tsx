@@ -17,7 +17,7 @@ import {
 } from "@/lib/cart";
 import type { CartItem, CartSummary } from "@/lib/types";
 
-const CART_STORAGE_KEY = "cloudcamp-cart-v1";
+const CART_STORAGE_KEY = "multimart-cart-v1";
 
 type CartContextValue = {
   items: CartItem[];

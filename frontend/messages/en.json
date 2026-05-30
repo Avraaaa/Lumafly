@@ -1,6 +1,6 @@
 {
   "navbar": {
-    "brand": "CloudCamp",
+    "brand": "MultiMart",
     "links": {
       "shop": "Shop",
       "categories": "Categories",
@@ -17,7 +17,7 @@
   },
   "footer": {
     "tagline": "Premium storefront experiences for growing Bangladeshi SMEs. Curated products, intelligent selling, and dependable checkout.",
-    "copyright": "© 2026 CloudCamp. Built for Bangladeshi SMEs.",
+    "copyright": "© 2026 MultiMart. Built for Bangladeshi SMEs.",
     "sections": {
       "shop": "Shop",
       "customerCare": "Customer Care",
@@ -38,7 +38,7 @@
   },
   "auth": {
     "signInTitle": "Sign in to your account",
-    "signInSubtitle": "Welcome back to CloudCamp",
+    "signInSubtitle": "Welcome back to MultiMart",
     "email": "Email",
     "emailPlaceholder": "you@example.com",
     "password": "Password",
@@ -50,7 +50,7 @@
     "adminLink": "Admin?",
     "adminSignIn": "Sign in here",
     "registerTitle": "Create an account",
-    "registerSubtitle": "Join CloudCamp",
+    "registerSubtitle": "Join MultiMart",
     "name": "Name",
     "namePlaceholder": "Your name",
     "phone": "Phone",
@@ -75,8 +75,8 @@
     "escalated": "Your conversation has been flagged for human review. We'll get back to you soon!"
   },
   "admin": {
-    "brand": "CloudCamp Admin",
-    "header": "CloudCamp › Admin",
+    "brand": "MultiMart Admin",
+    "header": "MultiMart › Admin",
     "nav": {
       "dashboard": "Dashboard",
       "products": "Products",
@@ -186,7 +186,7 @@
     "trustEasyUpdates": "Easy Updates",
     "trustEasyUpdatesSub": "Stock checked at checkout",
     "trustSellerSupport": "Seller Support",
-    "trustSellerSupportSub": "Assisted by CloudCamp AI",
+    "trustSellerSupportSub": "Assisted by MultiMart AI",
     "activeProducts": "active products",
     "discover": "Discover"
   },

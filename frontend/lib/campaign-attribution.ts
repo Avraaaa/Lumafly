@@ -2,9 +2,9 @@
 
 import { trackEvent } from "@/lib/api/client";
 
-const SESSION_KEY = "cloudcamp-session-id-v1";
-const ATTRIBUTION_KEY = "cloudcamp-campaign-attribution-v1";
-const CLICK_KEY_PREFIX = "cloudcamp-campaign-clicked-v1:";
+const SESSION_KEY = "multimart-session-id-v1";
+const ATTRIBUTION_KEY = "multimart-campaign-attribution-v1";
+const CLICK_KEY_PREFIX = "multimart-campaign-clicked-v1:";
 
 type CampaignAttribution = {
   sessionId: string;

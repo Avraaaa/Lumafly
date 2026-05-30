@@ -21,7 +21,7 @@ export function StoreNewsletter() {
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-white/70">
             Get early access to new drops, curated promotions, and product
-            updates from CloudCamp sellers.
+            updates from MultiMart sellers.
           </p>
         </div>
 
@@ -40,7 +40,7 @@ export function StoreNewsletter() {
                 </svg>
               </div>
               <p className="text-sm font-medium text-white">
-                You&apos;re in. Welcome to the CloudCamp circle.
+                You&apos;re in. Welcome to the MultiMart circle.
               </p>
             </div>
           ) : (

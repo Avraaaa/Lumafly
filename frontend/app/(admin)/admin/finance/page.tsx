@@ -175,6 +175,7 @@ export default function FinancePage() {
   const [monthly, setMonthly] = useState<MonthlyReportRow[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
 
   const [profitSort, setProfitSort] = useState<SortState<ProfitSortKey>>({
@@ -198,6 +199,7 @@ export default function FinancePage() {
   useEffect(() => {
     const load = async () => {
       setLoading(true);
+      setLoadError(null);
       try {
         const [sum, prods, mon, exp] = await Promise.all([
           getFinanceSummary(periodDays),
@@ -210,7 +212,7 @@ export default function FinancePage() {
         setMonthly(mon);
         setExpenses(exp.items);
       } catch (e) {
-        console.error("Finance load error", e);
+        setLoadError(e instanceof Error ? e.message : "Failed to load finance data");
       } finally {
         setLoading(false);
       }
@@ -301,6 +303,15 @@ export default function FinancePage() {
         <h1 className="text-lg font-semibold">{t("title")}</h1>
         <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
+
+      {loadError && (
+        <div className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive flex items-center justify-between gap-4">
+          <span>{loadError}</span>
+          <Button variant="ghost" size="sm" onClick={() => setRevision((v) => v + 1)}>
+            Retry
+          </Button>
+        </div>
+      )}
 
       {/* Section A — Summary KPIs */}
       <section className="space-y-3">

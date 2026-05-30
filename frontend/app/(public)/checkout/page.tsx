@@ -4,7 +4,7 @@ import { getCampaignId } from "../campaign-server-tracking";
 
 export const metadata: Metadata = {
   title: "Checkout",
-  description: "Complete your CloudCamp order.",
+  description: "Complete your MultiMart order.",
 };
 
 const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;

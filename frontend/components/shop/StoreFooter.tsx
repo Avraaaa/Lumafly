@@ -28,7 +28,7 @@ export async function StoreFooter() {
         <div className="grid grid-cols-1 gap-12 md:grid-cols-4">
           <div className="flex flex-col gap-4">
             <span className="font-heading text-sm font-bold uppercase tracking-widest text-primary">
-              CloudCamp
+              MultiMart
             </span>
             <p className="max-w-[220px] text-sm leading-relaxed text-content-muted">
               {t("tagline")}
@@ -58,7 +58,7 @@ export async function StoreFooter() {
 
         <div className="mt-16 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 md:flex-row">
           <span className="font-heading text-sm font-bold uppercase tracking-widest text-primary">
-            CloudCamp
+            MultiMart
           </span>
           <p className="text-xs text-content-muted">{t("copyright")}</p>
           <div className="flex flex-wrap items-center gap-6">

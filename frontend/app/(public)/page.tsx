@@ -5,8 +5,8 @@ import { getCatalogCategories, getCatalogProducts } from "./catalog-data";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "CloudCamp Store",
-  description: "Premium CloudCamp public storefront.",
+  title: "MultiMart Store",
+  description: "Premium MultiMart public storefront.",
 };
 
 export default async function HomePage() {

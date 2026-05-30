@@ -88,7 +88,7 @@ export function CartPageClient() {
 
               <div className="min-w-0 flex-1">
                 <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-widest text-accent">
-                  {item.sku ? `SKU ${item.sku}` : "CloudCamp"}
+                  {item.sku ? `SKU ${item.sku}` : "MultiMart"}
                 </p>
                 <h2 className="font-heading text-sm font-semibold leading-snug text-content">
                   {item.name}

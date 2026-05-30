@@ -6,7 +6,7 @@ import { createServerClient } from "@supabase/ssr";
  *
  * 1. Hostname-based domain routing
  *    - Requests arriving on an `admin.*` hostname (e.g. admin.localhost:3000
- *      or admin.cloudcamp.com in production) are rewritten internally to the
+ *      or admin.multimart.com in production) are rewritten internally to the
  *      /admin/* path so the (admin) route group is served without requiring
  *      the user to type /admin in the URL.
  *    - All other hostnames serve the (public) route group unchanged.

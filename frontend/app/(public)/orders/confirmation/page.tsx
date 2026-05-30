@@ -4,7 +4,7 @@ import { ConfirmationPageClient } from "@/components/shop/ConfirmationPageClient
 
 export const metadata: Metadata = {
   title: "Order Confirmation",
-  description: "Your CloudCamp order confirmation.",
+  description: "Your MultiMart order confirmation.",
 };
 
 export default function OrderConfirmationPage() {

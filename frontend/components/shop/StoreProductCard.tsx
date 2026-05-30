@@ -71,7 +71,7 @@ export function StoreProductCard({
 
       <div className="p-4">
         <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-content-muted">
-          {product.category_name || "CloudCamp"}
+          {product.category_name || "MultiMart"}
         </p>
         <Link
           href={productHref}

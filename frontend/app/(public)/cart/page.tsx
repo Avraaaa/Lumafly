@@ -3,7 +3,7 @@ import { CartPageClient } from "@/components/shop/CartPageClient";
 
 export const metadata: Metadata = {
   title: "Cart",
-  description: "Review your CloudCamp cart.",
+  description: "Review your MultiMart cart.",
 };
 
 export default function CartPage() {

@@ -15,7 +15,7 @@ import { useCart } from "@/components/shop/CartProvider";
 import { formatCartPrice } from "@/components/shop/OrderSummary";
 import type { CheckoutPayload, CheckoutResponse } from "@/lib/types";
 
-export const CONFIRMATION_STORAGE_KEY = "cloudcamp-last-order-v1";
+export const CONFIRMATION_STORAGE_KEY = "multimart-last-order-v1";
 
 const STEPS = ["CONTACT", "SHIPPING", "PAYMENT", "REVIEW"] as const;
 type Step = (typeof STEPS)[number];

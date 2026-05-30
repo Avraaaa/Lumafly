@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Shop",
-  description: "Shop CloudCamp products.",
+  description: "Shop MultiMart products.",
 };
 
 const PAGE_SIZE = 24;

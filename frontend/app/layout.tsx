@@ -6,8 +6,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | CloudCamp",
-    default: "CloudCamp — SME Intelligence Platform",
+    template: "%s | MultiMart",
+    default: "MultiMart — SME Intelligence Platform",
   },
   description:
     "AI-powered market intelligence and business dashboard for Bangladeshi SMEs.",
