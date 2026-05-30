@@ -1,50 +1,89 @@
 {
-  "MarketIntelligence": {
-    "services": {
-      "api-gateway": {
-        "description": "Auth, routing, rate limiting. Entry point for all API calls.",
-        "port": 8000,
-        "functions": []
-      },
-      "ingest-service": {
-        "description": "CSV/Excel parsing, validation, normalization. Populates product catalog.",
-        "port": 8001,
-        "functions": []
-      },
-      "scraper-service": {
-        "description": "Competitor monitoring. Crawls Daraz/Pickaboo/Chaldal for prices and availability.",
-        "port": 8002,
-        "functions": []
-      },
-      "vector-service": {
-        "description": "ML pipeline. Time-series forecasting + market state embedding generation.",
-        "port": 8003,
-        "functions": []
-      },
-      "graph-service": {
-        "description": "Neo4j interface. Product-competitor relationship graph for candidate retrieval.",
-        "port": 8004,
-        "functions": []
-      },
-      "scoring-service": {
-        "description": "Elasticity scoring + decision triage. Cosine similarity → variance tiers.",
-        "port": 8005,
-        "functions": []
-      },
-      "rag-service": {
-        "description": "LLM orchestration. Pricing-RAG and Marketing-RAG pipelines.",
-        "port": 8006,
-        "functions": []
-      },
-      "notification-service": {
-        "description": "WebSocket + email. Pushes alerts and recommendations to dashboard.",
-        "port": 8007,
-        "functions": []
-      }
-    }
-  },
   "_meta": {
-    "note": "Function arrays populated by AI after running generate_index.py. Group functions into their service by reading FUNCTION_INDEX.json.",
-    "last_updated": "2026-05-10"
+    "note": "Service module map for CloudCamp SME Intelligence Platform",
+    "project": "CloudCamp Market Intelligence",
+    "last_updated": "2026-05-26"
+  },
+  "services": {
+    "auth": {
+      "description": "Supabase Auth integration, registration, login, role middleware",
+      "path": "backend/services/auth/",
+      "functions": []
+    },
+    "products": {
+      "description": "Product CRUD, CSV/Excel import, image upload, category management",
+      "path": "backend/services/products/",
+      "functions": []
+    },
+    "catalog": {
+      "description": "Public product listing, search, category navigation",
+      "path": "backend/services/catalog/",
+      "functions": []
+    },
+    "analytics": {
+      "description": "Event tracking, aggregation queries, dashboard data",
+      "path": "backend/services/analytics/",
+      "functions": []
+    },
+    "inventory": {
+      "description": "Stock monitoring, expiry alerts, AI reorder suggestions",
+      "path": "backend/services/inventory/",
+      "functions": []
+    },
+    "marketing": {
+      "description": "Campaign management, AI copy generation, performance tracking",
+      "path": "backend/services/marketing/",
+      "functions": []
+    },
+    "pricing": {
+      "description": "Price analysis, competitor comparison, impact simulation",
+      "path": "backend/services/pricing/",
+      "functions": []
+    },
+    "finance": {
+      "description": "Revenue/cost tracking, P&L reports, BD tax estimation",
+      "path": "backend/services/finance/",
+      "functions": []
+    },
+    "customers": {
+      "description": "Customer profiles, purchase history, segmentation, lifetime value",
+      "path": "backend/services/customers/",
+      "functions": []
+    },
+    "orders": {
+      "description": "Order CRUD, status management, financial record generation",
+      "path": "backend/services/orders/",
+      "functions": []
+    },
+    "chat": {
+      "description": "Customer service chatbot, conversation management, escalation",
+      "path": "backend/services/chat/",
+      "functions": []
+    },
+    "ai": {
+      "description": "Business assistant RAG Q&A for admin dashboard",
+      "path": "backend/services/ai/",
+      "functions": []
+    },
+    "approvals": {
+      "description": "AI suggestion approval queue, approve/reject/edit/schedule workflow",
+      "path": "backend/services/approvals/",
+      "functions": []
+    },
+    "scraper": {
+      "description": "Competitor price monitoring on Daraz, Pickaboo, Chaldal",
+      "path": "backend/services/scraper/",
+      "functions": []
+    },
+    "notifications": {
+      "description": "WebSocket real-time push + email notification delivery",
+      "path": "backend/services/notifications/",
+      "functions": []
+    },
+    "rag": {
+      "description": "Core RAG engine: embedding, retrieval, generation, model cycling",
+      "path": "backend/rag/",
+      "functions": []
+    }
   }
 }

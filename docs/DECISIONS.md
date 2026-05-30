@@ -1,75 +1,48 @@
-# Decision Log
+# Design Decisions Log
 
-> Why we chose what we chose. Append-only. Newest at bottom.
+## D001: Project Stack Selection
+**Decision:** FastAPI (Python) backend, Next.js 15 frontend, Supabase PostgreSQL
+**Rationale:** FastAPI native OpenAPI + async for scrapers. Next.js App Router for SSR (public site SEO) + client-side (admin dashboard). Supabase bundles Auth + Storage + Realtime with PostgreSQL.
+**Rejected:** Django (heavier), pure React/Vite (no SSR for public site), MongoDB (no ACID for financial data)
 
----
+## D002: Modular Monolith Architecture
+**Decision:** Single FastAPI process with service modules under `backend/services/<name>/`
+**Rationale:** Buildathon timeline. Service boundaries in code, extractable later. Avoids distributed systems complexity.
+**Trade-off:** Coupled deployment, but simpler ops and debugging.
 
-### D001: Project Stack Selection
-**Date**: 2026-05-10  
-**Context**: CloudCamp Buildathon — SME market intelligence platform  
-**Decision**: FastAPI (Python) backend, React (Vite + shadcn + Tailwind) frontend, PostgreSQL primary DB  
-**Rationale**:
-- FastAPI: native OpenAPI spec generation, async support for scraping pipelines, Python ML ecosystem (Prophet, XGBoost, scikit-learn)
-- React + Vite: fast HMR, shadcn gives accessible components without vendor lock-in
-- PostgreSQL: ACID compliance for pricing/financial data, pgvector extension for embeddings (avoids separate vector DB initially)
-**Alternatives Rejected**:
-- Django: heavier ORM, less async-friendly for scraper workloads
-- Next.js: SSR unnecessary for dashboard-only app
-- MongoDB: no ACID guarantees for financial pricing data
+## D003: Next.js for Both Sites
+**Decision:** One Next.js app serves both public storefront and admin dashboard via middleware domain routing
+**Rationale:** Shared component library, single deployment, SSR for public pages, client-side for admin.
+**Alternative considered:** Separate React SPA for admin + Next.js for public. Rejected: double the deployment.
 
----
+## D004: Supabase Auth Over Custom JWT
+**Decision:** Use Supabase Auth for all authentication
+**Rationale:** Already using Supabase for DB. Built-in social login, email/password, RLS integration. Reduces auth code to near-zero.
+**Trade-off:** Vendor lock-in to Supabase auth. Mitigated: standard JWT, can swap to custom if needed.
 
-### D002: Modular Service Architecture
-**Date**: 2026-05-10  
-**Decision**: Separate service modules within single FastAPI app (monolith-first), extractable to microservices later  
-**Rationale**:
-- Buildathon timeline demands fast iteration
-- Service boundaries defined in code (separate packages) but deployed as single process
-- docker-compose ready for splitting when needed
-**Trade-off**: Slightly coupled deployment, but avoids premature distributed systems complexity
+## D005: Drop Neo4j
+**Decision:** Use PostgreSQL with recursive CTEs and pgvector for all relationship/similarity queries
+**Rationale:** One fewer database to manage. pgvector handles similarity search. PostgreSQL recursive CTEs handle graph-like traversals. SME-scale data (<100K records) doesn't need dedicated graph DB.
+**Revisit trigger:** If relationship queries exceed 500ms at scale.
 
----
+## D006: pgvector Over Standalone Vector DB
+**Decision:** Use pgvector extension in PostgreSQL instead of Qdrant/Chroma/Weaviate
+**Rationale:** One fewer dependency. Sufficient for <100K vectors (SME scale). Embeddings and metadata in same transaction. ivfflat index with 256-dim vectors.
+**Revisit trigger:** Phase 3, after measuring embedding query latency.
 
-### D003: Scraping Strategy
-**Date**: 2026-05-10  
-**Decision**: Direct HTTP scraping with BeautifulSoup/httpx, not browser automation (Playwright/Selenium)  
-**Rationale**:
-- Target platforms (Daraz, Pickaboo, Chaldal) have semi-structured HTML + some API endpoints
-- Browser automation 10-50x slower per request
-- Proxy rotation + user-agent cycling sufficient for anti-bot
-**Risk**: If platforms add heavy JS rendering, may need Playwright fallback per-platform
+## D007: Bangladesh-First Market
+**Decision:** Target Bangladeshi SMEs initially. BDT currency, BD tax rules (VAT 15%), Daraz/Pickaboo/Chaldal platforms, Bangla language support.
+**Rationale:** Focused market with clear competitor platforms. Architecture keeps currency/tax/language configurable for future expansion.
 
----
+## D008: Gemini Model Cycling
+**Decision:** Auto-cycle through 6 Gemini generation models and 2 embedding models with 20 req/min throttle. Ollama llama3 fallback.
+**Rationale:** Maximizes free-tier usage across model variants. Automatic failover on rate limits. Offline fallback for development.
 
-### D004: Vector Storage — pgvector First
-**Date**: 2026-05-10  
-**Decision**: Use pgvector extension on PostgreSQL before considering standalone Qdrant  
-**Rationale**:
-- One fewer infrastructure dependency
-- Sufficient for <100K vectors (SME inventory scale)
-- Migration path to Qdrant clear if performance insufficient
-**Revisit**: Phase 3, after measuring embedding query latency
+## D009: AI Recommends, Human Decides
+**Decision:** All AI outputs go through approval_queue. No automated execution without owner approval.
+**Rationale:** SME owners need control. Trust is built by transparency. Avoids AI errors with real business consequences.
+**Exception:** Customer service chatbot responds directly (sandboxed to product info only).
 
----
-
-### D005: Neo4j for Knowledge Graph
-**Date**: 2026-05-10  
-**Decision**: Neo4j for product-competitor relationship graph  
-**Rationale**:
-- Native graph traversal (Cypher) dramatically simpler than recursive SQL for "find all products competing with X in category Y on platform Z"
-- Cluster-based candidate retrieval turns O(n) scoring into O(k) where k << n
-**Alternative Rejected**: NetworkX (in-memory only, no persistence, no concurrent access)
-
----
-
-<!-- TEMPLATE for new entries:
-
-### D00X: [Title]
-**Date**: YYYY-MM-DD  
-**Context**: [What prompted this decision]  
-**Decision**: [What was decided]  
-**Rationale**: [Why]  
-**Alternatives Rejected**: [What else was considered]  
-**Revisit**: [When/if to reconsider]
-
--->
+## D010: Scraping Strategy
+**Decision:** Direct HTTP scraping with BeautifulSoup/httpx, Playwright fallback per-platform
+**Rationale:** Target BD platforms are semi-structured HTML. Browser automation 10-50x slower. Playwright only where JS rendering is required.
