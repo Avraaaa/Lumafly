@@ -2,11 +2,14 @@
 
 ## Status Audit
 
-- **Audit date:** 2026-05-26
+- **Audit date:** 2026-05-28 (updated same day)
 - **Completion standard:** Strict only. Mark an item complete only when behavior is implemented; scaffolds and placeholder routes do not count.
-- **Current backend status:** `backend/` is currently untracked and contains scaffolded code beyond the checked items.
+- **Current backend status:** `backend/` contains active implementation work beyond the checked items.
 - **Note:** Backend routes exist for many future modules, but route handlers that return `"Not implemented"` are not counted as implemented.
+- **Week 7-8 audit note:** Store/order/customer completion was checked against CloudCamp code only; `luxe-retail/` was ignored.
+- **Week 11 pricing note:** Real Week 9 scraping is intentionally skipped for now; pricing intelligence uses the seeded competitor CSV output in `scraper demo/`.
 - **Schema count note:** `database/schema.sql` currently defines 23 tables. Model and migration completion is measured against those schema-defined tables.
+- **Auth separation (cc branch):** Customer/admin portal split implemented — separate login pages, customer register/account/orders, app_metadata role enforcement in middleware and layouts.
 
 ## Phase Summary
 
@@ -26,6 +29,7 @@
 - [x] Next.js app with Tailwind + shadcn/ui
 - [x] Middleware for domain routing (public vs admin)
 - [x] Supabase client setup in frontend
+- [x] Customer/admin portal separation — separate login pages (`/login` vs `/admin/login`), customer register (`/register`), customer account (`/account`, `/account/orders`), `app_metadata.role` enforcement in proxy + layouts, `GET /api/auth/whoami`, `GET /api/auth/customer/me`
 
 ### Week 2: Product Management
 - [x] Product CRUD endpoints + admin UI
@@ -65,12 +69,12 @@
 ## Phase 2: Intelligence Layer (Weeks 7-12)
 
 ### Week 7-8: Orders + Customers
-- [ ] Order management (CRUD + status flow)
-- [ ] Cart + checkout on public site
-- [ ] Customer profile creation on first purchase
-- [ ] Customer management admin pages
-- [ ] Customer segmentation logic
-- [ ] Purchase history views
+- [x] Order management (CRUD + status flow)
+- [x] Cart + checkout on public site
+- [x] Customer profile creation on first purchase
+- [x] Customer management admin pages
+- [x] Customer segmentation logic
+- [x] Purchase history views (`GET /api/orders/my-orders` for authenticated customers)
 
 ### Week 9: Competitor Scraping
 - [ ] Daraz scraper adapter
@@ -81,37 +85,39 @@
 - [ ] Price change event emission
 
 ### Week 10: Inventory Engine
-- [ ] Stock level monitoring
-- [ ] Low-stock / overstock / expiry alerts
-- [ ] AI reorder suggestion chain
-- [ ] Inventory dashboard page
-- [ ] Suggestions → approval queue
+- [x] Stock level monitoring (`GET /api/inventory/status` — total, out-of-stock, low-stock, expiring counts)
+- [x] Low-stock / overstock / expiry alerts (`GET /api/inventory/low-stock`, `GET /api/inventory/expiring`)
+- [x] AI reorder suggestion chain (Groq-powered analysis with rule-based fallback via `POST /api/inventory/generate-suggestions`)
+- [x] Inventory dashboard page (`/admin/inventory` — KPI cards, suggestions panel, stock + expiry tables)
+- [x] Suggestions → approval queue (generated items inserted into `approval_queue` with `module="inventory"`, reviewed via existing Approvals UI)
+- [x] Manual stock adjustment (`POST /api/inventory/adjust`)
 
 ### Week 11: Pricing Engine
-- [ ] Competitor price comparison views
-- [ ] Variance scoring integration
-- [ ] AI pricing suggestion chain
-- [ ] Price impact simulator
-- [ ] Pricing dashboard page
+- [x] Competitor price comparison views (`GET /api/pricing/competitors`, `/admin/pricing`)
+- [x] Variance scoring integration (`variance_scores` computed from seeded competitor prices)
+- [x] AI/rule-based pricing suggestion chain (`POST /api/pricing/generate-suggestions` -> `approval_queue`)
+- [x] Price impact simulator (`POST /api/pricing/simulate`)
+- [x] Pricing dashboard page (`/admin/pricing`)
 
 ### Week 12: Marketing Engine
-- [ ] Campaign management (CRUD)
-- [ ] AI campaign suggestion chain
-- [ ] Marketing copy generation
-- [ ] Campaign performance tracking
-- [ ] Marketing dashboard page
+- [x] Campaign management CRUD (`GET/POST /api/marketing/campaigns`, `GET/PUT/DELETE /api/marketing/campaigns/{id}`, `PATCH /api/marketing/campaigns/{id}/status` — full status state machine: draft → scheduled/active → paused/completed/cancelled)
+- [x] AI campaign suggestion chain (`POST /api/marketing/suggest` — Groq-powered with rule-based fallback; suggestions include platform, execution steps, target audience, budget; inserted into `approval_queue` with `module="marketing"`; approving a suggestion auto-creates a draft campaign)
+- [x] Marketing copy generation (`POST /api/marketing/campaigns/{id}/copy` — returns 3 AI-generated variants with headline/body/CTA; clipboard copy in UI; Groq + rule-based fallback)
+- [x] Campaign performance tracking (`/shop?cc_campaign=<campaign_id>` attribution writes real analytics events; checkout writes attributed conversion events; marketing dashboard calculates views, clicks, conversions, revenue, and conversion rate from `analytics_events` + orders; `results` JSONB remains manual/legacy notes only)
+- [x] Recommendation intelligence hardening (marketing suggestions and admin business assistant now include admin-only customer question summaries, top viewed products, recent searches, low-conversion products, and low-stock avoidance signals; public chatbot remains sandboxed to product/catalog responses)
+- [x] Marketing dashboard page (`/admin/marketing` — KPI cards, sortable/filterable campaign table, status transitions, create/edit/delete dialogs, AI suggestions panel with platform + execution steps, copy generation dialog)
 
 **Phase 2 Exit Criteria:** Full order flow works, competitor prices tracked, AI generates inventory/pricing/marketing suggestions through approval queue.
 
 ## Phase 3: Scale + Polish (Weeks 13-18)
 
 ### Week 13: Finance Engine
-- [ ] Revenue/cost auto-tracking from orders
-- [ ] Product-level profitability
-- [ ] Monthly P&L reports
-- [ ] BD tax estimation (VAT 15%)
-- [ ] Manual expense entry
-- [ ] Finance dashboard page
+- [x] Revenue/cost auto-tracking from orders (`GET /api/finance/summary` — paid, non-cancelled orders; cost from order_items.cost_price)
+- [x] Product-level profitability (`GET /api/finance/products` — per-product revenue/cost/margin, labeled estimated if cost_price absent)
+- [x] Monthly P&L reports (`GET /api/finance/monthly` — last N months with revenue, cost, gross profit, expenses, net profit, VAT)
+- [x] BD tax estimation (VAT 15%) (`GET /api/finance/tax-estimate` — per month, labeled estimated, disclaimer included)
+- [x] Manual expense entry (`GET/POST/PUT/DELETE /api/finance/expenses` — full CRUD with category, description, date)
+- [x] Finance dashboard page (`/admin/finance` — KPI cards with period selector, product profitability table, monthly P&L table, expense CRUD)
 
 ### Week 14: Bangla + i18n
 - [ ] next-intl setup

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Bot, User, ShieldCheck, Loader2, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +11,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  nextSort,
+  sortItems,
+  SortableTableHead,
+  type SortState,
+  type SortValue,
+} from "@/components/admin/sortable-table";
 import { listAdminConversations, getAdminConversation } from "@/lib/api/client";
 import { toast } from "sonner";
 
@@ -30,6 +37,20 @@ interface ChatMessage {
 
 interface ConversationDetail extends ConversationSummary {
   messages: ChatMessage[];
+}
+
+type ConversationSortKey = "session" | "status" | "started";
+
+function getConversationSortValue(
+  conversation: ConversationSummary,
+  key: ConversationSortKey,
+): SortValue {
+  const values: Record<ConversationSortKey, SortValue> = {
+    session: conversation.session_id || conversation.id,
+    status: conversation.status,
+    started: new Date(conversation.created_at),
+  };
+  return values[key];
 }
 
 function statusBadge(status: string) {
@@ -60,6 +81,15 @@ export default function ConversationsPage() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<ConversationDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [sort, setSort] = useState<SortState<ConversationSortKey>>({
+    key: "started",
+    direction: "desc",
+  });
+
+  const sortedConversations = useMemo(
+    () => sortItems(conversations, sort, getConversationSortValue),
+    [conversations, sort],
+  );
 
   useEffect(() => {
     async function loadConversations() {
@@ -157,9 +187,24 @@ export default function ConversationsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Session</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Started</TableHead>
+              <SortableTableHead
+                label="Session"
+                sortKey="session"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Status"
+                sortKey="status"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Started"
+                sortKey="started"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -177,7 +222,7 @@ export default function ConversationsPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              conversations.map((c) => (
+              sortedConversations.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="font-mono text-xs">
                     {c.session_id?.slice(0, 8) ?? c.id.slice(0, 8)}…

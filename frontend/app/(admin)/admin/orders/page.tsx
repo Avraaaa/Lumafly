@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Eye } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  nextSort,
+  sortItems,
+  SortableTableHead,
+  type SortState,
+  type SortValue,
+} from "@/components/admin/sortable-table";
 import {
   formatDate,
   formatMoney,
@@ -39,12 +46,35 @@ function titleize(value: string) {
     .join(" ");
 }
 
+type OrderSortKey = "order" | "customer" | "status" | "payment" | "total" | "created";
+
+function getOrderSortValue(order: Order, key: OrderSortKey): SortValue {
+  const values: Record<OrderSortKey, SortValue> = {
+    order: order.order_number,
+    customer: order.customer?.name || order.customer?.email || "Guest",
+    status: order.status,
+    payment: order.payment_status,
+    total: Number(order.total),
+    created: new Date(order.created_at),
+  };
+  return values[key];
+}
+
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<OrderStatus | "">("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortState<OrderSortKey>>({
+    key: "created",
+    direction: "desc",
+  });
+
+  const sortedOrders = useMemo(
+    () => sortItems(orders, sort, getOrderSortValue),
+    [orders, sort],
+  );
 
   useEffect(() => {
     let active = true;
@@ -121,12 +151,42 @@ export default function AdminOrdersPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Order</TableHead>
-              <TableHead>Customer</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Payment</TableHead>
-              <TableHead>Total</TableHead>
-              <TableHead>Created</TableHead>
+              <SortableTableHead
+                label="Order"
+                sortKey="order"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Customer"
+                sortKey="customer"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Status"
+                sortKey="status"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Payment"
+                sortKey="payment"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Total"
+                sortKey="total"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Created"
+                sortKey="created"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -144,7 +204,7 @@ export default function AdminOrdersPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              orders.map((order) => (
+              sortedOrders.map((order) => (
                 <TableRow key={order.id}>
                   <TableCell className="font-medium">
                     <Link

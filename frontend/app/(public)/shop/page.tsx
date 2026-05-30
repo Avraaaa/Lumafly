@@ -5,6 +5,10 @@ import {
   getCatalogCategories,
   getCatalogProducts,
 } from "../catalog-data";
+import {
+  getCampaignId,
+  trackCampaignServerEvent,
+} from "../campaign-server-tracking";
 
 export const dynamic = "force-dynamic";
 
@@ -29,8 +33,25 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
   const params = await searchParams;
   const search = firstQueryValue(params.q)?.trim() || "";
   const categoryId = firstQueryValue(params.category) || "";
+  const campaignId =
+    getCampaignId(params.cc_campaign) || getCampaignId(params.campaign_id);
   const page = parsePage(params.page);
   const offset = (page - 1) * PAGE_SIZE;
+
+  if (campaignId) {
+    await Promise.all([
+      trackCampaignServerEvent({
+        campaignId,
+        eventType: "campaign_click",
+        path: "/shop",
+      }),
+      trackCampaignServerEvent({
+        campaignId,
+        eventType: "campaign_view",
+        path: "/shop",
+      }),
+    ]);
+  }
 
   const [catalog, categoryResponse] = await Promise.all([
     getCatalogProducts({
@@ -58,6 +79,7 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
       total={catalog?.total ?? 0}
       page={page}
       heading={heading}
+      campaignId={campaignId}
     />
   );
 }

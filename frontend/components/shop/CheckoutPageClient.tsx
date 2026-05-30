@@ -1,12 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CreditCard, ShieldCheck, ShoppingBag } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
 import { checkout } from "@/lib/api/orders";
 import { cn } from "@/lib/utils";
+import {
+  getCampaignAttribution,
+  initCampaignAttribution,
+} from "@/lib/campaign-attribution";
 import { useCart } from "@/components/shop/CartProvider";
 import { formatCartPrice } from "@/components/shop/OrderSummary";
 import type { CheckoutPayload, CheckoutResponse } from "@/lib/types";
@@ -115,7 +119,13 @@ function Field({
   );
 }
 
-export function CheckoutPageClient({ shopId }: { shopId?: string }) {
+export function CheckoutPageClient({
+  shopId,
+  campaignId,
+}: {
+  shopId?: string;
+  campaignId?: string | null;
+}) {
   const router = useRouter();
   const { hydrated, items, summary, clearCart } = useCart();
   const [step, setStep] = useState<Step>("CONTACT");
@@ -125,6 +135,12 @@ export function CheckoutPageClient({ shopId }: { shopId?: string }) {
   const [paymentAcknowledged, setPaymentAcknowledged] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (shopId && campaignId) {
+      initCampaignAttribution(shopId, "/checkout", `cc_campaign=${campaignId}`);
+    }
+  }, [campaignId, shopId]);
 
   const validationErrors = useMemo(() => {
     const errors: string[] = [];
@@ -165,6 +181,8 @@ export function CheckoutPageClient({ shopId }: { shopId?: string }) {
       return;
     }
 
+    const attribution = getCampaignAttribution();
+    const attributedCampaignId = campaignId || attribution.campaignId || undefined;
     const payload: CheckoutPayload = {
       shop_id: shopId,
       customer: {
@@ -185,6 +203,8 @@ export function CheckoutPageClient({ shopId }: { shopId?: string }) {
       })),
       notes: form.notes.trim() || null,
       payment_method: "simulated_dev",
+      session_id: attribution.sessionId || undefined,
+      campaign_id: attributedCampaignId,
     };
 
     setSubmitting(true);

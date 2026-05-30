@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Archive, Pencil } from "lucide-react";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -12,17 +12,46 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  nextSort,
+  sortItems,
+  SortableTableHead,
+  type SortState,
+  type SortValue,
+} from "@/components/admin/sortable-table";
 import { listProducts, archiveProduct } from "@/lib/api/client";
 import { Product } from "@/lib/types";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { ImportDialog } from "@/components/admin/products/ImportDialog";
 
+type ProductSortKey = "name" | "sku" | "price" | "stock" | "status";
+
+function getProductSortValue(product: Product, key: ProductSortKey): SortValue {
+  const values: Record<ProductSortKey, SortValue> = {
+    name: product.name,
+    sku: product.sku,
+    price: product.price,
+    stock: product.stock_qty,
+    status: product.is_active,
+  };
+  return values[key];
+}
+
 export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [revision, setRevision] = useState(0);
+  const [sort, setSort] = useState<SortState<ProductSortKey>>({
+    key: "name",
+    direction: "asc",
+  });
+
+  const sortedProducts = useMemo(
+    () => sortItems(products, sort, getProductSortValue),
+    [products, sort],
+  );
 
   useEffect(() => {
     async function run() {
@@ -76,11 +105,36 @@ export default function ProductsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>SKU</TableHead>
-              <TableHead>Price</TableHead>
-              <TableHead>Stock</TableHead>
-              <TableHead>Status</TableHead>
+              <SortableTableHead
+                label="Name"
+                sortKey="name"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="SKU"
+                sortKey="sku"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Price"
+                sortKey="price"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Stock"
+                sortKey="stock"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Status"
+                sortKey="status"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -94,7 +148,7 @@ export default function ProductsPage() {
                 <TableCell colSpan={6} className="h-24 text-center">No products found.</TableCell>
               </TableRow>
             ) : (
-              products.map((product) => (
+              sortedProducts.map((product) => (
                 <TableRow key={product.id}>
                   <TableCell className="font-medium">
                     <Link href={`/admin/products/${product.id}`} className="hover:underline">

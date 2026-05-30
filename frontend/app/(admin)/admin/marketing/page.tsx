@@ -1,0 +1,970 @@
+"use client";
+
+import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
+import {
+  CheckCircle,
+  ChevronDown,
+  ChevronRight,
+  Loader2,
+  Megaphone,
+  Plus,
+  Sparkles,
+  Trash2,
+  XCircle,
+  Copy,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  nextSort,
+  sortItems,
+  SortableTableHead,
+  type SortState,
+  type SortValue,
+} from "@/components/admin/sortable-table";
+import { toast } from "sonner";
+import {
+  listCampaigns,
+  createCampaign,
+  updateCampaign,
+  updateCampaignStatus,
+  deleteCampaign,
+  generateSuggestions,
+  generateCampaignCopy,
+  getMarketingSummary,
+} from "@/lib/api/marketing";
+import { listApprovals, approveItem, rejectItem } from "@/lib/api/client";
+import { formatMoney } from "@/components/admin/store-format";
+import type {
+  Campaign,
+  MarketingSummary,
+  CampaignCopyVariant,
+} from "@/lib/types";
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+interface ApprovalItem {
+  id: string;
+  module: string;
+  action_type: string;
+  summary: string;
+  details: Record<string, unknown>;
+  priority: string;
+  status: string;
+  decided_at: string | null;
+  decision_notes: string | null;
+  created_at: string;
+}
+
+// ── Constants ─────────────────────────────────────────────────────────────────
+
+const CAMPAIGN_TYPES = [
+  "discount", "bundle", "seasonal", "loyalty", "flash_sale",
+  "facebook_ads", "whatsapp", "sms", "google_ads", "in_store", "general",
+];
+
+const STATUS_COLORS: Record<string, string> = {
+  draft:     "bg-gray-50 text-gray-600 ring-gray-500/10",
+  scheduled: "bg-blue-50 text-blue-700 ring-blue-600/20",
+  active:    "bg-green-50 text-green-700 ring-green-600/20",
+  paused:    "bg-yellow-50 text-yellow-700 ring-yellow-600/20",
+  completed: "bg-purple-50 text-purple-700 ring-purple-600/20",
+  cancelled: "bg-red-50 text-red-600 ring-red-500/10",
+};
+
+const PRIORITY_COLORS: Record<string, string> = {
+  critical: "bg-red-50 text-red-700 ring-red-600/20",
+  high:     "bg-orange-50 text-orange-700 ring-orange-600/20",
+  normal:   "bg-blue-50 text-blue-700 ring-blue-600/20",
+  low:      "bg-gray-50 text-gray-600 ring-gray-500/10",
+};
+
+const STATUS_TRANSITIONS: Record<string, string[]> = {
+  draft:     ["scheduled", "active", "cancelled"],
+  scheduled: ["active", "cancelled", "draft"],
+  active:    ["paused", "completed", "cancelled"],
+  paused:    ["active", "completed", "cancelled"],
+  completed: [],
+  cancelled: [],
+};
+
+// ── Small components ──────────────────────────────────────────────────────────
+
+function KpiCard({
+  label,
+  value,
+  sub,
+  icon,
+  variant = "default",
+  loading,
+}: {
+  label: string;
+  value: string | number;
+  sub?: string;
+  icon: React.ReactNode;
+  variant?: "default" | "warning" | "danger";
+  loading?: boolean;
+}) {
+  const valueColor =
+    variant === "danger"
+      ? "text-red-600"
+      : variant === "warning"
+        ? "text-orange-500"
+        : "text-card-foreground";
+  return (
+    <div className="rounded-lg border border-border bg-card p-5 flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-muted-foreground uppercase tracking-wide">{label}</span>
+        <span className="text-muted-foreground">{icon}</span>
+      </div>
+      {loading ? (
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      ) : (
+        <>
+          <span className={`text-2xl font-bold ${valueColor}`}>{value}</span>
+          {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  return (
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset capitalize ${STATUS_COLORS[status] ?? STATUS_COLORS.draft}`}>
+      {status}
+    </span>
+  );
+}
+
+function PriorityBadge({ priority }: { priority: string }) {
+  return (
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${PRIORITY_COLORS[priority] ?? PRIORITY_COLORS.normal}`}>
+      {priority}
+    </span>
+  );
+}
+
+// ── Sort helpers ──────────────────────────────────────────────────────────────
+
+type CampaignSortKey = "name" | "type" | "status" | "budget" | "starts_at" | "created";
+
+function getCampaignSortValue(c: Campaign, key: CampaignSortKey): SortValue {
+  const values: Record<CampaignSortKey, SortValue> = {
+    name:     c.name,
+    type:     c.type,
+    status:   c.status,
+    budget:   c.budget ? parseFloat(c.budget) : 0,
+    starts_at: c.starts_at ? new Date(c.starts_at) : new Date(0),
+    created:  new Date(c.created_at),
+  };
+  return values[key];
+}
+
+function optionalConfigValue(value: unknown) {
+  return value == null || value === "" ? undefined : value;
+}
+
+function campaignTrackingPath(campaignId: string) {
+  return `/shop?cc_campaign=${campaignId}`;
+}
+
+// ── Main page ─────────────────────────────────────────────────────────────────
+
+export default function MarketingPage() {
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [total, setTotal] = useState(0);
+  const [summary, setSummary] = useState<MarketingSummary | null>(null);
+  const [suggestions, setSuggestions] = useState<ApprovalItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [revision, setRevision] = useState(0);
+  const [sort, setSort] = useState<SortState<CampaignSortKey>>({ key: "created", direction: "desc" });
+
+  // dialogs
+  const [showCreate, setShowCreate] = useState(false);
+  const [editTarget, setEditTarget] = useState<Campaign | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Campaign | null>(null);
+  const [copyTarget, setCopyTarget] = useState<Campaign | null>(null);
+  const [copyResult, setCopyResult] = useState<CampaignCopyVariant[] | null>(null);
+  const [copyLoading, setCopyLoading] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+
+  const [processing, setProcessing] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const [form, setForm] = useState({
+    name: "",
+    type: "general",
+    budget: "",
+    starts_at: "",
+    ends_at: "",
+    target_audience: "",
+    product_focus: "",
+  });
+
+  const sortedCampaigns = useMemo(
+    () => sortItems(campaigns, sort, getCampaignSortValue),
+    [campaigns, sort],
+  );
+
+  useEffect(() => {
+    async function load() {
+      setLoading(true);
+      try {
+        const [listRes, summaryRes, suggestionsRes] = await Promise.all([
+          listCampaigns({ status: statusFilter === "all" ? undefined : statusFilter, limit: 50 }),
+          getMarketingSummary(),
+          listApprovals("pending"),
+        ]);
+        setCampaigns(listRes.items);
+        setTotal(listRes.total);
+        setSummary(summaryRes);
+        setSuggestions(suggestionsRes.items.filter((i) => i.module === "marketing"));
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Failed to load marketing data");
+      } finally {
+        setLoading(false);
+      }
+    }
+    queueMicrotask(load);
+  }, [statusFilter, revision]);
+
+  function resetForm() {
+    setForm({ name: "", type: "general", budget: "", starts_at: "", ends_at: "", target_audience: "", product_focus: "" });
+  }
+
+  function openEdit(c: Campaign) {
+    setEditTarget(c);
+    setForm({
+      name: c.name,
+      type: c.type,
+      budget: c.budget ?? "",
+      starts_at: c.starts_at ? c.starts_at.slice(0, 10) : "",
+      ends_at: c.ends_at ? c.ends_at.slice(0, 10) : "",
+      target_audience: (c.config.target_audience as string) ?? "",
+      product_focus: (c.config.product_focus as string) ?? "",
+    });
+  }
+
+  async function handleCreate() {
+    if (!form.name.trim()) return;
+    try {
+      await createCampaign({
+        name: form.name.trim(),
+        type: form.type,
+        budget: form.budget ? parseFloat(form.budget) : null,
+        starts_at: form.starts_at || null,
+        ends_at: form.ends_at || null,
+        config: {
+          ...(form.target_audience && { target_audience: form.target_audience }),
+          ...(form.product_focus && { product_focus: form.product_focus }),
+        },
+      });
+      toast.success("Campaign created");
+      setShowCreate(false);
+      resetForm();
+      setRevision((v) => v + 1);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to create campaign");
+    }
+  }
+
+  async function handleUpdate() {
+    if (!editTarget || !form.name.trim()) return;
+    try {
+      await updateCampaign(editTarget.id, {
+        name: form.name.trim(),
+        type: form.type,
+        budget: form.budget ? parseFloat(form.budget) : null,
+        starts_at: form.starts_at || null,
+        ends_at: form.ends_at || null,
+        config: {
+          ...(form.target_audience && { target_audience: form.target_audience }),
+          ...(form.product_focus && { product_focus: form.product_focus }),
+        },
+      });
+      toast.success("Campaign updated");
+      setEditTarget(null);
+      resetForm();
+      setRevision((v) => v + 1);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update campaign");
+    }
+  }
+
+  async function handleStatusChange(id: string, newStatus: string) {
+    setProcessing(id);
+    try {
+      await updateCampaignStatus(id, newStatus);
+      toast.success(`Campaign marked as ${newStatus}`);
+      setRevision((v) => v + 1);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update status");
+    } finally {
+      setProcessing(null);
+    }
+  }
+
+  async function handleDelete() {
+    if (!deleteTarget) return;
+    setProcessing(deleteTarget.id);
+    try {
+      await deleteCampaign(deleteTarget.id);
+      toast.success("Campaign deleted");
+      setDeleteTarget(null);
+      setRevision((v) => v + 1);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete campaign");
+    } finally {
+      setProcessing(null);
+    }
+  }
+
+  function handleGenerateSuggestions() {
+    startTransition(async () => {
+      try {
+        const result = await generateSuggestions();
+        toast.success(result.message);
+        setRevision((v) => v + 1);
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Failed to generate suggestions");
+      }
+    });
+  }
+
+  async function handleGenerateCopy(campaign: Campaign) {
+    setCopyTarget(campaign);
+    setCopyResult(null);
+    setCopyLoading(true);
+    try {
+      const result = await generateCampaignCopy(campaign.id, {
+        target_audience: (campaign.config.target_audience as string) || undefined,
+        product_focus: (campaign.config.product_focus as string) || undefined,
+      });
+      setCopyResult(result.variants);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to generate copy");
+    } finally {
+      setCopyLoading(false);
+    }
+  }
+
+  async function handleApproveSuggestion(id: string, details: Record<string, unknown>) {
+    setProcessing(id);
+    try {
+      // Create a draft campaign from the suggestion details
+      await createCampaign({
+        name: String(details.name ?? "New Campaign"),
+        type: String(details.type ?? "general"),
+        budget: details.suggested_budget_bdt ? Number(details.suggested_budget_bdt) : null,
+        config: {
+          platform: optionalConfigValue(details.platform),
+          target_audience: optionalConfigValue(details.target_audience),
+          key_message: optionalConfigValue(details.key_message),
+          execution_steps: optionalConfigValue(details.execution_steps),
+          expected_outcome: optionalConfigValue(details.expected_outcome),
+        },
+      });
+      // Mark the approval queue item as approved
+      await approveItem(id);
+      toast.success("Campaign added to draft list");
+      setRevision((v) => v + 1);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to approve suggestion");
+    } finally {
+      setProcessing(null);
+    }
+  }
+
+  async function handleRejectSuggestion(id: string) {
+    setProcessing(id);
+    try {
+      await rejectItem(id);
+      toast.success("Suggestion dismissed");
+      setRevision((v) => v + 1);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to reject");
+    } finally {
+      setProcessing(null);
+    }
+  }
+
+  function toggleExpanded(id: string) {
+    setExpandedIds((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  // ── Render ───────────────────────────────────────────────────────────────────
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">Marketing</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Manage campaigns and generate AI-powered marketing ideas
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleGenerateSuggestions}
+            disabled={isPending}
+          >
+            {isPending ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="mr-2 h-4 w-4" />
+            )}
+            Generate Suggestions
+          </Button>
+          <Button size="sm" onClick={() => { resetForm(); setShowCreate(true); }}>
+            <Plus className="mr-2 h-4 w-4" /> New Campaign
+          </Button>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <KpiCard
+          label="Total Campaigns"
+          value={summary?.total ?? "—"}
+          icon={<Megaphone className="h-4 w-4" />}
+          loading={loading}
+        />
+        <KpiCard
+          label="Active"
+          value={summary?.by_status.active ?? "—"}
+          icon={<Megaphone className="h-4 w-4" />}
+          variant={summary && summary.by_status.active > 0 ? "default" : "default"}
+          loading={loading}
+        />
+        <KpiCard
+          label="Draft"
+          value={summary?.by_status.draft ?? "—"}
+          icon={<Megaphone className="h-4 w-4" />}
+          loading={loading}
+        />
+        <KpiCard
+          label="Active Budget"
+          value={summary ? formatMoney(summary.active_budget) : "—"}
+          sub="BDT"
+          icon={<Megaphone className="h-4 w-4" />}
+          loading={loading}
+        />
+      </div>
+
+      {/* AI Suggestions */}
+      {(suggestions.length > 0 || isPending) && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-primary" />
+            <h3 className="text-sm font-semibold">AI Campaign Suggestions</h3>
+            <span className="text-xs text-muted-foreground">
+              ({suggestions.length} pending)
+            </span>
+          </div>
+          <div className="rounded-md border divide-y divide-border">
+            {suggestions.map((s) => {
+              const d = s.details as Record<string, unknown>;
+              const steps = Array.isArray(d.execution_steps) ? (d.execution_steps as string[]) : [];
+              return (
+                <div key={s.id} className="p-4 space-y-2">
+                  <div className="flex items-start gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-semibold">{s.summary}</p>
+                        <PriorityBadge priority={s.priority} />
+                        {Boolean(d.type) && (
+                          <span className="text-xs bg-muted rounded px-1.5 py-0.5 capitalize">
+                            {String(d.type).replace(/_/g, " ")}
+                          </span>
+                        )}
+                      </div>
+                      {Boolean(d.platform) && (
+                        <p className="text-xs font-medium text-primary mt-0.5">
+                          Platform: {String(d.platform)}
+                        </p>
+                      )}
+                      {Boolean(d.target_audience) && (
+                        <p className="text-xs text-muted-foreground">
+                          Audience: {String(d.target_audience)}
+                        </p>
+                      )}
+                      {Boolean(d.key_message) && (
+                        <p className="text-xs text-muted-foreground italic mt-1">
+                          &ldquo;{String(d.key_message)}&rdquo;
+                        </p>
+                      )}
+                      {Boolean(d.suggested_budget_bdt) && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Budget: {formatMoney(Number(d.suggested_budget_bdt))}
+                          {Boolean(d.expected_outcome) && ` · ${String(d.expected_outcome)}`}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex gap-1 shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Approve — creates a draft campaign"
+                        disabled={processing === s.id}
+                        onClick={() => handleApproveSuggestion(s.id, s.details)}
+                      >
+                        {processing === s.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <CheckCircle className="h-4 w-4 text-green-600" />
+                        )}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Dismiss suggestion"
+                        disabled={processing === s.id}
+                        onClick={() => handleRejectSuggestion(s.id)}
+                      >
+                        <XCircle className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                  {steps.length > 0 && (
+                    <ol className="ml-1 space-y-0.5">
+                      {steps.map((step, i) => (
+                        <li key={i} className="text-xs text-muted-foreground flex gap-2">
+                          <span className="shrink-0 font-medium text-foreground/50">{i + 1}.</span>
+                          <span>{step}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Filter tabs */}
+      <div className="flex items-center gap-2 text-sm">
+        {["all", "draft", "active", "scheduled", "paused", "completed"].map((s) => (
+          <button
+            key={s}
+            onClick={() => setStatusFilter(s)}
+            className={`px-3 py-1.5 rounded-md capitalize transition-colors ${
+              statusFilter === s
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            {s}
+          </button>
+        ))}
+        <span className="ml-auto text-xs text-muted-foreground">{total} total</span>
+      </div>
+
+      {/* Campaign Table */}
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-8" />
+              <SortableTableHead label="Name" sortKey="name" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
+              <SortableTableHead label="Type" sortKey="type" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
+              <SortableTableHead label="Status" sortKey="status" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
+              <SortableTableHead label="Budget" sortKey="budget" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
+              <SortableTableHead label="Starts" sortKey="starts_at" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={7} className="h-24 text-center">
+                  <Loader2 className="h-5 w-5 animate-spin mx-auto text-muted-foreground" />
+                </TableCell>
+              </TableRow>
+            ) : sortedCampaigns.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                  No campaigns yet. Click <strong>New Campaign</strong> to create one, or{" "}
+                  <strong>Generate Suggestions</strong> to get AI ideas.
+                </TableCell>
+              </TableRow>
+            ) : (
+              sortedCampaigns.map((c) => {
+                const isExpanded = expandedIds.has(c.id);
+                const transitions = STATUS_TRANSITIONS[c.status] ?? [];
+                return (
+                  <Fragment key={c.id}>
+                    <TableRow>
+                      <TableCell>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => toggleExpanded(c.id)}
+                        >
+                          {isExpanded ? (
+                            <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                          )}
+                        </Button>
+                      </TableCell>
+                      <TableCell className="max-w-xs">
+                        <p className="font-medium text-sm truncate">{c.name}</p>
+                      </TableCell>
+                      <TableCell className="text-sm capitalize">{c.type.replace("_", " ")}</TableCell>
+                      <TableCell>
+                        <StatusBadge status={c.status} />
+                        <div className="mt-1 text-[11px] text-muted-foreground">
+                          {c.performance.views} views / {c.performance.conversions} conv
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {c.budget ? formatMoney(c.budget) : "—"}
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {c.starts_at ? new Date(c.starts_at).toLocaleDateString() : "—"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1">
+                          {/* Status transitions */}
+                          {transitions.length > 0 && (
+                            <select
+                              className="text-xs border border-border rounded px-1.5 py-1 bg-background text-foreground cursor-pointer"
+                              value=""
+                              disabled={processing === c.id}
+                              onChange={(e) => {
+                                if (e.target.value) handleStatusChange(c.id, e.target.value);
+                              }}
+                            >
+                              <option value="">Move to…</option>
+                              {transitions.map((t) => (
+                                <option key={t} value={t} className="capitalize">
+                                  {t}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-xs"
+                            onClick={() => openEdit(c)}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-xs"
+                            onClick={() => handleGenerateCopy(c)}
+                          >
+                            Copy
+                          </Button>
+                          {c.status === "draft" && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setDeleteTarget(c)}
+                              disabled={processing === c.id}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                    {isExpanded && (
+                      <TableRow className="bg-muted/20">
+                        <TableCell />
+                        <TableCell colSpan={6}>
+                          <div className="grid gap-4 py-3 sm:grid-cols-2">
+                            <div className="space-y-1.5 text-sm">
+                              {c.ends_at && (
+                                <p className="text-muted-foreground">
+                                  Ends: {new Date(c.ends_at).toLocaleDateString()}
+                                </p>
+                              )}
+                              {Boolean(c.config.platform) && (
+                                <p className="text-muted-foreground">
+                                  <span className="font-medium text-foreground">Platform:</span>{" "}
+                                  {String(c.config.platform)}
+                                </p>
+                              )}
+                              {Boolean(c.config.target_audience) && (
+                                <p className="text-muted-foreground">
+                                  <span className="font-medium text-foreground">Audience:</span>{" "}
+                                  {String(c.config.target_audience)}
+                                </p>
+                              )}
+                              {Boolean(c.config.key_message) && (
+                                <p className="text-muted-foreground italic">
+                                  &ldquo;{String(c.config.key_message)}&rdquo;
+                                </p>
+                              )}
+                              {Boolean(c.config.product_focus) && (
+                                <p className="text-muted-foreground">
+                                  <span className="font-medium text-foreground">Focus:</span>{" "}
+                                  {String(c.config.product_focus)}
+                                </p>
+                              )}
+                              <p className="text-muted-foreground">
+                                <span className="font-medium text-foreground">Tracking link:</span>{" "}
+                                <a
+                                  href={campaignTrackingPath(c.id)}
+                                  className="text-primary underline underline-offset-2"
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {campaignTrackingPath(c.id)}
+                                </a>
+                              </p>
+                              {Array.isArray(c.config.execution_steps) && (c.config.execution_steps as string[]).length > 0 && (
+                                <div>
+                                  <p className="font-medium text-foreground">How to run it:</p>
+                                  <ol className="mt-1 space-y-0.5 ml-1">
+                                    {(c.config.execution_steps as string[]).map((step, i) => (
+                                      <li key={i} className="flex gap-2 text-xs text-muted-foreground">
+                                        <span className="shrink-0 font-medium text-foreground/50">{i + 1}.</span>
+                                        <span>{step}</span>
+                                      </li>
+                                    ))}
+                                  </ol>
+                                </div>
+                              )}
+                              {Boolean(c.config.expected_outcome) && (
+                                <p className="text-xs text-muted-foreground">
+                                  <span className="font-medium text-foreground">Expected:</span>{" "}
+                                  {String(c.config.expected_outcome)}
+                                </p>
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-1">Calculated performance</p>
+                              <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                                <span>Views: {c.performance.views}</span>
+                                <span>Clicks: {c.performance.clicks}</span>
+                                <span>Conversions: {c.performance.conversions}</span>
+                                <span>Revenue: {formatMoney(c.performance.revenue)}</span>
+                                <span>Rate: {c.performance.conversion_rate}%</span>
+                              </div>
+                            </div>
+                            {Object.keys(c.results ?? {}).length > 0 && (
+                              <div>
+                                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-1">Manual / legacy results notes</p>
+                                <pre className="text-xs bg-background border border-border rounded p-2 overflow-auto max-h-32">
+                                  {JSON.stringify(c.results, null, 2)}
+                                </pre>
+                              </div>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* ── Create/Edit Dialog ── */}
+      <Dialog
+        open={showCreate || editTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) { setShowCreate(false); setEditTarget(null); resetForm(); }
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editTarget ? "Edit Campaign" : "New Campaign"}</DialogTitle>
+            <DialogDescription>
+              {editTarget ? "Update the campaign details below." : "Fill in the details to create a new campaign."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Name *</label>
+              <Input
+                placeholder="e.g. Summer Flash Sale"
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Type</label>
+              <select
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={form.type}
+                onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
+              >
+                {CAMPAIGN_TYPES.map((t) => (
+                  <option key={t} value={t} className="capitalize">{t.replace("_", " ")}</option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Start date</label>
+                <Input
+                  type="date"
+                  value={form.starts_at}
+                  onChange={(e) => setForm((f) => ({ ...f, starts_at: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">End date</label>
+                <Input
+                  type="date"
+                  value={form.ends_at}
+                  onChange={(e) => setForm((f) => ({ ...f, ends_at: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Budget (BDT)</label>
+              <Input
+                type="number"
+                min="0"
+                placeholder="e.g. 5000"
+                value={form.budget}
+                onChange={(e) => setForm((f) => ({ ...f, budget: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Target audience</label>
+              <Input
+                placeholder="e.g. repeat customers, new visitors"
+                value={form.target_audience}
+                onChange={(e) => setForm((f) => ({ ...f, target_audience: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Product focus</label>
+              <Input
+                placeholder="e.g. Rice, cooking oil"
+                value={form.product_focus}
+                onChange={(e) => setForm((f) => ({ ...f, product_focus: e.target.value }))}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowCreate(false); setEditTarget(null); resetForm(); }}>
+              Cancel
+            </Button>
+            <Button onClick={editTarget ? handleUpdate : handleCreate} disabled={!form.name.trim()}>
+              {editTarget ? "Save changes" : "Create campaign"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Delete Confirmation ── */}
+      <Dialog open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete campaign?</DialogTitle>
+            <DialogDescription>
+              This will permanently delete <strong>{deleteTarget?.name}</strong>. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={handleDelete}
+              disabled={processing === deleteTarget?.id}
+            >
+              {processing === deleteTarget?.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Copy Generation Dialog ── */}
+      <Dialog open={copyTarget !== null} onOpenChange={(open) => { if (!open) { setCopyTarget(null); setCopyResult(null); } }}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Marketing Copy — {copyTarget?.name}</DialogTitle>
+            <DialogDescription>
+              AI-generated copy variants for this campaign. Click the copy icon to copy to clipboard.
+            </DialogDescription>
+          </DialogHeader>
+          {copyLoading ? (
+            <div className="flex justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : copyResult ? (
+            <div className="space-y-3">
+              {copyResult.map((variant, idx) => (
+                <div key={idx} className="rounded-lg border border-border bg-muted/20 p-4 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Variant {idx + 1}</p>
+                      <p className="font-semibold text-sm mt-1">{variant.headline}</p>
+                      <p className="text-sm text-muted-foreground mt-1">{variant.body}</p>
+                      <p className="text-xs font-medium text-primary mt-2">{variant.cta}</p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Copy to clipboard"
+                      onClick={() => {
+                        navigator.clipboard.writeText(`${variant.headline}\n\n${variant.body}\n\n${variant.cta}`);
+                        toast.success("Copied to clipboard");
+                      }}
+                    >
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground py-4 text-center">No copy generated yet.</p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setCopyTarget(null); setCopyResult(null); }}>
+              Close
+            </Button>
+            {copyTarget && !copyLoading && (
+              <Button variant="outline" onClick={() => handleGenerateCopy(copyTarget)}>
+                Regenerate
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

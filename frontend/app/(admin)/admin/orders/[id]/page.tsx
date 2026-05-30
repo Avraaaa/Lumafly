@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
@@ -9,10 +9,16 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  nextSort,
+  sortItems,
+  SortableTableHead,
+  type SortState,
+  type SortValue,
+} from "@/components/admin/sortable-table";
 import {
   formatDate,
   formatMoney,
@@ -22,8 +28,8 @@ import {
   PaymentStatusBadge,
   SegmentBadge,
 } from "@/components/admin/store-format";
-import { getOrder, updateOrderStatus } from "@/lib/api/orders";
-import type { Order, OrderStatus } from "@/lib/types";
+import { getOrder, updateOrderStatus, updatePaymentStatus } from "@/lib/api/orders";
+import type { Order, OrderItem, OrderStatus, PaymentStatus } from "@/lib/types";
 import { toast } from "sonner";
 
 const orderStatuses: OrderStatus[] = [
@@ -34,6 +40,8 @@ const orderStatuses: OrderStatus[] = [
   "cancelled",
   "returned",
 ];
+
+const paymentStatuses: PaymentStatus[] = ["unpaid", "paid", "partial", "refunded"];
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -50,14 +58,38 @@ function getRouteId(id: string | string[] | undefined) {
   return Array.isArray(id) ? id[0] : id;
 }
 
+type LineItemSortKey = "product" | "quantity" | "unit" | "discount" | "total";
+
+function getLineItemSortValue(item: OrderItem, key: LineItemSortKey): SortValue {
+  const values: Record<LineItemSortKey, SortValue> = {
+    product: item.product_name,
+    quantity: item.quantity,
+    unit: Number(item.unit_price),
+    discount: Number(item.discount_amount),
+    total: Number(item.total),
+  };
+  return values[key];
+}
+
 export default function AdminOrderDetailPage() {
   const params = useParams();
   const orderId = getRouteId(params.id);
   const [order, setOrder] = useState<Order | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<OrderStatus | "">("");
+  const [selectedPaymentStatus, setSelectedPaymentStatus] = useState<PaymentStatus | "">("");
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  const [updatingPayment, setUpdatingPayment] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lineItemSort, setLineItemSort] = useState<SortState<LineItemSortKey>>({
+    key: "product",
+    direction: "asc",
+  });
+
+  const sortedLineItems = useMemo(
+    () => sortItems(order?.items ?? [], lineItemSort, getLineItemSortValue),
+    [order?.items, lineItemSort],
+  );
 
   useEffect(() => {
     if (!orderId) return;
@@ -72,6 +104,7 @@ export default function AdminOrderDetailPage() {
         if (active) {
           setOrder(data);
           setSelectedStatus(data.status);
+          setSelectedPaymentStatus(data.payment_status);
         }
       } catch (err: unknown) {
         if (active) {
@@ -95,11 +128,28 @@ export default function AdminOrderDetailPage() {
       const updated = await updateOrderStatus(orderId, selectedStatus);
       setOrder(updated);
       setSelectedStatus(updated.status);
+      setSelectedPaymentStatus(updated.payment_status);
       toast.success("Order status updated");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to update status");
     } finally {
       setUpdating(false);
+    }
+  }
+
+  async function handlePaymentStatusUpdate() {
+    if (!order || !orderId || !selectedPaymentStatus) return;
+    setUpdatingPayment(true);
+    try {
+      const updated = await updatePaymentStatus(orderId, selectedPaymentStatus);
+      setOrder(updated);
+      setSelectedStatus(updated.status);
+      setSelectedPaymentStatus(updated.payment_status);
+      toast.success("Payment status updated");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update payment status");
+    } finally {
+      setUpdatingPayment(false);
     }
   }
 
@@ -149,23 +199,44 @@ export default function AdminOrderDetailPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={selectedStatus || order.status}
             onChange={(event) => setSelectedStatus(event.target.value as OrderStatus)}
             className="h-8 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            {orderStatuses.map((status) => (
-              <option key={status} value={status}>
-                {status.replace("_", " ")}
+            {orderStatuses.map((s) => (
+              <option key={s} value={s}>
+                {s.replace("_", " ")}
               </option>
             ))}
           </select>
           <Button
             onClick={handleStatusUpdate}
             disabled={updating || selectedStatus === order.status}
+            size="sm"
           >
             {updating ? "Updating..." : "Update status"}
+          </Button>
+          <div className="h-4 w-px bg-border mx-1" />
+          <select
+            value={selectedPaymentStatus || order.payment_status}
+            onChange={(event) => setSelectedPaymentStatus(event.target.value as PaymentStatus)}
+            className="h-8 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {paymentStatuses.map((s) => (
+              <option key={s} value={s}>
+                {s.charAt(0).toUpperCase() + s.slice(1)}
+              </option>
+            ))}
+          </select>
+          <Button
+            onClick={handlePaymentStatusUpdate}
+            disabled={updatingPayment || selectedPaymentStatus === order.payment_status}
+            size="sm"
+            variant="outline"
+          >
+            {updatingPayment ? "Updating..." : "Update payment"}
           </Button>
         </div>
       </div>
@@ -177,15 +248,42 @@ export default function AdminOrderDetailPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Product</TableHead>
-                  <TableHead>Qty</TableHead>
-                  <TableHead>Unit</TableHead>
-                  <TableHead>Discount</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
+                  <SortableTableHead
+                    label="Product"
+                    sortKey="product"
+                    sort={lineItemSort}
+                    onSort={(key) => setLineItemSort((current) => nextSort(current, key))}
+                  />
+                  <SortableTableHead
+                    label="Qty"
+                    sortKey="quantity"
+                    sort={lineItemSort}
+                    onSort={(key) => setLineItemSort((current) => nextSort(current, key))}
+                  />
+                  <SortableTableHead
+                    label="Unit"
+                    sortKey="unit"
+                    sort={lineItemSort}
+                    onSort={(key) => setLineItemSort((current) => nextSort(current, key))}
+                  />
+                  <SortableTableHead
+                    label="Discount"
+                    sortKey="discount"
+                    sort={lineItemSort}
+                    onSort={(key) => setLineItemSort((current) => nextSort(current, key))}
+                  />
+                  <SortableTableHead
+                    label="Total"
+                    sortKey="total"
+                    sort={lineItemSort}
+                    onSort={(key) => setLineItemSort((current) => nextSort(current, key))}
+                    align="right"
+                    className="text-right"
+                  />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {order.items.map((item) => (
+                {sortedLineItems.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="font-medium">
                       {item.product_name}

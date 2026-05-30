@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sess
 from sqlalchemy import select
 
 from backend.config import get_settings
+from backend.models.customer import Customer
 from backend.models.shop import User
 
 settings = get_settings()
@@ -43,13 +44,8 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             raise
 
 
-async def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(security),
-    db: AsyncSession = Depends(get_db),
-) -> User:
-    if credentials is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-
+async def _validate_supabase_token(token: str) -> UUID:
+    """Validate a Supabase JWT against /auth/v1/user and return the auth_user_id UUID."""
     supabase_url, supabase_anon_key = get_supabase_auth_config()
     try:
         async with httpx.AsyncClient(timeout=10) as client:
@@ -57,7 +53,7 @@ async def get_current_user(
                 f"{supabase_url}/auth/v1/user",
                 headers={
                     "apikey": supabase_anon_key,
-                    "Authorization": f"Bearer {credentials.credentials}",
+                    "Authorization": f"Bearer {token}",
                 },
             )
     except httpx.HTTPError:
@@ -71,9 +67,19 @@ async def get_current_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
 
     try:
-        auth_user_uuid = UUID(auth_user_id)
+        return UUID(auth_user_id)
     except ValueError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+
+
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    if credentials is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+
+    auth_user_uuid = await _validate_supabase_token(credentials.credentials)
 
     result = await db.execute(select(User).where(User.auth_user_id == auth_user_uuid))
     user = result.scalar_one_or_none()
@@ -100,5 +106,38 @@ async def get_optional_user(
         return None
     try:
         return await get_current_user(credentials, db)
+    except HTTPException:
+        return None
+
+
+async def get_current_customer(
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+    db: AsyncSession = Depends(get_db),
+) -> Customer:
+    if credentials is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+
+    auth_user_uuid = await _validate_supabase_token(credentials.credentials)
+
+    customer = await db.scalar(select(Customer).where(Customer.auth_user_id == auth_user_uuid))
+    if customer is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Customer not found")
+    return customer
+
+
+def require_customer():
+    async def checker(customer: Customer = Depends(get_current_customer)) -> Customer:
+        return customer
+    return checker
+
+
+async def get_optional_customer(
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+    db: AsyncSession = Depends(get_db),
+) -> Customer | None:
+    if credentials is None:
+        return None
+    try:
+        return await get_current_customer(credentials, db)
     except HTTPException:
         return None

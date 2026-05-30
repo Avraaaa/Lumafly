@@ -34,8 +34,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.rewrite(rewriteUrl);
   }
 
-  // All /admin/* paths require an authenticated Supabase session
-  if (pathname.startsWith("/admin")) {
+  // All /admin/* paths (except /admin/login itself) require an authenticated Supabase session
+  if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
     let supabaseResponse = NextResponse.next({ request });
 
     const supabase = createServerClient(
@@ -68,10 +68,18 @@ export async function proxy(request: NextRequest) {
 
     if (!user) {
       const loginUrl = request.nextUrl.clone();
-      loginUrl.pathname = "/login";
-      // Preserve the intended destination so the login page can redirect back
+      loginUrl.pathname = "/admin/login";
       loginUrl.searchParams.set("next", pathname);
       return NextResponse.redirect(loginUrl);
+    }
+
+    // Block customers from accessing admin — app_metadata is set server-side only
+    const appMeta = (user.app_metadata ?? {}) as { role?: string };
+    if (appMeta.role === "customer") {
+      const homeUrl = request.nextUrl.clone();
+      homeUrl.pathname = "/";
+      homeUrl.search = "";
+      return NextResponse.redirect(homeUrl);
     }
 
     return supabaseResponse;

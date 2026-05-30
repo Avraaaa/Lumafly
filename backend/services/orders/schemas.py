@@ -47,8 +47,10 @@ class CheckoutRequest(BaseModel):
     shipping_address: dict[str, Any] | None = None
     notes: str | None = None
     payment_method: str | None = Field(None, max_length=50)
+    session_id: str | None = Field(None, max_length=100)
+    campaign_id: UUID | None = None
 
-    @field_validator("notes", "payment_method", mode="before")
+    @field_validator("notes", "payment_method", "session_id", mode="before")
     @classmethod
     def optional_text_to_none(cls, value: str | None) -> str | None:
         if isinstance(value, str):
@@ -119,4 +121,17 @@ class OrderStatusUpdate(BaseModel):
         if normalized not in ORDER_STATUSES:
             allowed = ", ".join(sorted(ORDER_STATUSES))
             raise ValueError(f"Status must be one of: {allowed}")
+        return normalized
+
+
+class PaymentStatusUpdate(BaseModel):
+    payment_status: str
+
+    @field_validator("payment_status")
+    @classmethod
+    def validate_payment_status(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in PAYMENT_STATUSES:
+            allowed = ", ".join(sorted(PAYMENT_STATUSES))
+            raise ValueError(f"Payment status must be one of: {allowed}")
         return normalized

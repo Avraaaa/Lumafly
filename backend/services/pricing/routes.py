@@ -1,27 +1,100 @@
-from fastapi import APIRouter, HTTPException, status
+from decimal import Decimal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.deps import get_db, require_role
+from backend.models.shop import User
+from backend.services.pricing.service import (
+    generate_pricing_suggestions,
+    get_competitor_comparisons,
+    get_pricing_analysis,
+    list_pricing_suggestions,
+    load_seeded_competitor_data,
+    simulate_product_price_change,
+)
 
 router = APIRouter(tags=["pricing"])
 
 
+class PriceSimulationRequest(BaseModel):
+    product_id: UUID
+    proposed_price: Decimal = Field(..., gt=0)
+
+
+def require_shop_context(user: User) -> UUID:
+    if user.shop_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User not linked to a shop",
+        )
+    return user.shop_id
+
+
+@router.post("/load-demo-data", status_code=status.HTTP_201_CREATED)
+async def load_demo_competitor_data_route(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff")),
+):
+    """Load seeded competitor scrape CSVs into competitor price tables."""
+    try:
+        result = await load_seeded_competitor_data(db, require_shop_context(user))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return result
+
+
 @router.get("/analysis")
-async def get_price_analysis():
+async def get_price_analysis(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff", "viewer")),
+):
     """Overview of pricing position relative to the market."""
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Not implemented")
+    return await get_pricing_analysis(db, require_shop_context(user))
 
 
 @router.get("/competitors")
-async def get_competitor_prices():
+async def get_competitor_prices(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff", "viewer")),
+):
     """Side-by-side competitor price comparison for tracked products."""
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Not implemented")
+    return await get_competitor_comparisons(db, require_shop_context(user))
 
 
 @router.get("/suggestions")
-async def get_price_suggestions():
-    """AI-generated price adjustment suggestions."""
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Not implemented")
+async def get_price_suggestions(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff", "viewer")),
+):
+    """Pending price adjustment suggestions routed through approval queue."""
+    return await list_pricing_suggestions(db, require_shop_context(user))
+
+
+@router.post("/generate-suggestions", status_code=status.HTTP_201_CREATED)
+async def generate_price_suggestions(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff")),
+):
+    """Generate rule-based pricing suggestions from competitor variance."""
+    return await generate_pricing_suggestions(db, require_shop_context(user))
 
 
 @router.post("/simulate")
-async def simulate_price_change():
+async def simulate_price_change(
+    body: PriceSimulationRequest,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff", "viewer")),
+):
     """Simulate the revenue/margin impact of a proposed price change."""
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Not implemented")
+    try:
+        return await simulate_product_price_change(
+            db,
+            require_shop_context(user),
+            body.product_id,
+            body.proposed_price,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))

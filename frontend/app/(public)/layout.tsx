@@ -1,5 +1,6 @@
+import { Suspense } from "react";
 import { ChatWidget } from "@/components/chat/ChatWidget";
-import { CartProvider } from "@/components/shop/CartProvider";
+import { TrackStorefrontPage } from "@/components/analytics/TrackStorefrontPage";
 import { StoreFooter } from "@/components/shop/StoreFooter";
 import { StoreNavbar } from "@/components/shop/StoreNavbar";
 
@@ -11,15 +12,18 @@ export default function PublicLayout({
   children: React.ReactNode;
 }) {
   return (
-    <CartProvider>
-      <div className="storefront flex min-h-full flex-col bg-surface text-content">
-        <StoreNavbar />
-        <main className="flex-1">{children}</main>
+    <div className="storefront flex min-h-full flex-col bg-surface text-content">
+      {SHOP_ID && (
+        <Suspense fallback={null}>
+          <TrackStorefrontPage shopId={SHOP_ID} />
+        </Suspense>
+      )}
+      <StoreNavbar />
+      <main className="flex-1">{children}</main>
 
-        {SHOP_ID && <ChatWidget shopId={SHOP_ID} />}
+      {SHOP_ID && <ChatWidget shopId={SHOP_ID} />}
 
-        <StoreFooter />
-      </div>
-    </CartProvider>
+      <StoreFooter />
+    </div>
   );
 }

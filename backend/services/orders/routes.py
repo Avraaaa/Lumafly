@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.deps import get_db, require_role
+from backend.deps import get_current_customer, get_db, require_role
+from backend.models.customer import Customer
 from backend.models.order import Order
 from backend.models.shop import User
 from backend.services.orders.schemas import (
@@ -13,6 +14,7 @@ from backend.services.orders.schemas import (
     OrderListResponse,
     OrderResponse,
     OrderStatusUpdate,
+    PaymentStatusUpdate,
 )
 from backend.services.orders.service import (
     create_checkout_order,
@@ -68,6 +70,26 @@ async def list_orders(
     return OrderListResponse(items=items, total=total, limit=limit, offset=offset)
 
 
+@router.get("/my-orders", response_model=OrderListResponse)
+async def my_orders(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+):
+    """List orders for the currently authenticated customer."""
+    items, total = await list_order_responses(
+        db,
+        shop_id=customer.shop_id,
+        status_filter=None,
+        search=None,
+        limit=limit,
+        offset=offset,
+        customer_id=customer.id,
+    )
+    return OrderListResponse(items=items, total=total, limit=limit, offset=offset)
+
+
 @router.get("/{order_id}", response_model=OrderResponse)
 async def get_order(
     order_id: UUID,
@@ -97,5 +119,28 @@ async def update_order_status(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
 
     order.status = data.status
+    await db.flush()
+    return await get_order_response(db, order_id, shop_id)
+
+
+@router.put("/{order_id}/payment-status", response_model=OrderResponse)
+async def update_payment_status(
+    order_id: UUID,
+    data: PaymentStatusUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_role("owner", "staff")),
+):
+    """Manually update order payment status (e.g. mark as paid)."""
+    shop_id = require_shop_context(current_user)
+    result = await db.execute(
+        select(Order)
+        .where(Order.id == order_id, Order.shop_id == shop_id)
+        .with_for_update()
+    )
+    order = result.scalar_one_or_none()
+    if order is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+
+    order.payment_status = data.payment_status
     await db.flush()
     return await get_order_response(db, order_id, shop_id)

@@ -8,7 +8,9 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from backend.models.analytics import AnalyticsEvent
 from backend.models.customer import Customer
+from backend.models.marketing import MarketingCampaign
 from backend.models.order import Order, OrderItem
 from backend.models.product import Product
 from backend.models.shop import Shop
@@ -218,7 +220,65 @@ async def create_checkout_order(db: AsyncSession, checkout: CheckoutRequest) -> 
         product.sales_count += item.quantity
 
     await db.flush()
+    await track_campaign_conversion(db, checkout=checkout, order=order, total=total)
     return await get_order_response(db, order.id, shop.id)
+
+
+async def track_campaign_conversion(
+    db: AsyncSession,
+    *,
+    checkout: CheckoutRequest,
+    order: Order,
+    total: Decimal,
+) -> None:
+    campaign_id = checkout.campaign_id
+    if campaign_id is None and checkout.session_id:
+        campaign_id = await get_session_campaign_id(db, checkout.shop_id, checkout.session_id)
+    if campaign_id is None:
+        return
+
+    campaign_id = await db.scalar(
+        select(MarketingCampaign.id).where(
+            MarketingCampaign.id == campaign_id,
+            MarketingCampaign.shop_id == checkout.shop_id,
+        )
+    )
+    if campaign_id is None:
+        return
+
+    db.add(
+        AnalyticsEvent(
+            shop_id=checkout.shop_id,
+            event_type="conversion",
+            session_id=checkout.session_id,
+            metadata_json={
+                "campaign_id": str(campaign_id),
+                "order_id": str(order.id),
+                "order_number": order.order_number,
+                "revenue": str(total),
+            },
+        )
+    )
+
+
+async def get_session_campaign_id(db: AsyncSession, shop_id: UUID, session_id: str) -> UUID | None:
+    result = await db.execute(
+        select(AnalyticsEvent.metadata_json)
+        .where(
+            AnalyticsEvent.shop_id == shop_id,
+            AnalyticsEvent.session_id == session_id,
+            AnalyticsEvent.metadata_json["campaign_id"].as_string().isnot(None),
+        )
+        .order_by(AnalyticsEvent.created_at.desc())
+        .limit(1)
+    )
+    metadata = result.scalar_one_or_none()
+    if not isinstance(metadata, dict) or not metadata.get("campaign_id"):
+        return None
+    try:
+        return UUID(str(metadata["campaign_id"]))
+    except ValueError:
+        return None
 
 
 def customer_summary(customer: Customer | None) -> OrderCustomerSummary | None:
@@ -288,6 +348,7 @@ async def list_order_responses(
     search: str | None,
     limit: int,
     offset: int,
+    customer_id: UUID | None = None,
 ) -> tuple[list[OrderResponse], int]:
     stmt = (
         select(Order)
@@ -295,6 +356,9 @@ async def list_order_responses(
         .outerjoin(Customer, Customer.id == Order.customer_id)
         .where(Order.shop_id == shop_id)
     )
+
+    if customer_id is not None:
+        stmt = stmt.where(Order.customer_id == customer_id)
 
     if status_filter:
         stmt = stmt.where(Order.status == status_filter)

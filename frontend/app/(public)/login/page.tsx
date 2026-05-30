@@ -5,11 +5,18 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { fetchWithAuth } from "@/lib/api/client";
+import type { WhoAmIResponse } from "@/lib/types";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "/admin/dashboard";
+  const rawNext = searchParams.get("next") ?? "/account";
+  // Prevent open-redirect: only allow relative paths, never /admin/*
+  const next =
+    rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/admin")
+      ? rawNext
+      : "/account";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,9 +39,19 @@ function LoginForm() {
         return;
       }
 
-      // Supabase sets the session cookie — middleware will now allow /admin/*
-      router.push(next);
-      router.refresh();
+      try {
+        const identity = await fetchWithAuth<WhoAmIResponse>("/auth/whoami");
+        if (identity.type === "customer") {
+          router.push(next);
+          router.refresh();
+        } else {
+          await supabase.auth.signOut();
+          setError("This is an admin account. Sign in at /admin/login instead.");
+        }
+      } catch {
+        await supabase.auth.signOut();
+        setError("No account found. Please register first.");
+      }
     });
   }
 
@@ -42,9 +59,9 @@ function LoginForm() {
     <div className="min-h-full flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">Owner Login</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Sign in to your account</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Sign in to your CloudCamp dashboard
+            Welcome back to CloudCamp
           </p>
         </div>
 
@@ -93,9 +110,16 @@ function LoginForm() {
         </form>
 
         <p className="text-center text-sm text-muted-foreground">
-          Don&apos;t have an account?{" "}
+          New customer?{" "}
           <Link href="/register" className="underline underline-offset-2 hover:text-foreground">
-            Register your shop
+            Create an account
+          </Link>
+        </p>
+
+        <p className="text-center text-xs text-muted-foreground">
+          Admin?{" "}
+          <Link href="/admin/login" className="underline underline-offset-2 hover:text-foreground">
+            Sign in here
           </Link>
         </p>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { trackEvent } from "@/lib/api/client";
+import { trackStorefrontEvent } from "@/lib/campaign-attribution";
 
 interface TrackProductViewProps {
   shopId: string;
@@ -10,7 +10,7 @@ interface TrackProductViewProps {
 
 export function TrackProductView({ shopId, productId }: TrackProductViewProps) {
   useEffect(() => {
-    trackEvent({ shop_id: shopId, event_type: "product_view", product_id: productId });
+    trackStorefrontEvent(shopId, "product_view", {}, productId);
   }, [shopId, productId]);
 
   return null;

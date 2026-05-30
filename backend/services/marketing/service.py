@@ -1,0 +1,777 @@
+from __future__ import annotations
+
+import json
+import logging
+from datetime import datetime, timezone
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.config import get_settings
+from backend.models.marketing import MarketingCampaign
+from backend.models.recommendation import ApprovalQueue
+
+logger = logging.getLogger(__name__)
+
+VALID_STATUSES = {"draft", "scheduled", "active", "paused", "completed", "cancelled"}
+VALID_TYPES = {
+    "discount", "bundle", "seasonal", "loyalty", "flash_sale", "general",
+    "facebook_ads", "whatsapp", "sms", "google_ads", "in_store",
+}
+
+# Allowed transitions: current_status -> set of allowed next statuses
+STATUS_TRANSITIONS: dict[str, set[str]] = {
+    "draft":     {"scheduled", "active", "cancelled"},
+    "scheduled": {"active", "cancelled", "draft"},
+    "active":    {"paused", "completed", "cancelled"},
+    "paused":    {"active", "completed", "cancelled"},
+    "completed": set(),
+    "cancelled": set(),
+}
+
+
+def _derive_status(campaign: MarketingCampaign) -> str:
+    """Compute effective status from dates. Manual paused/cancelled override is preserved."""
+    if campaign.status in ("paused", "cancelled"):
+        return campaign.status
+    now = datetime.now(timezone.utc)
+    starts = campaign.starts_at
+    ends = campaign.ends_at
+    if starts and starts.tzinfo is None:
+        starts = starts.replace(tzinfo=timezone.utc)
+    if ends and ends.tzinfo is None:
+        ends = ends.replace(tzinfo=timezone.utc)
+    if ends and ends <= now:
+        return "completed"
+    if starts and starts <= now:
+        return "active"
+    if starts and starts > now:
+        return "scheduled"
+    return "draft"
+
+
+def _empty_performance() -> dict[str, Any]:
+    return {
+        "views": 0,
+        "clicks": 0,
+        "conversions": 0,
+        "revenue": 0.0,
+        "conversion_rate": 0.0,
+    }
+
+
+def _calculate_conversion_rate(views: int, clicks: int, conversions: int) -> float:
+    denominator = clicks or views
+    if denominator <= 0:
+        return 0.0
+    return round((conversions / denominator) * 100, 2)
+
+
+def campaign_to_response(c: MarketingCampaign, performance: dict[str, Any] | None = None) -> dict[str, Any]:
+    calculated_performance = performance or _empty_performance()
+    return {
+        "id": str(c.id),
+        "shop_id": str(c.shop_id),
+        "name": c.name,
+        "type": c.type,
+        "status": _derive_status(c),
+        "config": c.config or {},
+        "starts_at": c.starts_at.isoformat() if c.starts_at else None,
+        "ends_at": c.ends_at.isoformat() if c.ends_at else None,
+        "budget": str(c.budget) if c.budget is not None else None,
+        "results": c.results or {},
+        "performance": calculated_performance,
+        "created_by": str(c.created_by) if c.created_by else None,
+        "created_at": c.created_at.isoformat(),
+        "updated_at": c.updated_at.isoformat(),
+    }
+
+
+async def list_campaigns(
+    db: AsyncSession,
+    shop_id: UUID,
+    status_filter: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> tuple[list[dict], int]:
+    q = select(MarketingCampaign).where(MarketingCampaign.shop_id == shop_id)
+    if status_filter:
+        q = q.where(MarketingCampaign.status == status_filter)
+    count_q = select(func.count()).select_from(q.subquery())
+    total = (await db.execute(count_q)).scalar_one()
+    q = q.order_by(MarketingCampaign.created_at.desc()).offset(offset).limit(limit)
+    result = await db.execute(q)
+    campaigns = result.scalars().all()
+    performance = await get_campaign_performance(db, shop_id)
+    items = [campaign_to_response(c, performance.get(str(c.id))) for c in campaigns]
+    return items, total
+
+
+async def get_campaign_performance(db: AsyncSession, shop_id: UUID) -> dict[str, dict[str, Any]]:
+    event_result = await db.execute(
+        text("""
+            WITH session_campaigns AS (
+                SELECT DISTINCT ON (session_id)
+                    session_id,
+                    metadata->>'campaign_id' AS campaign_id
+                FROM analytics_events
+                WHERE shop_id = CAST(:shop_id AS uuid)
+                  AND session_id IS NOT NULL
+                  AND metadata ? 'campaign_id'
+                ORDER BY session_id, created_at DESC
+            ),
+            attributed_events AS (
+                SELECT
+                    COALESCE(e.metadata->>'campaign_id', sc.campaign_id) AS campaign_id,
+                    e.event_type
+                FROM analytics_events e
+                LEFT JOIN session_campaigns sc ON sc.session_id = e.session_id
+                WHERE e.shop_id = CAST(:shop_id AS uuid)
+            )
+            SELECT
+                campaign_id,
+                COUNT(*) FILTER (
+                    WHERE event_type IN ('page_view', 'campaign_view', 'product_view')
+                )::int AS views,
+                COUNT(*) FILTER (WHERE event_type = 'campaign_click')::int AS clicks
+            FROM attributed_events
+            WHERE campaign_id IS NOT NULL
+            GROUP BY campaign_id
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    out: dict[str, dict[str, Any]] = {}
+    for row in event_result.mappings().all():
+        campaign_id = str(row["campaign_id"])
+        out[campaign_id] = {
+            **_empty_performance(),
+            "views": int(row["views"] or 0),
+            "clicks": int(row["clicks"] or 0),
+        }
+
+    conversion_result = await db.execute(
+        text("""
+            SELECT
+                campaign_id,
+                COUNT(*)::int AS conversions,
+                COALESCE(SUM(total), 0)::numeric(12,2) AS revenue
+            FROM (
+                SELECT DISTINCT
+                    COALESCE(e.metadata->>'campaign_id', sc.campaign_id) AS campaign_id,
+                    o.id,
+                    o.total
+                FROM analytics_events e
+                LEFT JOIN (
+                    SELECT DISTINCT ON (session_id)
+                        session_id,
+                        metadata->>'campaign_id' AS campaign_id
+                    FROM analytics_events
+                    WHERE shop_id = CAST(:shop_id AS uuid)
+                      AND session_id IS NOT NULL
+                      AND metadata ? 'campaign_id'
+                    ORDER BY session_id, created_at DESC
+                ) sc ON sc.session_id = e.session_id
+                JOIN orders o
+                  ON o.shop_id = e.shop_id
+                 AND o.id::text = e.metadata->>'order_id'
+                WHERE e.shop_id = CAST(:shop_id AS uuid)
+                  AND e.event_type = 'conversion'
+                  AND e.metadata ? 'order_id'
+                  AND COALESCE(e.metadata->>'campaign_id', sc.campaign_id) IS NOT NULL
+                  AND o.status NOT IN ('cancelled', 'returned')
+            ) attributed_orders
+            GROUP BY campaign_id
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    for row in conversion_result.mappings().all():
+        campaign_id = str(row["campaign_id"])
+        metrics = out.setdefault(campaign_id, _empty_performance())
+        metrics["conversions"] = int(row["conversions"] or 0)
+        metrics["revenue"] = float(row["revenue"] or 0)
+
+    for metrics in out.values():
+        metrics["conversion_rate"] = _calculate_conversion_rate(
+            int(metrics["views"]),
+            int(metrics["clicks"]),
+            int(metrics["conversions"]),
+        )
+
+    return out
+
+
+async def get_campaign(db: AsyncSession, shop_id: UUID, campaign_id: UUID) -> MarketingCampaign:
+    result = await db.execute(
+        select(MarketingCampaign).where(
+            MarketingCampaign.id == campaign_id,
+            MarketingCampaign.shop_id == shop_id,
+        )
+    )
+    campaign = result.scalar_one_or_none()
+    if campaign is None:
+        raise ValueError(f"Campaign {campaign_id} not found")
+    return campaign
+
+
+async def create_campaign(
+    db: AsyncSession,
+    shop_id: UUID,
+    user_id: UUID,
+    data: dict[str, Any],
+) -> MarketingCampaign:
+    campaign = MarketingCampaign(
+        shop_id=shop_id,
+        created_by=user_id,
+        name=data["name"],
+        type=data.get("type", "general"),
+        status="draft",
+        config=data.get("config") or {},
+        starts_at=data.get("starts_at"),
+        ends_at=data.get("ends_at"),
+        budget=Decimal(str(data["budget"])) if data.get("budget") is not None else None,
+    )
+    campaign.status = _derive_status(campaign)
+    db.add(campaign)
+    await db.flush()
+    await db.refresh(campaign)
+    return campaign
+
+
+async def update_campaign(
+    db: AsyncSession,
+    shop_id: UUID,
+    campaign_id: UUID,
+    data: dict[str, Any],
+) -> MarketingCampaign:
+    campaign = await get_campaign(db, shop_id, campaign_id)
+    if "name" in data and data["name"] is not None:
+        campaign.name = data["name"]
+    if "type" in data and data["type"] is not None:
+        campaign.type = data["type"]
+    if "config" in data and data["config"] is not None:
+        campaign.config = data["config"]
+    if "starts_at" in data:
+        campaign.starts_at = data["starts_at"]
+    if "ends_at" in data:
+        campaign.ends_at = data["ends_at"]
+    if "budget" in data:
+        campaign.budget = Decimal(str(data["budget"])) if data["budget"] is not None else None
+    if "results" in data and data["results"] is not None:
+        campaign.results = data["results"]
+    campaign.status = _derive_status(campaign)
+    await db.flush()
+    await db.refresh(campaign)
+    return campaign
+
+
+async def update_campaign_status(
+    db: AsyncSession,
+    shop_id: UUID,
+    campaign_id: UUID,
+    new_status: str,
+) -> MarketingCampaign:
+    if new_status not in VALID_STATUSES:
+        raise ValueError(f"Invalid status: {new_status}")
+    campaign = await get_campaign(db, shop_id, campaign_id)
+    allowed = STATUS_TRANSITIONS.get(campaign.status, set())
+    if new_status not in allowed:
+        raise ValueError(f"Cannot transition from '{campaign.status}' to '{new_status}'")
+    campaign.status = new_status
+    await db.flush()
+    await db.refresh(campaign)
+    return campaign
+
+
+async def delete_campaign(db: AsyncSession, shop_id: UUID, campaign_id: UUID) -> None:
+    campaign = await get_campaign(db, shop_id, campaign_id)
+    if campaign.status != "draft":
+        raise ValueError("Only draft campaigns can be deleted")
+    await db.delete(campaign)
+    await db.flush()
+
+
+async def get_marketing_summary(db: AsyncSession, shop_id: UUID) -> dict[str, Any]:
+    result = await db.execute(
+        text("""
+            SELECT
+                COUNT(*)                                                    AS total,
+                COUNT(*) FILTER (WHERE status = 'draft')                   AS draft,
+                COUNT(*) FILTER (WHERE status = 'active')                  AS active,
+                COUNT(*) FILTER (WHERE status = 'scheduled')               AS scheduled,
+                COUNT(*) FILTER (WHERE status = 'paused')                  AS paused,
+                COUNT(*) FILTER (WHERE status = 'completed')               AS completed,
+                COUNT(*) FILTER (WHERE status = 'cancelled')               AS cancelled,
+                COALESCE(SUM(budget) FILTER (WHERE status = 'active'), 0)  AS active_budget
+            FROM marketing_campaigns
+            WHERE shop_id = CAST(:shop_id AS uuid)
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    row = dict(result.mappings().one())
+    campaign_performance = await get_campaign_performance(db, shop_id)
+    performance = _empty_performance()
+    for metrics in campaign_performance.values():
+        performance["views"] += int(metrics["views"])
+        performance["clicks"] += int(metrics["clicks"])
+        performance["conversions"] += int(metrics["conversions"])
+        performance["revenue"] += float(metrics["revenue"])
+    performance["conversion_rate"] = _calculate_conversion_rate(
+        int(performance["views"]),
+        int(performance["clicks"]),
+        int(performance["conversions"]),
+    )
+    return {
+        "total": int(row["total"]),
+        "by_status": {
+            "draft": int(row["draft"]),
+            "active": int(row["active"]),
+            "scheduled": int(row["scheduled"]),
+            "paused": int(row["paused"]),
+            "completed": int(row["completed"]),
+            "cancelled": int(row["cancelled"]),
+        },
+        "active_budget": float(row["active_budget"]),
+        "performance": performance,
+    }
+
+
+async def generate_suggestions(db: AsyncSession, shop_id: UUID, user_id: UUID) -> dict[str, Any]:
+    """Generate AI campaign suggestions and push them to the approval queue."""
+    catalog_rows = await db.execute(
+        text("""
+            SELECT id::text AS id, name, price::text AS price, sales_count, tags, category
+            FROM products
+            WHERE shop_id = CAST(:shop_id AS uuid) AND is_active = true
+            ORDER BY sales_count DESC
+            LIMIT 10
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    products = [dict(r) for r in catalog_rows.mappings().all()]
+
+    segment_rows = await db.execute(
+        text("""
+            SELECT segment, COUNT(*)::int AS count
+            FROM customers
+            WHERE shop_id = CAST(:shop_id AS uuid)
+            GROUP BY segment
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    segments = {r["segment"]: r["count"] for r in segment_rows.mappings().all()}
+
+    order_rows = await db.execute(
+        text("""
+            SELECT
+                COUNT(*)::int                           AS total_orders,
+                COALESCE(SUM(total), 0)::numeric(12,2)  AS revenue
+            FROM orders
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND created_at >= NOW() - INTERVAL '30 days'
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    order_summary = dict(order_rows.mappings().one())
+
+    intelligence = await get_marketing_intelligence_context(db, shop_id)
+    prompt = _build_suggestion_prompt(products, segments, order_summary, intelligence)
+    raw = await _call_groq(prompt)
+    suggestions = _parse_suggestions(raw, products, intelligence)
+
+    created = 0
+    for s in suggestions:
+        item = ApprovalQueue(
+            shop_id=shop_id,
+            module="marketing",
+            action_type="campaign_suggestion",
+            summary=s["name"],
+            details=s,
+            priority=s.get("priority", "normal"),
+            status="pending",
+        )
+        db.add(item)
+        created += 1
+
+    if created:
+        await db.flush()
+
+    return {"created": created, "message": f"{created} campaign suggestion(s) added to approval queue."}
+
+
+async def get_marketing_intelligence_context(db: AsyncSession, shop_id: UUID) -> dict[str, Any]:
+    top_views = await db.execute(
+        text("""
+            SELECT
+                p.id::text AS product_id,
+                p.name,
+                p.stock_qty,
+                COUNT(ae.id)::int AS views
+            FROM analytics_events ae
+            JOIN products p ON p.id = ae.product_id
+            WHERE ae.shop_id = CAST(:shop_id AS uuid)
+              AND ae.event_type = 'product_view'
+              AND ae.product_id IS NOT NULL
+              AND ae.created_at >= NOW() - INTERVAL '30 days'
+            GROUP BY p.id, p.name, p.stock_qty
+            ORDER BY views DESC
+            LIMIT 8
+        """),
+        {"shop_id": str(shop_id)},
+    )
+
+    search_terms = await db.execute(
+        text("""
+            SELECT
+                LOWER(TRIM(metadata->>'query')) AS query,
+                COUNT(*)::int AS count
+            FROM analytics_events
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND event_type = 'search'
+              AND metadata ? 'query'
+              AND NULLIF(TRIM(metadata->>'query'), '') IS NOT NULL
+              AND created_at >= NOW() - INTERVAL '30 days'
+            GROUP BY LOWER(TRIM(metadata->>'query'))
+            ORDER BY count DESC
+            LIMIT 8
+        """),
+        {"shop_id": str(shop_id)},
+    )
+
+    low_conversion = await db.execute(
+        text("""
+            WITH views AS (
+                SELECT product_id, COUNT(*)::int AS view_count
+                FROM analytics_events
+                WHERE shop_id = CAST(:shop_id AS uuid)
+                  AND event_type = 'product_view'
+                  AND product_id IS NOT NULL
+                  AND created_at >= NOW() - INTERVAL '30 days'
+                GROUP BY product_id
+            ),
+            sales AS (
+                SELECT oi.product_id, COALESCE(SUM(oi.quantity), 0)::int AS units_sold
+                FROM order_items oi
+                JOIN orders o ON o.id = oi.order_id
+                WHERE o.shop_id = CAST(:shop_id AS uuid)
+                  AND o.created_at >= NOW() - INTERVAL '30 days'
+                  AND o.status NOT IN ('cancelled', 'returned')
+                GROUP BY oi.product_id
+            )
+            SELECT
+                p.id::text AS product_id,
+                p.name,
+                p.stock_qty,
+                v.view_count,
+                COALESCE(s.units_sold, 0)::int AS units_sold
+            FROM views v
+            JOIN products p ON p.id = v.product_id
+            LEFT JOIN sales s ON s.product_id = p.id
+            WHERE p.shop_id = CAST(:shop_id AS uuid)
+              AND p.is_active = true
+              AND v.view_count >= 2
+              AND COALESCE(s.units_sold, 0) = 0
+            ORDER BY v.view_count DESC
+            LIMIT 8
+        """),
+        {"shop_id": str(shop_id)},
+    )
+
+    low_stock = await db.execute(
+        text("""
+            SELECT id::text AS product_id, name, stock_qty, sales_count
+            FROM products
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND is_active = true
+              AND stock_qty <= 10
+            ORDER BY stock_qty ASC, sales_count DESC
+            LIMIT 8
+        """),
+        {"shop_id": str(shop_id)},
+    )
+
+    questions = await db.execute(
+        text("""
+            SELECT m.content
+            FROM chat_messages m
+            JOIN chat_conversations c ON c.id = m.conversation_id
+            WHERE c.shop_id = CAST(:shop_id AS uuid)
+              AND m.role = 'customer'
+            ORDER BY m.created_at DESC
+            LIMIT 8
+        """),
+        {"shop_id": str(shop_id)},
+    )
+
+    return {
+        "top_viewed_products": [dict(row) for row in top_views.mappings().all()],
+        "recent_search_terms": [dict(row) for row in search_terms.mappings().all()],
+        "low_conversion_products": [dict(row) for row in low_conversion.mappings().all()],
+        "low_stock_products": [dict(row) for row in low_stock.mappings().all()],
+        "recent_customer_questions": [
+            {"question": str(row["content"])[:180]} for row in questions.mappings().all()
+        ],
+    }
+
+
+async def generate_copy(
+    campaign_name: str,
+    campaign_type: str,
+    config: dict[str, Any],
+) -> dict[str, Any]:
+    """Generate marketing copy variants for a campaign."""
+    target = config.get("target_audience", "general customers")
+    product_focus = config.get("product_focus", "")
+    prompt = (
+        "You are a marketing copywriter for a Bangladeshi SME shop.\n"
+        f"Write 3 short marketing copy variants for this campaign:\n"
+        f"  Campaign: {campaign_name}\n"
+        f"  Type: {campaign_type}\n"
+        f"  Target audience: {target}\n"
+        + (f"  Product focus: {product_focus}\n" if product_focus else "")
+        + "Each variant must be under 80 words.\n"
+        "Return ONLY a JSON object with this structure:\n"
+        '{"variants": [{"headline": "...", "body": "...", "cta": "..."}, ...]}\n'
+        "No markdown, no explanation."
+    )
+    raw = await _call_groq(prompt)
+    return _parse_copy(raw, campaign_name, campaign_type)
+
+
+def _build_suggestion_prompt(
+    products: list[dict],
+    segments: dict[str, int],
+    order_summary: dict,
+    intelligence: dict[str, Any],
+) -> str:
+    lines = [
+        "You are a digital marketing advisor for a Bangladeshi SME shop owner.",
+        "Suggest 3 specific, actionable marketing campaigns based on the data below.",
+        "Each campaign must be practical for a small Bangladeshi business (budget-conscious, uses local platforms).",
+        "Return ONLY a JSON array. Each item must have EXACTLY these keys:",
+        '  name (string),',
+        '  type (one of: "discount"|"bundle"|"seasonal"|"loyalty"|"flash_sale"|"facebook_ads"|"whatsapp"|"sms"|"google_ads"|"in_store"),',
+        '  platform (string — e.g. "Facebook & Instagram", "WhatsApp Business", "In-store + Facebook", "Google Ads", "SMS broadcast"),',
+        '  target_audience (string — be specific, e.g. "repeat female customers aged 25-45"),',
+        '  key_message (string — the core hook in one sentence),',
+        '  execution_steps (array of 3-4 strings — concrete steps: what to post, when, how to run the ad, what offer to make),',
+        '  suggested_budget_bdt (integer — realistic for a Bangladeshi SME, e.g. 1000-10000),',
+        '  expected_outcome (string — measurable, e.g. "15% increase in repeat orders within 2 weeks"),',
+        '  priority ("low"|"normal"|"high")',
+        "",
+    ]
+    if products:
+        lines.append("=== TOP PRODUCTS (by sales) ===")
+        for p in products[:8]:
+            tags = ", ".join(p.get("tags") or []) or "none"
+            lines.append(
+                f"- {p['name']} | {p['price']} BDT | sold {p['sales_count']} units | tags: {tags}"
+            )
+    if segments:
+        lines.append("\n=== CUSTOMER SEGMENTS ===")
+        for seg, count in segments.items():
+            lines.append(f"- {seg}: {count} customers")
+    lines.append(
+        f"\n=== LAST 30 DAYS ===\nOrders: {order_summary['total_orders']} | Revenue: {order_summary['revenue']} BDT"
+    )
+    top_viewed = intelligence.get("top_viewed_products") or []
+    if top_viewed:
+        lines.append("\n=== TOP VIEWED PRODUCTS (last 30 days) ===")
+        for p in top_viewed[:6]:
+            lines.append(f"- {p['name']} | views: {p['views']} | stock: {p['stock_qty']}")
+    searches = intelligence.get("recent_search_terms") or []
+    if searches:
+        lines.append("\n=== RECENT SEARCH DEMAND ===")
+        for item in searches[:6]:
+            lines.append(f"- {item['query']} | searches: {item['count']}")
+    questions = intelligence.get("recent_customer_questions") or []
+    if questions:
+        lines.append("\n=== RECENT CUSTOMER QUESTIONS ===")
+        for item in questions[:6]:
+            lines.append(f"- {item['question']}")
+    low_conversion = intelligence.get("low_conversion_products") or []
+    if low_conversion:
+        lines.append("\n=== HIGH INTEREST, LOW CONVERSION PRODUCTS ===")
+        for p in low_conversion[:6]:
+            lines.append(
+                f"- {p['name']} | views: {p['view_count']} | sold: {p['units_sold']} | stock: {p['stock_qty']}"
+            )
+    low_stock = intelligence.get("low_stock_products") or []
+    if low_stock:
+        lines.append("\n=== LOW STOCK PRODUCTS TO AVOID PROMOTING HEAVILY ===")
+        for p in low_stock[:6]:
+            lines.append(f"- {p['name']} | stock: {p['stock_qty']}")
+    lines.append(
+        "\nIMPORTANT: Make campaigns diverse - suggest at least one social media campaign, "
+        "one direct customer engagement campaign (WhatsApp or SMS), and one in-store or discount campaign."
+    )
+    lines.append("Avoid campaigns that would heavily promote products with low or zero stock.")
+    lines.append("Return only valid JSON array, no markdown, no explanation.")
+    return "\n".join(lines)
+
+
+async def _call_groq(prompt: str) -> str:
+    settings = get_settings()
+    if not settings.groq_api_key:
+        logger.warning("GROQ_API_KEY not set — using rule-based fallback")
+        return ""
+    try:
+        from groq import AsyncGroq
+        client = AsyncGroq(api_key=settings.groq_api_key)
+        response = await client.chat.completions.create(
+            model=settings.groq_model,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=2048,
+            temperature=0.4,
+        )
+        return response.choices[0].message.content or ""
+    except Exception as e:
+        logger.error("Groq call failed for marketing: %s", e)
+        return ""
+
+
+def _parse_suggestions(
+    raw: str,
+    products: list[dict],
+    intelligence: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    if raw:
+        try:
+            start = raw.find("[")
+            end = raw.rfind("]") + 1
+            if start != -1 and end > start:
+                items = json.loads(raw[start:end])
+                result = []
+                for item in items:
+                    if not isinstance(item, dict) or not item.get("name"):
+                        continue
+                    steps = item.get("execution_steps", [])
+                    if isinstance(steps, str):
+                        steps = [steps]
+                    result.append({
+                        "name": item["name"],
+                        "type": item.get("type", "general"),
+                        "platform": item.get("platform", ""),
+                        "target_audience": item.get("target_audience", "all customers"),
+                        "key_message": item.get("key_message", ""),
+                        "execution_steps": steps,
+                        "suggested_budget_bdt": item.get("suggested_budget_bdt", 0),
+                        "expected_outcome": item.get("expected_outcome", ""),
+                        "priority": item.get("priority", "normal"),
+                    })
+                if result:
+                    return result
+        except (json.JSONDecodeError, KeyError, TypeError) as e:
+            logger.warning("Could not parse AI campaign suggestions: %s", e)
+
+    # Rule-based fallback
+    intelligence = intelligence or {}
+    top_viewed = intelligence.get("top_viewed_products") or []
+    low_conversion = intelligence.get("low_conversion_products") or []
+    searches = intelligence.get("recent_search_terms") or []
+    questions = intelligence.get("recent_customer_questions") or []
+    top_name = (
+        (top_viewed[0].get("name") if top_viewed else None)
+        or (products[0]["name"] if products else None)
+        or "your top product"
+    )
+    demand_phrase = str(searches[0]["query"]) if searches else "popular customer searches"
+    question_phrase = str(questions[0]["question"]) if questions else "recent customer questions"
+    low_conversion_name = str(low_conversion[0]["name"]) if low_conversion else top_name
+    result: list[dict[str, Any]] = [
+        {
+            "name": f"Facebook Flash Sale — {top_name}",
+            "type": "facebook_ads",
+            "platform": "Facebook & Instagram",
+            "target_audience": "all customers and local area lookalike audience",
+            "key_message": f"Limited-time deal on {top_name} — order now before it's gone!",
+            "execution_steps": [
+                f"Create a product photo post featuring {top_name} with the discounted price clearly shown.",
+                "Boost the post on Facebook for 3 days targeting your city + 20km radius, age 20-50, interest in grocery/food.",
+                "Set a 15% off discount code 'FLASH15' valid for 48 hours.",
+                "Reply to all comments and DMs within 1 hour to convert interest into orders.",
+            ],
+            "suggested_budget_bdt": 2000,
+            "expected_outcome": "50–80 new page interactions, 10–20 incremental orders within 48 hours",
+            "priority": "high",
+        },
+        {
+            "name": "WhatsApp Loyalty Broadcast",
+            "type": "whatsapp",
+            "platform": "WhatsApp Business",
+            "target_audience": "repeat customers who ordered more than once",
+            "key_message": "We value your loyalty — here's an exclusive deal just for you.",
+            "execution_steps": [
+                "Export your repeat customer list and save numbers in WhatsApp Business.",
+                "Send a personalised broadcast message: 'Hi [Name], as a valued customer get 10% off your next order. Use code LOYAL10. Valid 3 days.'",
+                "Include a product photo of your top 2 sellers in the message.",
+                "Follow up after 2 days with a reminder to customers who haven't ordered.",
+            ],
+            "suggested_budget_bdt": 500,
+            "expected_outcome": "20–30% of broadcast recipients place a re-order within 3 days",
+            "priority": "normal",
+        },
+        {
+            "name": "Bundle & Save In-Store Offer",
+            "type": "bundle",
+            "platform": "In-store + Facebook post",
+            "target_audience": "walk-in customers and local Facebook followers",
+            "key_message": "Buy more, save more — bundle deals available in-store now.",
+            "execution_steps": [
+                "Create 2-3 product bundles combining your top sellers with complementary items at 10–15% combined discount.",
+                "Print a simple A4 bundle offer sheet and display it at the counter.",
+                "Post a photo of the bundle on your Facebook page with the price.",
+                "Train staff to mention the bundle at checkout to every customer.",
+            ],
+            "suggested_budget_bdt": 1000,
+            "expected_outcome": "Increase average order value by 15–20% over 2 weeks",
+            "priority": "normal",
+        },
+    ]
+    for item in result:
+        item["data_signals"] = {
+            "top_search": demand_phrase,
+            "recent_customer_question": question_phrase,
+            "low_conversion_product": low_conversion_name,
+        }
+    return result
+
+
+def _parse_copy(raw: str, campaign_name: str, campaign_type: str) -> dict[str, Any]:
+    if raw:
+        try:
+            start = raw.find("{")
+            end = raw.rfind("}") + 1
+            if start != -1 and end > start:
+                data = json.loads(raw[start:end])
+                variants = data.get("variants", [])
+                if variants and isinstance(variants, list):
+                    return {"variants": variants}
+        except (json.JSONDecodeError, KeyError, TypeError) as e:
+            logger.warning("Could not parse AI copy: %s", e)
+
+    # Rule-based fallback
+    return {
+        "variants": [
+            {
+                "headline": f"Introducing: {campaign_name}",
+                "body": f"Don't miss our {campaign_type} campaign. "
+                        "Shop now and discover great deals tailored just for you.",
+                "cta": "Shop Now",
+            },
+            {
+                "headline": f"Special Offer — {campaign_name}",
+                "body": "For a limited time, enjoy exclusive savings. "
+                        "Our best products at unbeatable prices.",
+                "cta": "See Deals",
+            },
+            {
+                "headline": f"Act Fast — {campaign_name}",
+                "body": "This offer won't last long. "
+                        "Grab your favourites before they're gone.",
+                "cta": "Order Today",
+            },
+        ]
+    }

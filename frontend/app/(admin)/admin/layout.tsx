@@ -20,7 +20,12 @@ export default async function AdminLayout({
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login");
+    redirect("/admin/login");
+  }
+
+  const appMeta = (user.app_metadata ?? {}) as { role?: string };
+  if (appMeta.role === "customer") {
+    redirect("/");
   }
 
   return (
@@ -38,6 +43,10 @@ export default async function AdminLayout({
           <NavLink href="/admin/categories">Categories</NavLink>
           <NavLink href="/admin/orders">Orders</NavLink>
           <NavLink href="/admin/customers">Customers</NavLink>
+          <NavLink href="/admin/inventory">Inventory</NavLink>
+          <NavLink href="/admin/pricing">Pricing</NavLink>
+          <NavLink href="/admin/marketing">Marketing</NavLink>
+          <NavLink href="/admin/finance">Finance</NavLink>
           <NavLink href="/admin/assistant">AI Assistant</NavLink>
           <NavLink href="/admin/conversations">Conversations</NavLink>
           <NavLink href="/admin/approvals">Approvals</NavLink>

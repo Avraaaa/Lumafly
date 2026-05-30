@@ -11,6 +11,7 @@ from typing import Any, TYPE_CHECKING
 from uuid import UUID
 
 import asyncio
+import httpx
 
 # import google.generativeai as genai  # Gemini — re-enable when switching back
 from sqlalchemy import text
@@ -35,6 +36,8 @@ _st_model: "SentenceTransformer | None" = None
 _groq_client: "AsyncGroq | None" = None
 
 ST_MODEL_NAME = "all-MiniLM-L6-v2"  # 384-dim, ~90 MB
+OLLAMA_FALLBACK_MODEL = "llama3.2:3b"
+LOCAL_RETRIEVAL_MODEL = "local-retrieval-fallback"
 
 
 def _get_st_model() -> "SentenceTransformer":
@@ -132,6 +135,7 @@ class RAGEngine:
                     p.name,
                     p.description,
                     p.price::text AS price,
+                    p.previous_price::text AS previous_price,
                     p.sku,
                     p.unit,
                     p.tags,
@@ -151,6 +155,7 @@ class RAGEngine:
                     p.name,
                     p.description,
                     p.price::text AS price,
+                    p.previous_price::text AS previous_price,
                     p.sku,
                     p.unit,
                     p.tags,
@@ -166,7 +171,139 @@ class RAGEngine:
         result = await self._db.execute(sql, params)
         return [dict(row) for row in result.mappings().all()]
 
-    async def generate(self, prompt: str, context: list[dict[str, Any]], *, customer_mode: bool = False) -> tuple[str, str]:
+    async def _get_sales_context(self, shop_id: UUID) -> str:
+        """Return a plain-text summary of the last 30 days of orders for the shop."""
+        try:
+            summary_result = await self._db.execute(
+                text("""
+                    SELECT
+                        COUNT(*)::int                                               AS total_orders,
+                        COALESCE(SUM(total), 0)::numeric(12,2)                     AS total_revenue,
+                        COUNT(CASE WHEN status = 'delivered'  THEN 1 END)::int     AS delivered,
+                        COUNT(CASE WHEN status = 'pending'    THEN 1 END)::int     AS pending,
+                        COUNT(CASE WHEN status = 'confirmed'  THEN 1 END)::int     AS confirmed,
+                        COUNT(CASE WHEN status = 'shipped'    THEN 1 END)::int     AS shipped,
+                        COUNT(CASE WHEN status = 'cancelled'  THEN 1 END)::int     AS cancelled,
+                        COUNT(CASE WHEN payment_status = 'paid' THEN 1 END)::int   AS paid_orders,
+                        MAX(created_at)                                             AS last_order_at
+                    FROM orders
+                    WHERE shop_id = CAST(:shop_id AS uuid)
+                      AND created_at >= NOW() - INTERVAL '30 days'
+                """),
+                {"shop_id": str(shop_id)},
+            )
+            summary = dict(summary_result.mappings().one())
+
+            recent_result = await self._db.execute(
+                text("""
+                    SELECT
+                        o.order_number,
+                        o.status,
+                        o.payment_status,
+                        o.total::numeric(12,2) AS total,
+                        o.created_at::date     AS order_date,
+                        c.name                 AS customer_name
+                    FROM orders o
+                    LEFT JOIN customers c ON c.id = o.customer_id
+                    WHERE o.shop_id = CAST(:shop_id AS uuid)
+                    ORDER BY o.created_at DESC
+                    LIMIT 10
+                """),
+                {"shop_id": str(shop_id)},
+            )
+            recent = [dict(r) for r in recent_result.mappings().all()]
+
+            lines = [
+                "=== Sales Data (last 30 days) ===",
+                f"Total orders: {summary['total_orders']}",
+                f"Total revenue: {summary['total_revenue']} BDT",
+                f"Paid orders: {summary['paid_orders']}",
+                f"Status breakdown — delivered: {summary['delivered']}, confirmed: {summary['confirmed']}, "
+                f"shipped: {summary['shipped']}, pending: {summary['pending']}, cancelled: {summary['cancelled']}",
+            ]
+            if summary["last_order_at"]:
+                lines.append(f"Most recent order: {summary['last_order_at']}")
+
+            if recent:
+                lines.append("\nRecent orders (newest first):")
+                for order in recent:
+                    customer = order["customer_name"] or "Guest"
+                    lines.append(
+                        f"  {order['order_number']} | {order['order_date']} | {customer} | "
+                        f"{order['total']} BDT | {order['status']} / {order['payment_status']}"
+                    )
+            return "\n".join(lines)
+        except Exception as e:
+            logger.warning("Failed to fetch sales context: %s", e)
+            return ""
+
+    async def _get_intelligence_context(self, shop_id: UUID) -> str:
+        """Return admin-only demand signals from analytics and customer conversations."""
+        try:
+            top_views = await self._db.execute(
+                text("""
+                    SELECT p.name, COUNT(ae.id)::int AS views
+                    FROM analytics_events ae
+                    JOIN products p ON p.id = ae.product_id
+                    WHERE ae.shop_id = CAST(:shop_id AS uuid)
+                      AND ae.event_type = 'product_view'
+                      AND ae.product_id IS NOT NULL
+                      AND ae.created_at >= NOW() - INTERVAL '30 days'
+                    GROUP BY p.name
+                    ORDER BY views DESC
+                    LIMIT 5
+                """),
+                {"shop_id": str(shop_id)},
+            )
+            searches = await self._db.execute(
+                text("""
+                    SELECT LOWER(TRIM(metadata->>'query')) AS query, COUNT(*)::int AS count
+                    FROM analytics_events
+                    WHERE shop_id = CAST(:shop_id AS uuid)
+                      AND event_type = 'search'
+                      AND metadata ? 'query'
+                      AND NULLIF(TRIM(metadata->>'query'), '') IS NOT NULL
+                      AND created_at >= NOW() - INTERVAL '30 days'
+                    GROUP BY LOWER(TRIM(metadata->>'query'))
+                    ORDER BY count DESC
+                    LIMIT 5
+                """),
+                {"shop_id": str(shop_id)},
+            )
+            questions = await self._db.execute(
+                text("""
+                    SELECT m.content
+                    FROM chat_messages m
+                    JOIN chat_conversations c ON c.id = m.conversation_id
+                    WHERE c.shop_id = CAST(:shop_id AS uuid)
+                      AND m.role = 'customer'
+                    ORDER BY m.created_at DESC
+                    LIMIT 5
+                """),
+                {"shop_id": str(shop_id)},
+            )
+            lines = ["=== Customer Demand Signals (last 30 days) ==="]
+            viewed_rows = top_views.mappings().all()
+            if viewed_rows:
+                lines.append("Top viewed products:")
+                for row in viewed_rows:
+                    lines.append(f"  {row['name']} | views: {row['views']}")
+            search_rows = searches.mappings().all()
+            if search_rows:
+                lines.append("Top searches:")
+                for row in search_rows:
+                    lines.append(f"  {row['query']} | searches: {row['count']}")
+            question_rows = questions.mappings().all()
+            if question_rows:
+                lines.append("Recent customer questions:")
+                for row in question_rows:
+                    lines.append(f"  {(row['content'] or '')[:180]}")
+            return "\n".join(lines) if len(lines) > 1 else ""
+        except Exception as e:
+            logger.warning("Failed to fetch intelligence context: %s", e)
+            return ""
+
+    async def generate(self, prompt: str, context: list[dict[str, Any]], *, customer_mode: bool = False, sales_context: str = "", history: list[dict[str, str]] | None = None) -> tuple[str, str]:
         """Generate an answer given a question and retrieved context.
 
         Returns:
@@ -179,10 +316,14 @@ class RAGEngine:
             for i, item in enumerate(context, 1):
                 tags = ", ".join(item["tags"]) if item.get("tags") else ""
                 desc = (item.get("description") or "")[:120]
+                prev = item.get("previous_price")
+                price_str = f"{item.get('price', 'N/A')} BDT"
+                if prev and prev != item.get("price"):
+                    price_str += f" (was {prev} BDT — ON SALE)"
                 line = (
                     f"{i}. {item['name']}"
                     f" | SKU: {item.get('sku') or 'N/A'}"
-                    f" | Price: {item.get('price', 'N/A')} BDT"
+                    f" | Price: {price_str}"
                 )
                 if desc:
                     line += f" | {desc}"
@@ -195,17 +336,25 @@ class RAGEngine:
             full_prompt = (
                 "You are a helpful customer service assistant for a shop.\n"
                 "Use the product catalog below to answer the customer's question.\n"
-                "Be friendly and concise. If a product is not in the catalog, say it's not available.\n\n"
+                "Be friendly and concise.\n"
+                "RULES:\n"
+                "- Only answer questions about products, prices, availability, or discounts.\n"
+                "- If a customer asks about 'sales' or 'deals', interpret this as discount promotions. "
+                "Check whether any products are marked ON SALE in the catalog and mention those specifically.\n"
+                "- Never discuss shop revenue, order counts, or internal business metrics — those are not available to you.\n"
+                "- If a product is not in the catalog, say it is not available.\n\n"
                 f"Available Products:\n{context_block}\n\n"
                 f"Customer Question: {prompt}\n\n"
                 "Answer:"
             )
         else:
+            sales_section = f"\n\n{sales_context}" if sales_context else ""
             full_prompt = (
                 "You are a business advisor for a Bangladeshi SME shop owner.\n"
-                "Use the following product catalog context to answer the question.\n"
-                "If the context does not contain enough information, say so clearly.\n\n"
-                f"Product Catalog:\n{context_block}\n\n"
+                "Use the product catalog and sales data below to answer the question.\n"
+                "If the data does not contain enough information, say so clearly.\n\n"
+                f"Product Catalog:\n{context_block}"
+                f"{sales_section}\n\n"
                 f"Question: {prompt}\n\n"
                 "Answer in clear, actionable language:"
             )
@@ -221,20 +370,31 @@ class RAGEngine:
         #     except Exception as e:
         #         logger.error("Generation failed with %s: %s", model_name, e)
 
-        return await self._generate_groq(full_prompt), self._settings.groq_model
+        groq_answer = await self._generate_groq(full_prompt, history=history or [])
+        if groq_answer:
+            return groq_answer, self._settings.groq_model
 
-    async def _generate_groq(self, prompt: str) -> str:
+        ollama_answer = await self._generate_ollama(full_prompt)
+        if ollama_answer:
+            return ollama_answer, OLLAMA_FALLBACK_MODEL
+
+        return self._generate_local_fallback(context, customer_mode=customer_mode), LOCAL_RETRIEVAL_MODEL
+
+    async def _generate_groq(self, prompt: str, history: list[dict[str, str]] | None = None) -> str | None:
         try:
             client = _get_groq_client(self._settings.groq_api_key)
+            # Include up to last 6 turns of history so the model doesn't repeat itself.
+            prior = [{"role": m["role"], "content": m["content"]} for m in (history or [])[-6:]]
+            messages = prior + [{"role": "user", "content": prompt}]
             response = await client.chat.completions.create(
                 model=self._settings.groq_model,
-                messages=[{"role": "user", "content": prompt}],
+                messages=messages,
                 max_tokens=1024,
             )
             return response.choices[0].message.content or "No answer generated."
         except Exception as e:
             logger.error("Groq generation failed: %s", e)
-            return "AI generation temporarily unavailable. Please check your GROQ_API_KEY."
+            return None
 
     # Ollama fallback — kept for reference if Ollama is available locally
     # async def _generate_ollama(self, prompt: str) -> str:
@@ -249,6 +409,55 @@ class RAGEngine:
     #         logger.error("Ollama fallback failed: %s", e)
     #         return "AI generation temporarily unavailable."
 
+    async def _generate_ollama(self, prompt: str) -> str | None:
+        try:
+            async with httpx.AsyncClient(timeout=45) as client:
+                resp = await client.post(
+                    f"{self._settings.ollama_base_url}/api/generate",
+                    json={"model": OLLAMA_FALLBACK_MODEL, "prompt": prompt, "stream": False},
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                answer = data.get("response")
+                return answer if isinstance(answer, str) and answer.strip() else None
+        except Exception as e:
+            logger.error("Ollama fallback failed: %s", e)
+            return None
+
+    def _generate_local_fallback(self, context: list[dict[str, Any]], *, customer_mode: bool) -> str:
+        if not context:
+            if customer_mode:
+                return (
+                    "I could not find a matching product in the current catalog. "
+                    "Please try a different product name or ask about another item."
+                )
+            return (
+                "I could not find matching catalog data for that question. "
+                "Try asking about a specific product, category, stock level, or price range."
+            )
+
+        if customer_mode:
+            lines = ["I found these matching products in the catalog:"]
+        else:
+            lines = ["Here are the most relevant catalog matches I found:"]
+
+        for item in context[:5]:
+            name = item.get("name") or "Unnamed product"
+            price = item.get("price") or "N/A"
+            sku = item.get("sku") or "N/A"
+            desc = (item.get("description") or "").strip()
+            line = f"- {name} - {price} BDT, SKU {sku}"
+            if desc:
+                line += f". {desc[:140]}"
+            lines.append(line)
+
+        if customer_mode:
+            lines.append("Prices and stock are confirmed during checkout.")
+        else:
+            lines.append("Groq and Ollama were unavailable, so this answer is based directly on retrieved catalog matches.")
+
+        return "\n".join(lines)
+
     async def query(
         self,
         question: str,
@@ -256,11 +465,23 @@ class RAGEngine:
         top_k: int | None = None,
         shop_id: UUID | None = None,
         customer_mode: bool = False,
+        history: list[dict[str, str]] | None = None,
     ) -> dict[str, Any]:
         """End-to-end RAG query: embed -> retrieve -> generate."""
         embedding = await self.embed_text(question)
         context = await self.retrieve(embedding, top_k=top_k, shop_id=shop_id)
-        answer, model_used = await self.generate(question, context, customer_mode=customer_mode)
+        sales_context = ""
+        if shop_id and not customer_mode:
+            sales_context = await self._get_sales_context(shop_id)
+            intelligence_context = await self._get_intelligence_context(shop_id)
+            if intelligence_context:
+                sales_context = f"{sales_context}\n\n{intelligence_context}" if sales_context else intelligence_context
+        answer, model_used = await self.generate(
+            question, context,
+            customer_mode=customer_mode,
+            sales_context=sales_context,
+            history=history or [],
+        )
         return {
             "answer": answer,
             "sources": [row["id"] for row in context],

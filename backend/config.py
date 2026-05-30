@@ -25,6 +25,8 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3001"]
 
+    shop_id: str = ""  # UUID of the single demo shop; mirrors NEXT_PUBLIC_SHOP_ID
+
     embedding_dimension: int = 384  # all-MiniLM-L6-v2 output dim (was 256 for Gemini)
     rag_top_k: int = 10
     rag_rate_limit: int = 20

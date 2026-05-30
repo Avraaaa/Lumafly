@@ -11,6 +11,11 @@ import {
   getCatalogProduct,
   getCatalogProducts,
 } from "../../catalog-data";
+import {
+  campaignHref,
+  getCampaignId,
+  trackCampaignServerEvent,
+} from "../../campaign-server-tracking";
 
 const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
 
@@ -18,6 +23,7 @@ export const dynamic = "force-dynamic";
 
 type ProductDetailPageProps = {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 
 export async function generateMetadata({
@@ -38,14 +44,25 @@ export async function generateMetadata({
 
 export default async function ProductDetailPage({
   params,
+  searchParams,
 }: ProductDetailPageProps) {
   const { id } = await params;
+  const query = searchParams ? await searchParams : {};
+  const campaignId =
+    getCampaignId(query.cc_campaign) || getCampaignId(query.campaign_id);
   const [product, categoryResponse] = await Promise.all([
     getCatalogProduct(id),
     getCatalogCategories(),
   ]);
 
   if (!product) notFound();
+
+  await trackCampaignServerEvent({
+    campaignId,
+    eventType: "product_view",
+    path: `/products/${product.id}`,
+    productId: product.id,
+  });
 
   const categories = categoryResponse?.items ?? [];
   const breadcrumbs = findCategoryBreadcrumbs(categories, product.category_id);
@@ -68,14 +85,17 @@ export default async function ProductDetailPage({
           Home
         </Link>
         <span>/</span>
-        <Link href="/shop" className="transition-colors hover:text-primary">
+        <Link
+          href={campaignHref("/shop", campaignId)}
+          className="transition-colors hover:text-primary"
+        >
           Shop
         </Link>
         {breadcrumbs.map((category) => (
           <span key={category.id} className="flex items-center gap-2">
             <span>/</span>
             <Link
-              href={catalogHref({ categoryId: category.id })}
+              href={campaignHref(catalogHref({ categoryId: category.id }), campaignId)}
               className="capitalize transition-colors hover:text-primary"
             >
               {category.name}
@@ -88,7 +108,7 @@ export default async function ProductDetailPage({
         </span>
       </nav>
 
-      <StoreProductDetail product={product} />
+      <StoreProductDetail product={product} campaignId={campaignId} />
 
       {related.length > 0 && (
         <section className="mt-20">
@@ -102,7 +122,11 @@ export default async function ProductDetailPage({
           </div>
           <div className="mt-6 grid grid-cols-2 gap-5 md:grid-cols-4">
             {related.map((item) => (
-              <StoreProductCard key={item.id} product={item} />
+              <StoreProductCard
+                key={item.id}
+                product={item}
+                campaignId={campaignId}
+              />
             ))}
           </div>
         </section>

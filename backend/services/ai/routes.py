@@ -17,9 +17,15 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["ai"])
 
 
+class ChatMessage(BaseModel):
+    role: str  # "user" or "assistant"
+    content: str
+
+
 class AskRequest(BaseModel):
     question: str
     shop_id: UUID | None = None
+    history: list[ChatMessage] = []
 
 
 class AskResponse(BaseModel):
@@ -42,8 +48,9 @@ async def ask_business_question(
             detail="No shop context available — provide shop_id or ensure your account is linked to a shop",
         )
     engine = RAGEngine(db)
+    history = [{"role": m.role, "content": m.content} for m in body.history]
     try:
-        result = await engine.query(body.question, shop_id=shop_id)
+        result = await engine.query(body.question, shop_id=shop_id, history=history)
     except EmbeddingUnavailableError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

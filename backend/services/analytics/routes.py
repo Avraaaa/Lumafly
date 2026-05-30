@@ -31,18 +31,51 @@ async def track_event(
     db: AsyncSession = Depends(get_db),
 ):
     """Track an analytics event (no auth required — called from public site)."""
-    allowed_types = {"product_view", "search", "category_view", "chat_start"}
+    allowed_types = {
+        "product_view",
+        "search",
+        "category_view",
+        "chat_start",
+        "page_view",
+        "campaign_view",
+        "campaign_click",
+        "conversion",
+    }
     if body.event_type not in allowed_types:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unknown event_type: {body.event_type}")
+
+    metadata = dict(body.metadata or {})
+    if body.session_id and "campaign_id" not in metadata:
+        attributed_campaign_id = await get_session_campaign_id(db, body.shop_id, body.session_id)
+        if attributed_campaign_id:
+            metadata["campaign_id"] = attributed_campaign_id
 
     event = AnalyticsEvent(
         shop_id=body.shop_id,
         event_type=body.event_type,
         product_id=body.product_id,
         session_id=body.session_id,
-        metadata_json=body.metadata,
+        metadata_json=metadata or None,
     )
     db.add(event)
+
+
+async def get_session_campaign_id(db: AsyncSession, shop_id: UUID, session_id: str) -> str | None:
+    result = await db.execute(
+        select(AnalyticsEvent.metadata_json)
+        .where(
+            AnalyticsEvent.shop_id == shop_id,
+            AnalyticsEvent.session_id == session_id,
+            AnalyticsEvent.metadata_json["campaign_id"].as_string().isnot(None),
+        )
+        .order_by(AnalyticsEvent.created_at.desc())
+        .limit(1)
+    )
+    metadata = result.scalar_one_or_none()
+    if isinstance(metadata, dict):
+        campaign_id = metadata.get("campaign_id")
+        return str(campaign_id) if campaign_id else None
+    return None
 
 
 @router.get("/dashboard")

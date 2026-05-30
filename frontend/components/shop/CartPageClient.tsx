@@ -1,18 +1,29 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck, ShoppingBag, Trash2, Truck } from "lucide-react";
+import type { MouseEvent } from "react";
 import { useState } from "react";
 import { useCart } from "@/components/shop/CartProvider";
 import { formatCartPrice } from "@/components/shop/OrderSummary";
+import { getCampaignAttribution } from "@/lib/campaign-attribution";
 
 export function CartPageClient() {
+  const router = useRouter();
   const { hydrated, items, summary, updateQuantity, removeItem } = useCart();
   const [promoCode, setPromoCode] = useState("");
   const [promoApplied, setPromoApplied] = useState(false);
 
   function applyPromo() {
     if (promoCode.trim()) setPromoApplied(true);
+  }
+
+  function goToCheckout(event: MouseEvent<HTMLAnchorElement>) {
+    const campaignId = getCampaignAttribution().campaignId;
+    if (!campaignId) return;
+    event.preventDefault();
+    router.push(`/checkout?cc_campaign=${encodeURIComponent(campaignId)}`);
   }
 
   if (!hydrated) {
@@ -204,6 +215,7 @@ export function CartPageClient() {
 
             <Link
               href="/checkout"
+              onClick={goToCheckout}
               className="mt-2 w-full rounded-lg bg-accent px-5 py-3 text-center text-sm font-semibold text-white shadow-raised transition-all duration-200 hover:bg-accent-hover hover:shadow-overlay active:scale-[0.98]"
             >
               Proceed to Checkout -&gt;

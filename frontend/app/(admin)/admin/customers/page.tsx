@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Eye } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  nextSort,
+  sortItems,
+  SortableTableHead,
+  type SortState,
+  type SortValue,
+} from "@/components/admin/sortable-table";
 import {
   formatDate,
   formatMoney,
@@ -49,6 +56,26 @@ function segmentLabel(segment: CustomerSegment | "") {
   return segment ? titleize(segment) : "All";
 }
 
+type CustomerSortKey =
+  | "customer"
+  | "segment"
+  | "totalOrders"
+  | "lifetimeValue"
+  | "lastPurchase"
+  | "created";
+
+function getCustomerSortValue(customer: Customer, key: CustomerSortKey): SortValue {
+  const values: Record<CustomerSortKey, SortValue> = {
+    customer: customer.name || customer.email || "Unnamed customer",
+    segment: customer.segment,
+    totalOrders: customer.total_orders,
+    lifetimeValue: Number(customer.lifetime_value),
+    lastPurchase: customer.last_purchase_at ? new Date(customer.last_purchase_at) : null,
+    created: new Date(customer.created_at),
+  };
+  return values[key];
+}
+
 export default function AdminCustomersPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [segments, setSegments] = useState<CustomerSegmentSummary[]>([]);
@@ -56,6 +83,15 @@ export default function AdminCustomersPage() {
   const [segment, setSegment] = useState<CustomerSegment | "">("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortState<CustomerSortKey>>({
+    key: "created",
+    direction: "desc",
+  });
+
+  const sortedCustomers = useMemo(
+    () => sortItems(customers, sort, getCustomerSortValue),
+    [customers, sort],
+  );
 
   useEffect(() => {
     let active = true;
@@ -163,12 +199,42 @@ export default function AdminCustomersPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Customer</TableHead>
-              <TableHead>Segment</TableHead>
-              <TableHead>Total Orders</TableHead>
-              <TableHead>Lifetime Value</TableHead>
-              <TableHead>Last Purchase</TableHead>
-              <TableHead>Created</TableHead>
+              <SortableTableHead
+                label="Customer"
+                sortKey="customer"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Segment"
+                sortKey="segment"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Total Orders"
+                sortKey="totalOrders"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Lifetime Value"
+                sortKey="lifetimeValue"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Last Purchase"
+                sortKey="lastPurchase"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Created"
+                sortKey="created"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -186,7 +252,7 @@ export default function AdminCustomersPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              customers.map((customer) => (
+              sortedCustomers.map((customer) => (
                 <TableRow key={customer.id}>
                   <TableCell>
                     <div className="flex items-center gap-2.5">

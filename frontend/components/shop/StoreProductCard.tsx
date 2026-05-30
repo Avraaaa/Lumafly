@@ -10,15 +10,28 @@ function getPrimaryImage(product: CatalogProduct) {
   return getPublicImageUrl(image.storage_path);
 }
 
-export function StoreProductCard({ product }: { product: CatalogProduct }) {
+function campaignHref(path: string, campaignId?: string | null) {
+  if (!campaignId) return path;
+  const separator = path.includes("?") ? "&" : "?";
+  return `${path}${separator}cc_campaign=${encodeURIComponent(campaignId)}`;
+}
+
+export function StoreProductCard({
+  product,
+  campaignId,
+}: {
+  product: CatalogProduct;
+  campaignId?: string | null;
+}) {
   const imageUrl = getPrimaryImage(product);
   const inStock = product.stock_qty > 0;
   const hasSale = Boolean(product.previous_price);
+  const productHref = campaignHref(`/products/${product.id}`, campaignId);
 
   return (
     <div className="group relative overflow-hidden rounded-xl bg-white shadow-raised transition-all duration-300 hover:shadow-overlay">
       <Link
-        href={`/products/${product.id}`}
+        href={productHref}
         className="relative block aspect-square overflow-hidden bg-surface-low"
       >
         {imageUrl ? (
@@ -53,7 +66,7 @@ export function StoreProductCard({ product }: { product: CatalogProduct }) {
           {product.category_name || "CloudCamp"}
         </p>
         <Link
-          href={`/products/${product.id}`}
+          href={productHref}
           className="line-clamp-1 font-heading text-sm font-semibold text-content transition-colors hover:text-primary"
         >
           {product.name}

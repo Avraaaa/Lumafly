@@ -3,10 +3,16 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Filter, Search, X } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { StoreProductCard } from "@/components/shop/StoreProductCard";
+import {
+  initCampaignAttribution,
+  trackStorefrontEvent,
+} from "@/lib/campaign-attribution";
 import type { CatalogCategory, CatalogProduct } from "@/app/(public)/catalog-data";
+
+const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
 
 const PAGE_SIZE = 24;
 
@@ -52,18 +58,26 @@ export function StoreShop({
   total,
   page,
   heading,
+  campaignId,
 }: {
   products: CatalogProduct[];
   categories: CatalogCategory[];
   total: number;
   page: number;
   heading: string;
+  campaignId?: string | null;
 }) {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const searchParams = useSearchParams();
   const sort = searchParams.get("sort") ?? "relevance";
   const visibleProducts = sortProducts(products, sort);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  useEffect(() => {
+    if (campaignId && SHOP_ID) {
+      initCampaignAttribution(SHOP_ID, "/shop", `cc_campaign=${campaignId}`);
+    }
+  }, [campaignId]);
 
   return (
     <div className="mx-auto max-w-container px-6 py-10">
@@ -101,7 +115,7 @@ export function StoreShop({
             total={total}
             onMobileFilterToggle={() => setMobileFiltersOpen(true)}
           />
-          <ProductGrid products={visibleProducts} />
+          <ProductGrid products={visibleProducts} campaignId={campaignId} />
           <Pagination totalPages={totalPages} current={page} />
         </div>
       </div>
@@ -175,7 +189,11 @@ function ShopFilters({ categories }: { categories: CatalogCategory[] }) {
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
-          update("q", String(form.get("q") ?? "").trim() || null);
+          const query = String(form.get("q") ?? "").trim();
+          if (query && SHOP_ID) {
+            trackStorefrontEvent(SHOP_ID, "search", { query, path: "/shop" });
+          }
+          update("q", query || null);
         }}
         className="flex flex-col gap-3"
       >
@@ -315,7 +333,13 @@ function ShopToolbar({
   );
 }
 
-function ProductGrid({ products }: { products: CatalogProduct[] }) {
+function ProductGrid({
+  products,
+  campaignId,
+}: {
+  products: CatalogProduct[];
+  campaignId?: string | null;
+}) {
   if (products.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
@@ -335,7 +359,11 @@ function ProductGrid({ products }: { products: CatalogProduct[] }) {
   return (
     <div className="grid grid-cols-2 gap-5 lg:grid-cols-3">
       {products.map((product) => (
-        <StoreProductCard key={product.id} product={product} />
+        <StoreProductCard
+          key={product.id}
+          product={product}
+          campaignId={campaignId}
+        />
       ))}
     </div>
   );

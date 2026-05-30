@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,11 +11,29 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  nextSort,
+  sortItems,
+  SortableTableHead,
+  type SortState,
+  type SortValue,
+} from "@/components/admin/sortable-table";
 import { CategoryForm } from "@/components/admin/categories/CategoryForm";
 import { listCategories, deleteCategory } from "@/lib/api/client";
 import { Category } from "@/lib/types";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+
+type CategorySortKey = "name" | "slug" | "sortOrder";
+
+function getCategorySortValue(category: Category, key: CategorySortKey): SortValue {
+  const values: Record<CategorySortKey, SortValue> = {
+    name: category.name,
+    slug: category.slug,
+    sortOrder: category.sort_order ?? 0,
+  };
+  return values[key];
+}
 
 export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -25,6 +43,15 @@ export default function CategoriesPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [revision, setRevision] = useState(0);
+  const [sort, setSort] = useState<SortState<CategorySortKey>>({
+    key: "sortOrder",
+    direction: "asc",
+  });
+
+  const sortedCategories = useMemo(
+    () => sortItems(categories, sort, getCategorySortValue),
+    [categories, sort],
+  );
 
   useEffect(() => {
     async function run() {
@@ -85,9 +112,24 @@ export default function CategoriesPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Slug</TableHead>
-              <TableHead>Sort Order</TableHead>
+              <SortableTableHead
+                label="Name"
+                sortKey="name"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Slug"
+                sortKey="slug"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Sort Order"
+                sortKey="sortOrder"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -101,7 +143,7 @@ export default function CategoriesPage() {
                 <TableCell colSpan={4} className="h-24 text-center">No categories found.</TableCell>
               </TableRow>
             ) : (
-              categories.map((category) => (
+              sortedCategories.map((category) => (
                 <TableRow key={category.id}>
                   <TableCell className="font-medium">{category.name}</TableCell>
                   <TableCell>{category.slug}</TableCell>

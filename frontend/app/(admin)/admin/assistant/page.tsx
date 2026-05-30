@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Send, Bot, User, Loader2, Zap } from "lucide-react";
+import ReactMarkdown from "react-markdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { askBusinessQuestion, triggerEmbedding } from "@/lib/api/client";
@@ -41,7 +42,8 @@ export default function AssistantPage() {
     setLoading(true);
 
     try {
-      const result = await askBusinessQuestion(question);
+      const history = messages.map((m) => ({ role: m.role, content: m.content }));
+      const result = await askBusinessQuestion(question, undefined, history);
       setMessages((prev) => [
         ...prev,
         {
@@ -52,12 +54,14 @@ export default function AssistantPage() {
         },
       ]);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to get answer");
+      const message =
+        err instanceof Error ? err.message : "Failed to get answer";
+      toast.error(message);
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: "Sorry, I couldn't process that request. Please try again.",
+          content: `Sorry, I couldn't process that request. ${message}`,
         },
       ]);
     } finally {
@@ -120,7 +124,13 @@ export default function AssistantPage() {
                   : "bg-background border border-border rounded-tl-sm"
               }`}
             >
-              <p className="whitespace-pre-wrap">{msg.content}</p>
+              {msg.role === "assistant" ? (
+                <div className="prose prose-sm max-w-none dark:prose-invert prose-p:my-1 prose-headings:my-2 prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5">
+                  <ReactMarkdown>{msg.content}</ReactMarkdown>
+                </div>
+              ) : (
+                <p className="whitespace-pre-wrap">{msg.content}</p>
+              )}
               {msg.model && (
                 <p className="mt-1 text-xs opacity-50">via {msg.model}</p>
               )}

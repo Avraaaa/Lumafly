@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { RefreshCw, ShieldCheck, ShoppingCart, Star, Truck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/components/shop/CartProvider";
+import { initCampaignAttribution } from "@/lib/campaign-attribution";
 import type { CatalogProduct } from "@/app/(public)/catalog-data";
 import { formatPrice, getPublicImageUrl } from "@/app/(public)/catalog-data";
 
 type Tab = "description" | "specs" | "reviews";
+const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
 
 function getImages(product: CatalogProduct) {
   return product.images
@@ -44,7 +46,13 @@ function StoreBadge({
   );
 }
 
-export function StoreProductDetail({ product }: { product: CatalogProduct }) {
+export function StoreProductDetail({
+  product,
+  campaignId,
+}: {
+  product: CatalogProduct;
+  campaignId?: string | null;
+}) {
   const router = useRouter();
   const { addItem } = useCart();
   const images = getImages(product);
@@ -56,6 +64,16 @@ export function StoreProductDetail({ product }: { product: CatalogProduct }) {
     ? Math.round((1 - product.price / product.previous_price) * 100)
     : null;
   const selectedImage = images[activeImage];
+
+  useEffect(() => {
+    if (campaignId && SHOP_ID) {
+      initCampaignAttribution(
+        SHOP_ID,
+        `/products/${product.id}`,
+        `cc_campaign=${campaignId}`,
+      );
+    }
+  }, [campaignId, product.id]);
 
   function addSelectedItem() {
     if (!inStock) return;
@@ -72,7 +90,9 @@ export function StoreProductDetail({ product }: { product: CatalogProduct }) {
 
   function buyNow() {
     addSelectedItem();
-    router.push("/checkout");
+    router.push(
+      campaignId ? `/checkout?cc_campaign=${encodeURIComponent(campaignId)}` : "/checkout",
+    );
   }
 
   return (

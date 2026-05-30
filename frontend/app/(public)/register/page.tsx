@@ -11,11 +11,10 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/a
 export default function RegisterPage() {
   const router = useRouter();
 
-  const [shopName, setShopName] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [category, setCategory] = useState("");
+  const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -26,22 +25,21 @@ export default function RegisterPage() {
     startTransition(async () => {
       let data: { detail?: string; access_token?: string; refresh_token?: string } | undefined;
       try {
-        const res = await fetch(`${API_BASE_URL}/auth/register`, {
+        const res = await fetch(`${API_BASE_URL}/auth/customer/register`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            shop_name: shopName.trim(),
             name: name.trim() || undefined,
             email: email.trim().toLowerCase(),
             password,
-            category: category.trim() || undefined,
+            phone: phone.trim() || undefined,
           }),
         });
 
         data = await res.json();
 
         if (!res.ok) {
-          setError(data?.detail || "Registration failed");
+          setError((data as { detail?: string })?.detail || "Registration failed");
           return;
         }
       } catch {
@@ -55,10 +53,9 @@ export default function RegisterPage() {
           access_token: data.access_token,
           refresh_token: data.refresh_token,
         });
-        router.push("/admin/dashboard");
+        router.push("/account");
         router.refresh();
       } else {
-        // Email confirmation required — send to login
         router.push("/login?registered=1");
       }
     });
@@ -68,53 +65,25 @@ export default function RegisterPage() {
     <div className="min-h-full flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">Create your shop</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Create your account</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Get started with CloudCamp Market Intelligence
+            Shop smarter with CloudCamp
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1">
-            <label htmlFor="shop_name" className="text-sm font-medium">
-              Shop name <span className="text-destructive">*</span>
-            </label>
-            <input
-              id="shop_name"
-              type="text"
-              required
-              value={shopName}
-              onChange={(e) => setShopName(e.target.value)}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              placeholder="My Shop"
-            />
-          </div>
-
-          <div className="space-y-1">
             <label htmlFor="name" className="text-sm font-medium">
-              Your name
+              Full name
             </label>
             <input
               id="name"
               type="text"
+              autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              placeholder="Full name"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label htmlFor="category" className="text-sm font-medium">
-              Shop category
-            </label>
-            <input
-              id="category"
-              type="text"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              placeholder="e.g. retail, food, electronics"
+              placeholder="Your name"
             />
           </div>
 
@@ -131,6 +100,21 @@ export default function RegisterPage() {
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               placeholder="you@example.com"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="phone" className="text-sm font-medium">
+              Phone
+            </label>
+            <input
+              id="phone"
+              type="tel"
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              placeholder="+880..."
             />
           </div>
 
@@ -166,6 +150,13 @@ export default function RegisterPage() {
           Already have an account?{" "}
           <Link href="/login" className="underline underline-offset-2 hover:text-foreground">
             Sign in
+          </Link>
+        </p>
+
+        <p className="text-center text-xs text-muted-foreground">
+          Admin?{" "}
+          <Link href="/admin/login" className="underline underline-offset-2 hover:text-foreground">
+            Sign in here
           </Link>
         </p>
       </div>

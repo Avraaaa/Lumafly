@@ -2,10 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LayoutDashboard, Menu, Search, ShoppingCart, User, X } from "lucide-react";
-import { useState } from "react";
+import { Menu, Search, ShoppingCart, User, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/components/shop/CartProvider";
+import { createClient } from "@/lib/supabase/client";
+import { trackStorefrontEvent } from "@/lib/campaign-attribution";
+
+const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
 
 const NAV_LINKS = [
   { label: "Shop", href: "/shop" },
@@ -19,13 +23,34 @@ export function StoreNavbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [isCustomer, setIsCustomer] = useState(false);
   const cartCount = hydrated ? summary.total_quantity : 0;
+
+  useEffect(() => {
+    function checkCustomer(user: { app_metadata?: Record<string, unknown> } | null) {
+      // Only treat as customer when role is explicitly "customer"
+      // Users with no role (old admin accounts, unverified users) are NOT customers
+      const role = (user?.app_metadata?.role ?? "") as string;
+      setIsCustomer(role === "customer");
+    }
+
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data: { user } }) => checkCustomer(user));
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      checkCustomer(session?.user ?? null);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
   function submitSearch() {
     const query = searchQuery.trim();
     if (!query) {
       setSearchOpen((current) => !current);
       return;
+    }
+    if (SHOP_ID) {
+      trackStorefrontEvent(SHOP_ID, "search", { query, path: "/shop" });
     }
     router.push(`/shop?q=${encodeURIComponent(query)}`);
     setSearchOpen(false);
@@ -104,21 +129,30 @@ export function StoreNavbar() {
               )}
             </Link>
 
-            <Link
-              href="/login"
-              aria-label="Sign in"
-              className="rounded-lg p-2 text-content-secondary transition-colors hover:bg-surface-low hover:text-primary"
-            >
-              <User size={20} />
-            </Link>
-
-            <Link
-              href="/admin/dashboard"
-              aria-label="Admin"
-              className="rounded-lg p-2 text-content-secondary transition-colors hover:bg-surface-low hover:text-primary"
-            >
-              <LayoutDashboard size={20} />
-            </Link>
+            {isCustomer ? (
+              <Link
+                href="/account"
+                aria-label="My account"
+                className="rounded-lg p-2 text-content-secondary transition-colors hover:bg-surface-low hover:text-primary"
+              >
+                <User size={20} />
+              </Link>
+            ) : (
+              <div className="flex items-center gap-1">
+                <Link
+                  href="/login"
+                  className="rounded-lg px-3 py-1.5 text-sm font-medium text-content-secondary transition-colors hover:bg-surface-low hover:text-primary"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  href="/register"
+                  className="rounded-lg px-3 py-1.5 text-sm font-medium bg-primary text-white transition-opacity hover:opacity-90"
+                >
+                  Register
+                </Link>
+              </div>
+            )}
           </div>
 
           <button
@@ -173,13 +207,32 @@ export function StoreNavbar() {
             >
               <ShoppingCart size={18} /> Cart {cartCount > 0 ? `(${cartCount})` : ""}
             </Link>
-            <Link
-              href="/login"
-              onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-2 text-sm text-content-secondary transition-colors hover:text-primary"
-            >
-              <User size={18} /> Sign In
-            </Link>
+            {isCustomer ? (
+              <Link
+                href="/account"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center gap-2 text-sm text-content-secondary transition-colors hover:text-primary"
+              >
+                <User size={18} /> My Account
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2 text-sm text-content-secondary transition-colors hover:text-primary"
+                >
+                  <User size={18} /> Sign In
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2 text-sm font-medium text-primary transition-colors hover:opacity-80"
+                >
+                  Register
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

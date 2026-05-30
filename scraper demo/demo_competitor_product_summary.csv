@@ -1,0 +1,41 @@
+product_id,sku,product_name,category,our_price_bdt,competitor_count,market_min_price_bdt,market_avg_price_bdt,market_max_price_bdt,cheapest_competitor,our_vs_market_avg_pct,suggested_action
+f81f7597-c843-48fa-97ba-83b80f0833c8,DEMO-KID-001,Organic Baby Romper,Baby & Kids,790.00,5,925.00,1118.00,1340.00,Daraz,-29.34,underpriced_raise_possible
+6fdccfa2-1548-401d-a2da-aaf2661465a0,DEMO-KID-002,Wooden Shape Sorter,Baby & Kids,980.00,5,695.00,837.00,955.00,Daraz,17.08,overpriced_review_or_lower
+b7fec89c-0305-4a71-81f3-0c478e0ede5f,DEMO-KID-003,Kids Insulated Water Bottle,Baby & Kids,690.00,5,490.00,759.00,1130.00,Daraz,-9.09,market_volatile_review
+743f1f12-7197-4c69-9026-02f158320395,DEMO-KID-004,Soft Story Book Set,Baby & Kids,1150.00,3,980.00,1200.00,1400.00,Othoba,-4.17,review_match_quality
+6e245a9b-f928-4118-b63c-0df583415d6b,DEMO-KID-005,Toddler Snack Box,Baby & Kids,490.00,5,220.00,312.00,415.00,Daraz,57.05,critical_overpriced_lower_price
+7ad41b89-5538-4f41-aee7-fca57943d052,DEMO-BEA-001,Aloe Vera Gel 250ml,Beauty & Personal Care,390.00,5,171.00,246.20,320.00,Shajgoj,58.41,critical_overpriced_lower_price
+f4e80f3f-6e22-4670-b1d1-5d26a5c4eea9,DEMO-BEA-002,Vitamin C Face Serum,Beauty & Personal Care,890.00,4,835.00,893.75,955.00,Shajgoj,-0.42,competitive_safe
+5e5b26fb-71fc-4263-8658-ff00873826c2,DEMO-BEA-003,Herbal Shampoo 300ml,Beauty & Personal Care,520.00,5,350.00,572.00,855.00,Shajgoj,-9.09,market_volatile_review
+694ba15c-b767-484f-bcbb-7858369b4e57,DEMO-BEA-004,Matte Lip Color,Beauty & Personal Care,450.00,3,380.00,458.33,535.00,Daraz,-1.82,review_match_quality
+c488cee8-1347-4dd1-a306-68ceedf59878,DEMO-BEA-005,Natural Handmade Soap Trio,Beauty & Personal Care,620.00,4,675.00,775.00,900.00,Shajgoj,-20.00,underpriced_raise_possible
+6e506648-42dc-4a25-a47e-8659d1a26032,DEMO-ELE-001,Wireless Bluetooth Earbuds,Electronics,2990.00,5,1410.00,1924.00,2510.00,Daraz,55.41,critical_overpriced_lower_price
+053cc735-55f4-4fd7-9981-a2f8055f56ed,DEMO-ELE-002,Fast Charging Power Bank 10000mAh,Electronics,2190.00,4,1980.00,2170.00,2310.00,Daraz,0.92,competitive_safe
+d72ac224-5511-4022-a855-9ef27f43817f,DEMO-ELE-003,Smart LED Desk Lamp,Electronics,1650.00,5,2190.00,2764.00,3410.00,Daraz,-40.30,very_underpriced_raise_or_promote
+56d914e4-93c3-4276-b415-fd54e31abf34,DEMO-ELE-004,Portable Bluetooth Speaker,Electronics,2790.00,5,1830.00,2302.00,2620.00,Daraz,21.20,overpriced_review_or_lower
+4e62f98f-c012-4eba-b14c-e64bd705f0b8,DEMO-ELE-005,USB-C Hub 6-in-1,Electronics,2450.00,5,1170.00,1552.00,1970.00,Daraz,57.86,critical_overpriced_lower_price
+0a8b1aa8-a043-43ae-a187-108685f72bfc,DEMO-FAS-001,Minimal Cotton Kurti,Fashion & Accessories,1250.00,5,1490.00,1790.00,2130.00,Daraz,-30.17,underpriced_raise_possible
+fa8b46c9-4836-43ee-9c2b-592e0f66d287,DEMO-FAS-002,Leather Crossbody Bag,Fashion & Accessories,2390.00,5,1630.00,1970.00,2260.00,Daraz,21.32,overpriced_review_or_lower
+ad015e41-444f-472f-a196-1ac1b1962e8f,DEMO-FAS-003,Classic Canvas Sneakers,Fashion & Accessories,1890.00,5,2460.00,3116.00,3850.00,Daraz,-39.35,very_underpriced_raise_or_promote
+fce05fb1-4951-4a92-b783-57e70262eb1b,DEMO-FAS-004,Silk Blend Scarf,Fashion & Accessories,890.00,5,635.00,749.00,865.00,Daraz,18.83,overpriced_review_or_lower
+68472bca-bb30-4be5-ab50-57df7c0c884a,DEMO-FAS-005,Stainless Steel Watch,Fashion & Accessories,3490.00,5,1540.00,2266.00,2910.00,Daraz,54.02,critical_overpriced_lower_price
+af120931-47c3-4a45-8816-3790fc73fe5e,DEMO-GRO-001,Premium Basmati Rice 5kg,Grocery & Staples,745.00,5,845.00,1061.00,1260.00,Chaldal,-29.78,underpriced_raise_possible
+d58af50f-a7d5-41ae-8806-0d641c8d1837,DEMO-GRO-002,Cold Pressed Mustard Oil 1L,Grocery & Staples,230.00,5,158.00,187.60,215.00,Chaldal,22.60,overpriced_review_or_lower
+bc89201c-05ac-43e5-a8d4-0b7b6db220ac,DEMO-GRO-003,Organic Red Lentils 1kg,Grocery & Staples,145.00,5,104.00,160.80,240.00,Chaldal,-9.83,market_volatile_review
+ed541462-4b05-420c-b2de-30dafb44c9cb,DEMO-GRO-004,Artisan Mango Pickle 400g,Grocery & Staples,180.00,3,154.00,188.33,225.00,Daraz Mart,-4.42,review_match_quality
+12fd9e98-d7fe-4bbe-8995-6945991e80ca,DEMO-GRO-005,Premium Green Tea 100g,Grocery & Staples,310.00,4,325.00,386.25,440.00,Chaldal,-19.74,underpriced_raise_possible
+b24d6fb2-a79a-4fd9-94a4-ea49b242a76a,DEMO-HOM-001,Ceramic Dinner Plate Set,Home & Living,1790.00,5,770.00,1118.00,1470.00,Daraz,60.11,critical_overpriced_lower_price
+8aa879a5-d9a6-49da-8bb7-d36ed2ba0b10,DEMO-HOM-002,Cotton Cushion Cover Pair,Home & Living,690.00,4,655.00,708.75,750.00,Daraz,-2.65,competitive_safe
+190d872e-9352-46b7-ba45-990e6e58b841,DEMO-HOM-003,Bamboo Storage Basket,Home & Living,950.00,5,670.00,1049.00,1570.00,Daraz,-9.44,market_volatile_review
+dc511c08-7ff0-4bd1-ae79-b765c7d615f6,DEMO-HOM-004,Scented Soy Candle,Home & Living,640.00,5,450.00,528.00,625.00,Daraz,21.21,overpriced_review_or_lower
+9a945f04-f4b3-4d25-b321-c15a565b3886,DEMO-HOM-005,Minimal Wall Clock,Home & Living,1290.00,4,1430.00,1642.50,1910.00,Daraz,-21.46,underpriced_raise_possible
+f994223c-285d-427b-a22c-3f26f9dba7bd,DEMO-OFF-001,Premium Notebook A5,Office & Stationery,420.00,5,480.00,593.00,715.00,Rokomari,-29.17,underpriced_raise_possible
+291ce4e7-c54f-45bf-ac8c-c2ad98091376,DEMO-OFF-002,Gel Pen Set 10pcs,Office & Stationery,360.00,5,240.00,301.00,340.00,Rokomari,19.60,overpriced_review_or_lower
+c7a672e9-5338-4fd4-8444-a66db2a34a57,DEMO-OFF-003,Desk Organizer Tray,Office & Stationery,780.00,5,1010.00,1292.00,1580.00,Rokomari,-39.63,very_underpriced_raise_or_promote
+81f2ff70-0acd-4801-8d5d-2921b8b193b0,DEMO-OFF-004,Laptop Stand Aluminum,Office & Stationery,1850.00,5,1230.00,1516.00,1780.00,Rokomari,22.03,overpriced_review_or_lower
+e8cba6c7-82ca-404d-b2ea-9bca0b7cd781,DEMO-OFF-005,Weekly Planner Pad,Office & Stationery,320.00,4,350.00,403.75,470.00,Rokomari,-20.74,underpriced_raise_possible
+2b1858dc-af43-42a7-b4cd-007d7cd5a314,DEMO-SPT-001,Yoga Mat 6mm,Sports & Outdoors,1190.00,5,550.00,753.00,1020.00,Daraz,58.03,critical_overpriced_lower_price
+f3747aef-29ff-4fd7-8b7a-e02a331e5230,DEMO-SPT-002,Stainless Sports Bottle,Sports & Outdoors,740.00,4,700.00,736.25,770.00,Daraz,0.51,competitive_safe
+6fd61a10-ef22-46c2-8132-cb1435595111,DEMO-SPT-003,Resistance Band Set,Sports & Outdoors,890.00,5,635.00,974.00,1430.00,Daraz,-8.62,market_volatile_review
+ca72533d-ca37-4333-b1e5-84f71254d989,DEMO-SPT-004,Compact Travel Backpack,Sports & Outdoors,1990.00,3,1730.00,2066.67,2370.00,Othoba,-3.71,review_match_quality
+8d2cb31a-14af-49ba-9f0f-d53a648f62f6,DEMO-SPT-005,Microfiber Gym Towel,Sports & Outdoors,390.00,5,173.00,246.60,315.00,Daraz,58.15,critical_overpriced_lower_price

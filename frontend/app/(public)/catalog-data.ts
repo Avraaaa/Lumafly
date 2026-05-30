@@ -69,10 +69,16 @@ function appendShopId(params: URLSearchParams) {
 
 async function fetchCatalog<T>(path: string, params?: URLSearchParams) {
   const query = params?.toString();
-  const response = await fetch(
-    `${getApiBaseUrl()}${path}${query ? `?${query}` : ""}`,
-    { cache: "no-store" },
-  );
+  let response: Response;
+  try {
+    response = await fetch(
+      `${getApiBaseUrl()}${path}${query ? `?${query}` : ""}`,
+      { cache: "no-store" },
+    );
+  } catch (error) {
+    console.error("Catalog fetch failed", error);
+    return null;
+  }
 
   if (!response.ok) {
     return null;
