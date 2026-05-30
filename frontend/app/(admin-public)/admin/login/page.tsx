@@ -18,6 +18,11 @@ function AdminLoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  function fillDemoCredentials() {
+    setEmail("test2@example.com");
+    setPassword("test1234");
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -103,6 +108,19 @@ function AdminLoginForm() {
             {isPending ? "Signing in…" : "Sign in"}
           </Button>
         </form>
+
+        {/* DEMO ONLY — remove before production */}
+        <div className="rounded-md border border-border bg-muted/40 px-4 py-3 space-y-2 text-sm">
+          <p className="font-medium">Demo Admin Login</p>
+          <p className="text-muted-foreground">Email: test2@example.com</p>
+          <p className="text-muted-foreground">Password: test1234</p>
+          <p className="text-xs text-muted-foreground">
+            These credentials are temporary and for demonstration purposes only.
+          </p>
+          <Button type="button" variant="outline" className="w-full" onClick={fillDemoCredentials}>
+            Use Demo Admin Login
+          </Button>
+        </div>
 
         <p className="text-center text-sm text-muted-foreground">
           <Link href="/" className="underline underline-offset-2 hover:text-foreground">
