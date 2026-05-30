@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Headphones, RefreshCw, ShieldCheck, Truck } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 import { StoreNewsletter } from "@/components/shop/StoreNewsletter";
 import { StoreProductCard } from "@/components/shop/StoreProductCard";
 import type { CatalogCategory, CatalogProduct } from "@/app/(public)/catalog-data";
@@ -12,36 +13,6 @@ const CATEGORY_IMAGES = [
   "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=900",
 ];
 
-const FALLBACK_CATEGORIES = [
-  { id: "fashion", name: "Fashion", description: "Premium Apparel" },
-  { id: "electronics", name: "Electronics", description: "Shop Tech" },
-  { id: "living", name: "Living", description: "Home Essentials" },
-  { id: "beauty", name: "Beauty", description: "Self Care" },
-];
-
-const TRUST_BADGES = [
-  {
-    icon: Truck,
-    title: "Fast Delivery",
-    description: "Reliable local fulfillment",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Secure Checkout",
-    description: "Server-verified orders",
-  },
-  {
-    icon: RefreshCw,
-    title: "Easy Updates",
-    description: "Stock checked at checkout",
-  },
-  {
-    icon: Headphones,
-    title: "Seller Support",
-    description: "Assisted by CloudCamp AI",
-  },
-];
-
 type DisplayCategory = {
   id: string;
   name: string;
@@ -50,7 +21,14 @@ type DisplayCategory = {
   image: string;
 };
 
-function getDisplayCategories(categories: CatalogCategory[]): DisplayCategory[] {
+function getDisplayCategories(categories: CatalogCategory[], activeProducts: string, discover: string): DisplayCategory[] {
+  const FALLBACK_CATEGORIES = [
+    { id: "fashion", name: "Fashion", description: "Premium Apparel" },
+    { id: "electronics", name: "Electronics", description: "Shop Tech" },
+    { id: "living", name: "Living", description: "Home Essentials" },
+    { id: "beauty", name: "Beauty", description: "Self Care" },
+  ];
+
   const source =
     categories.length > 0
       ? categories.slice(0, 4).map((category) => ({
@@ -58,8 +36,8 @@ function getDisplayCategories(categories: CatalogCategory[]): DisplayCategory[] 
           name: category.name,
           description:
             category.active_product_count > 0
-              ? `${category.active_product_count} active products`
-              : "Discover",
+              ? `${category.active_product_count} ${activeProducts}`
+              : discover,
           href: catalogHref({ categoryId: category.id }),
         }))
       : FALLBACK_CATEGORIES.map((category) => ({
@@ -73,7 +51,8 @@ function getDisplayCategories(categories: CatalogCategory[]): DisplayCategory[] 
   }));
 }
 
-export function StoreHero() {
+export async function StoreHero() {
+  const t = await getTranslations("home");
   return (
     <section className="relative isolate flex min-h-[580px] items-center overflow-hidden">
       <div className="absolute inset-0 -z-10">
@@ -89,32 +68,26 @@ export function StoreHero() {
       <div className="mx-auto w-full max-w-container px-6 py-24">
         <div className="flex max-w-lg flex-col gap-6">
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-300">
-            Welcome to Luxe Retail
+            {t("welcome")}
           </p>
           <h1 className="font-heading text-5xl font-bold leading-[1.15] tracking-tight text-slate-100 lg:text-6xl">
-            Modern Elegance,
-            <br />
-            Curated For
-            <br />
-            Your Lifestyle
+            {t("heroTitle")}
           </h1>
           <p className="text-lg leading-relaxed text-slate-300">
-            Explore our exclusive collection of premium apparel and accessories.
-            Handpicked designs that blend contemporary fashion with timeless quality,
-            bringing you the best in modern retail.
+            {t("heroSubtitle")}
           </p>
           <div className="flex flex-wrap items-center gap-4 pt-2">
             <Link
               href="/shop"
               className="rounded-lg bg-accent px-8 py-3.5 text-sm font-semibold text-white shadow-raised transition-all duration-200 hover:bg-accent-hover hover:shadow-overlay active:scale-[0.98]"
             >
-              Shop Now
+              {t("shopNow")}
             </Link>
             <Link
               href="/shop?sort=newest"
               className="rounded-lg border-2 border-white/60 bg-white/10 px-8 py-3 text-sm font-bold text-white transition-all duration-200 hover:bg-white/20 hover:border-white active:scale-[0.98]"
             >
-              Explore Trends
+              {t("exploreTrends")}
             </Link>
           </div>
         </div>
@@ -123,7 +96,32 @@ export function StoreHero() {
   );
 }
 
-export function StoreTrustBadges() {
+export async function StoreTrustBadges() {
+  const t = await getTranslations("home");
+
+  const TRUST_BADGES = [
+    {
+      icon: Truck,
+      title: t("trustFastDelivery"),
+      description: t("trustFastDeliverySub"),
+    },
+    {
+      icon: ShieldCheck,
+      title: t("trustSecureCheckout"),
+      description: t("trustSecureCheckoutSub"),
+    },
+    {
+      icon: RefreshCw,
+      title: t("trustEasyUpdates"),
+      description: t("trustEasyUpdatesSub"),
+    },
+    {
+      icon: Headphones,
+      title: t("trustSellerSupport"),
+      description: t("trustSellerSupportSub"),
+    },
+  ];
+
   return (
     <section className="border-y border-border bg-white">
       <div className="mx-auto max-w-container px-6">
@@ -147,12 +145,13 @@ export function StoreTrustBadges() {
   );
 }
 
-export function StoreCategoryGrid({
+export async function StoreCategoryGrid({
   categories,
 }: {
   categories: CatalogCategory[];
 }) {
-  const [first, second, third, fourth] = getDisplayCategories(categories);
+  const t = await getTranslations("home");
+  const [first, second, third, fourth] = getDisplayCategories(categories, t("activeProducts"), t("discover"));
 
   if (!first || !second || !third || !fourth) return null;
 
@@ -161,25 +160,25 @@ export function StoreCategoryGrid({
       <div className="mb-8 flex items-end justify-between">
         <div>
           <h2 className="font-heading text-3xl font-bold tracking-tight text-content">
-            Shop by Category
+            {t("shopByCategory")}
           </h2>
           <p className="mt-1 text-sm text-content-muted">
-            Find exactly what you&apos;re looking for
+            {t("shopByCategorySub")}
           </p>
         </div>
         <Link
           href="/shop"
           className="flex items-center gap-1.5 text-sm font-semibold text-accent transition-colors hover:text-accent-hover"
         >
-          View All <ArrowRight size={16} />
+          {t("viewAll")} <ArrowRight size={16} />
         </Link>
       </div>
 
       <div className="grid h-[480px] grid-cols-2 gap-4 md:grid-cols-3">
-        <CategoryTile category={first} large />
-        <CategoryTile category={second} wide />
-        <CategoryTile category={third} />
-        <CategoryTile category={fourth} />
+        <CategoryTile category={first} large exploreLabel={t("explore")} />
+        <CategoryTile category={second} wide exploreLabel={t("explore")} />
+        <CategoryTile category={third} exploreLabel={t("explore")} />
+        <CategoryTile category={fourth} exploreLabel={t("explore")} />
       </div>
     </section>
   );
@@ -189,10 +188,12 @@ function CategoryTile({
   category,
   large = false,
   wide = false,
+  exploreLabel,
 }: {
   category: DisplayCategory;
   large?: boolean;
   wide?: boolean;
+  exploreLabel: string;
 }) {
   return (
     <Link
@@ -215,7 +216,7 @@ function CategoryTile({
         <p className="mb-3 text-xs text-white/75">{category.description}</p>
         {large && (
           <span className="inline-flex items-center rounded-lg bg-white px-4 py-2 text-xs font-semibold uppercase tracking-wide text-content transition-colors group-hover:bg-surface-low">
-            Explore
+            {exploreLabel}
           </span>
         )}
       </div>
@@ -223,28 +224,30 @@ function CategoryTile({
   );
 }
 
-export function StoreNewArrivals({ products }: { products: CatalogProduct[] }) {
+export async function StoreNewArrivals({ products }: { products: CatalogProduct[] }) {
+  const t = await getTranslations("home");
+
   return (
     <section id="new-arrivals" className="mx-auto max-w-container px-6 py-16">
       <div className="mb-8 flex items-end justify-between">
         <div>
           <h2 className="font-heading text-3xl font-bold tracking-tight text-content">
-            New Arrivals
+            {t("newArrivals")}
           </h2>
           <p className="mt-1 text-sm text-content-muted">
-            The latest additions to the collection
+            {t("newArrivalsSub")}
           </p>
         </div>
         <Link
           href="/shop?sort=newest"
           className="flex items-center gap-1.5 text-sm font-semibold text-accent transition-colors hover:text-accent-hover"
         >
-          View All <ArrowRight size={16} />
+          {t("viewAll")} <ArrowRight size={16} />
         </Link>
       </div>
 
       {products.length === 0 ? (
-        <p className="text-sm text-content-muted">No products yet.</p>
+        <p className="text-sm text-content-muted">{t("noProducts")}</p>
       ) : (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5">
           {products.map((product) => (

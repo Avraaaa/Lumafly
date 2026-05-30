@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, Pencil } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -36,6 +37,9 @@ function getCategorySortValue(category: Category, key: CategorySortKey): SortVal
 }
 
 export default function CategoriesPage() {
+  const t = useTranslations("adminCategories");
+  const tCommon = useTranslations("common");
+
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -60,13 +64,13 @@ export default function CategoriesPage() {
         const data = await listCategories({ search });
         setCategories(data);
       } catch {
-        toast.error("Failed to load categories");
+        toast.error(t("loadFailed"));
       } finally {
         setLoading(false);
       }
     }
     run();
-  }, [search, revision]);
+  }, [search, revision, t]);
 
   function handleCreate() {
     setSelectedCategory(null);
@@ -79,29 +83,29 @@ export default function CategoriesPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Are you sure you want to delete this category? If it has products assigned, this will fail.")) return;
+    if (!confirm(t("deleteConfirm"))) return;
 
     try {
       await deleteCategory(id);
-      toast.success("Category deleted");
+      toast.success(t("deleteSuccess"));
       setRevision((v) => v + 1);
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Failed to delete category");
+      toast.error(error instanceof Error ? error.message : t("deleteFailed"));
     }
   }
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Categories</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
         <Button onClick={handleCreate}>
-          <Plus className="mr-2 h-4 w-4" /> Add Category
+          <Plus className="mr-2 h-4 w-4" /> {t("addCategory")}
         </Button>
       </div>
 
       <div className="flex items-center py-4">
         <Input
-          placeholder="Filter categories..."
+          placeholder={t("filterPlaceholder")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="max-w-sm"
@@ -113,34 +117,34 @@ export default function CategoriesPage() {
           <TableHeader>
             <TableRow>
               <SortableTableHead
-                label="Name"
+                label={t("colName")}
                 sortKey="name"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Slug"
+                label={t("colSlug")}
                 sortKey="slug"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Sort Order"
+                label={t("colSortOrder")}
                 sortKey="sortOrder"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="text-right">{t("colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={4} className="h-24 text-center">Loading...</TableCell>
+                <TableCell colSpan={4} className="h-24 text-center">{tCommon("loading")}</TableCell>
               </TableRow>
             ) : categories.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="h-24 text-center">No categories found.</TableCell>
+                <TableCell colSpan={4} className="h-24 text-center">{t("noCategories")}</TableCell>
               </TableRow>
             ) : (
               sortedCategories.map((category) => (

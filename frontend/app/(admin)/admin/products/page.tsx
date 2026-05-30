@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Archive, Pencil } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Table,
@@ -39,6 +40,9 @@ function getProductSortValue(product: Product, key: ProductSortKey): SortValue {
 }
 
 export default function ProductsPage() {
+  const t = useTranslations("adminProducts");
+  const tCommon = useTranslations("common");
+
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -60,41 +64,41 @@ export default function ProductsPage() {
         const data = await listProducts({ search });
         setProducts(data.items);
       } catch {
-        toast.error("Failed to load products");
+        toast.error(t("loadFailed"));
       } finally {
         setLoading(false);
       }
     }
     run();
-  }, [search, revision]);
+  }, [search, revision, t]);
 
   async function handleArchive(id: string) {
-    if (!confirm("Are you sure you want to archive this product? It will no longer be visible to customers.")) return;
+    if (!confirm(t("archiveConfirm"))) return;
 
     try {
       await archiveProduct(id);
-      toast.success("Product archived");
+      toast.success(t("archiveSuccess"));
       setRevision((v) => v + 1);
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Failed to archive product");
+      toast.error(error instanceof Error ? error.message : t("archiveFailed"));
     }
   }
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Products</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
         <div className="flex items-center gap-2">
           <ImportDialog onSuccess={() => setRevision((v) => v + 1)} />
           <Link href="/admin/products/new" className={buttonVariants()}>
-            <Plus className="mr-2 h-4 w-4" /> Add Product
+            <Plus className="mr-2 h-4 w-4" /> {t("addProduct")}
           </Link>
         </div>
       </div>
 
       <div className="flex items-center py-4">
         <Input
-          placeholder="Filter products..."
+          placeholder={t("filterPlaceholder")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="max-w-sm"
@@ -106,46 +110,46 @@ export default function ProductsPage() {
           <TableHeader>
             <TableRow>
               <SortableTableHead
-                label="Name"
+                label={t("colName")}
                 sortKey="name"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="SKU"
+                label={t("colSku")}
                 sortKey="sku"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Price"
+                label={t("colPrice")}
                 sortKey="price"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Stock"
+                label={t("colStock")}
                 sortKey="stock"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Status"
+                label={t("colStatus")}
                 sortKey="status"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="text-right">{t("colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={6} className="h-24 text-center">Loading...</TableCell>
+                <TableCell colSpan={6} className="h-24 text-center">{tCommon("loading")}</TableCell>
               </TableRow>
             ) : products.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="h-24 text-center">No products found.</TableCell>
+                <TableCell colSpan={6} className="h-24 text-center">{t("noProducts")}</TableCell>
               </TableRow>
             ) : (
               sortedProducts.map((product) => (
@@ -160,9 +164,9 @@ export default function ProductsPage() {
                   <TableCell>{product.stock_qty}</TableCell>
                   <TableCell>
                     {product.is_active ? (
-                      <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset bg-green-50 text-green-700 ring-green-600/20">Active</span>
+                      <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset bg-green-50 text-green-700 ring-green-600/20">{t("statusActive")}</span>
                     ) : (
-                      <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-600 ring-gray-500/10">Archived</span>
+                      <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-600 ring-gray-500/10">{t("statusArchived")}</span>
                     )}
                   </TableCell>
                   <TableCell className="text-right">

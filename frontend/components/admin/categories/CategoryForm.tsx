@@ -22,9 +22,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 
 const categorySchema = z.object({
-  name: z.string().min(1, "Name is required").max(100),
+  name: z.string().min(1).max(100),
   name_bn: z.string().max(100).optional().or(z.literal("")),
-  slug: z.string().min(1, "Slug is required").max(100).regex(/^[a-z0-9-]+$/, "Lowercase letters, numbers, and hyphens only"),
+  slug: z.string().min(1).max(100).regex(/^[a-z0-9-]+$/),
   parent_id: z.string().uuid().optional().or(z.literal("")),
   sort_order: z.coerce.number().int().default(0),
 });
@@ -40,6 +40,7 @@ interface CategoryFormProps {
 
 export function CategoryForm({ open, onOpenChange, initialData, onSuccess }: CategoryFormProps) {
   const t = useTranslations("categories");
+  const tCat = useTranslations("adminCategories");
   const tCommon = useTranslations("common");
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -93,15 +94,15 @@ export function CategoryForm({ open, onOpenChange, initialData, onSuccess }: Cat
 
       if (initialData) {
         await updateCategory(initialData.id, payload);
-        toast.success("Category updated successfully");
+        toast.success(tCat("updateSuccess"));
       } else {
         await createCategory(payload);
-        toast.success("Category created successfully");
+        toast.success(tCat("createSuccess"));
       }
       onSuccess();
       onOpenChange(false);
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "An error occurred");
+      toast.error(error instanceof Error ? error.message : tCommon("noResults"));
     } finally {
       setIsLoading(false);
     }
@@ -111,35 +112,35 @@ export function CategoryForm({ open, onOpenChange, initialData, onSuccess }: Cat
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>{initialData ? "Edit Category" : "Create Category"}</DialogTitle>
+          <DialogTitle>{initialData ? tCat("editTitle") : tCat("createTitle")}</DialogTitle>
           <DialogDescription>
-            {initialData ? "Make changes to your category here." : "Add a new category to your store."}
+            {initialData ? tCat("editDescription") : tCat("createDescription")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid gap-2">
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" {...form.register("name")} placeholder="Electronics" />
-            {form.formState.errors.name && <p className="text-sm text-red-500">{form.formState.errors.name.message}</p>}
+            <Label htmlFor="name">{tCat("fieldName")}</Label>
+            <Input id="name" {...form.register("name")} />
+            {form.formState.errors.name && <p className="text-sm text-red-500">{tCat("validationNameRequired")}</p>}
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="slug">Slug</Label>
-            <Input id="slug" {...form.register("slug")} placeholder="electronics" />
-            {form.formState.errors.slug && <p className="text-sm text-red-500">{form.formState.errors.slug.message}</p>}
+            <Label htmlFor="slug">{tCat("fieldSlug")}</Label>
+            <Input id="slug" {...form.register("slug")} />
+            {form.formState.errors.slug && <p className="text-sm text-red-500">{tCat("validationSlugRequired")}</p>}
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="parent_id">Parent Category</Label>
+            <Label htmlFor="parent_id">{tCat("fieldParentCategory")}</Label>
             <Select
               value={parentIdValue}
               onValueChange={(val) => form.setValue("parent_id", val === "none" ? "" : (val || ""))}
             >
               <SelectTrigger>
-                <SelectValue placeholder="None" />
+                <SelectValue placeholder={tCat("noParent")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">None</SelectItem>
+                <SelectItem value="none">{tCat("noParent")}</SelectItem>
                 {categories.filter(c => c.id !== initialData?.id).map((c) => (
                   <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                 ))}
@@ -153,7 +154,7 @@ export function CategoryForm({ open, onOpenChange, initialData, onSuccess }: Cat
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="sort_order">Sort Order</Label>
+            <Label htmlFor="sort_order">{tCat("fieldSortOrder")}</Label>
             <Input id="sort_order" type="number" {...form.register("sort_order")} />
           </div>
 

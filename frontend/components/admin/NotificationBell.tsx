@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { listNotifications, markAllRead, markNotificationRead, getWsUrl } from "@/lib/api/client";
 
@@ -14,6 +15,7 @@ interface Notification {
 }
 
 export function NotificationBell() {
+  const t = useTranslations("notifications");
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
@@ -110,7 +112,7 @@ export function NotificationBell() {
       <button
         onClick={() => setOpen((o) => !o)}
         className="relative flex items-center justify-center w-9 h-9 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-        aria-label="Notifications"
+        aria-label={t("ariaLabel")}
       >
         <Bell className="h-5 w-5" />
         {unreadCount > 0 && (
@@ -123,14 +125,14 @@ export function NotificationBell() {
       {open && (
         <div className="absolute right-0 top-11 z-50 w-80 rounded-xl border border-border bg-background shadow-lg overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-            <span className="text-sm font-semibold">Notifications</span>
+            <span className="text-sm font-semibold">{t("title")}</span>
             {unreadCount > 0 && (
               <button
                 onClick={handleMarkAll}
                 disabled={loading}
                 className="text-xs text-muted-foreground hover:text-foreground"
               >
-                Mark all read
+                {t("markAllRead")}
               </button>
             )}
           </div>
@@ -138,7 +140,7 @@ export function NotificationBell() {
           <div className="max-h-80 overflow-y-auto">
             {notifications.length === 0 ? (
               <p className="px-4 py-6 text-sm text-muted-foreground text-center">
-                No notifications yet
+                {t("empty")}
               </p>
             ) : (
               notifications.map((n) => (

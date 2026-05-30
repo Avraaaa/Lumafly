@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import {
   TrendingUp,
   TrendingDown,
@@ -62,7 +63,7 @@ import type {
   Expense,
 } from "@/lib/types";
 
-const EXPENSE_CATEGORIES = [
+const EXPENSE_CATEGORY_KEYS = [
   "rent",
   "salary",
   "utilities",
@@ -70,7 +71,19 @@ const EXPENSE_CATEGORIES = [
   "supplies",
   "transport",
   "other",
-];
+] as const;
+
+type ExpenseCategory = typeof EXPENSE_CATEGORY_KEYS[number];
+
+const EXPENSE_CATEGORY_T_KEY: Record<ExpenseCategory, string> = {
+  rent: "expenseCategoryRent",
+  salary: "expenseCategorySalary",
+  utilities: "expenseCategoryUtilities",
+  marketing: "expenseCategoryMarketing",
+  supplies: "expenseCategorySupplies",
+  transport: "expenseCategoryTransport",
+  other: "expenseCategoryOther",
+};
 
 type ProfitSortKey = "product" | "sku" | "units" | "revenue" | "cost" | "profit" | "margin";
 
@@ -153,6 +166,9 @@ function titleize(s: string) {
 }
 
 export default function FinancePage() {
+  const t = useTranslations("adminFinance");
+  const tCommon = useTranslations("common");
+
   const [periodDays, setPeriodDays] = useState(30);
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [products, setProducts] = useState<ProductProfitability[]>([]);
@@ -282,16 +298,16 @@ export default function FinancePage() {
     <div className="space-y-8">
       {/* Header */}
       <div>
-        <h1 className="text-lg font-semibold">Finance</h1>
-        <p className="text-sm text-muted-foreground">Revenue, costs, and profitability</p>
+        <h1 className="text-lg font-semibold">{t("title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 
       {/* Section A — Summary KPIs */}
       <section className="space-y-3">
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-medium">Overview</h2>
+          <h2 className="text-sm font-medium">{t("tabOverview")}</h2>
           <div className="flex gap-1 ml-auto">
-            {[30, 60, 90].map((d) => (
+            {([30, 60, 90] as const).map((d) => (
               <Button
                 key={d}
                 size="sm"
@@ -299,7 +315,7 @@ export default function FinancePage() {
                 onClick={() => setPeriodDays(d)}
                 className="h-7 px-2.5 text-xs"
               >
-                {d}d
+                {t(`period${d}d` as "period30d" | "period60d" | "period90d")}
               </Button>
             ))}
           </div>
@@ -307,7 +323,7 @@ export default function FinancePage() {
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <KpiCard
-            label="Revenue"
+            label={t("kpiRevenue")}
             value={summary ? formatMoney(summary.revenue) : "—"}
             sub={`${periodDays} days`}
             icon={<TrendingUp className="h-4 w-4" />}
@@ -315,14 +331,14 @@ export default function FinancePage() {
             loading={loading}
           />
           <KpiCard
-            label="Est. Cost"
+            label={t("kpiEstCost")}
             value={summary ? formatMoney(summary.estimated_cost) : "—"}
             sub={summary?.estimated_cost === 0 ? "(no cost data)" : undefined}
             icon={<ShoppingCart className="h-4 w-4" />}
             loading={loading}
           />
           <KpiCard
-            label="Gross Profit"
+            label={t("kpiGrossProfit")}
             value={summary ? formatMoney(summary.gross_profit) : "—"}
             sub={summary ? `${summary.gross_margin_pct.toFixed(1)}% margin` : undefined}
             icon={<DollarSign className="h-4 w-4" />}
@@ -330,25 +346,25 @@ export default function FinancePage() {
             loading={loading}
           />
           <KpiCard
-            label="Expenses"
+            label={t("kpiExpenses")}
             value={summary ? formatMoney(summary.total_expenses) : "—"}
-            sub="manual entries"
+            sub={t("kpiManualEntries")}
             icon={<Receipt className="h-4 w-4" />}
             variant="warning"
             loading={loading}
           />
           <KpiCard
-            label="Net Profit"
+            label={t("kpiNetProfit")}
             value={summary ? formatMoney(summary.net_profit) : "—"}
-            sub="gross − expenses"
+            sub={t("kpiGrossMinusExpenses")}
             icon={<TrendingDown className="h-4 w-4" />}
             variant={summary && summary.net_profit >= 0 ? "positive" : "negative"}
             loading={loading}
           />
           <KpiCard
-            label="Est. VAT"
+            label={t("kpiEstVat")}
             value={summary ? formatMoney(summary.vat_estimate) : "—"}
-            sub="15% BD VAT est."
+            sub={t("kpiVatNote")}
             icon={<Calculator className="h-4 w-4" />}
             variant="warning"
             loading={loading}
@@ -361,18 +377,18 @@ export default function FinancePage() {
 
       {/* Section B — Product Profitability */}
       <section className="space-y-3">
-        <h2 className="text-sm font-medium">Product Profitability</h2>
+        <h2 className="text-sm font-medium">{t("productProfitTitle")}</h2>
         <div className="rounded-lg border">
           <Table>
             <TableHeader>
               <TableRow>
-                <SortableTableHead label="Product" sortKey="product" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} />
-                <SortableTableHead label="SKU" sortKey="sku" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} />
-                <SortableTableHead label="Units Sold" sortKey="units" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} align="right" />
-                <SortableTableHead label="Revenue" sortKey="revenue" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} align="right" />
-                <SortableTableHead label="Est. Cost" sortKey="cost" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} align="right" />
-                <SortableTableHead label="Gross Profit" sortKey="profit" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} align="right" />
-                <SortableTableHead label="Margin %" sortKey="margin" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} align="right" />
+                <SortableTableHead label={t("colProduct")} sortKey="product" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} />
+                <SortableTableHead label={t("colSku")} sortKey="sku" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} />
+                <SortableTableHead label={t("colUnits")} sortKey="units" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} align="right" />
+                <SortableTableHead label={t("colRevenue")} sortKey="revenue" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} align="right" />
+                <SortableTableHead label={t("colEstCost")} sortKey="cost" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} align="right" />
+                <SortableTableHead label={t("colGrossProfit")} sortKey="profit" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} align="right" />
+                <SortableTableHead label={t("colMargin")} sortKey="margin" sort={profitSort} onSort={(k) => setProfitSort(nextSort(profitSort, k))} align="right" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -385,7 +401,7 @@ export default function FinancePage() {
               ) : sortedProducts.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} className="py-10 text-center text-muted-foreground text-sm">
-                    No sales data yet.
+                    {t("noSalesData")}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -412,19 +428,19 @@ export default function FinancePage() {
 
       {/* Section C — Monthly P&L */}
       <section className="space-y-3">
-        <h2 className="text-sm font-medium">Monthly P&L</h2>
+        <h2 className="text-sm font-medium">{t("monthlyPnlTitle")}</h2>
         <div className="rounded-lg border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Month</TableHead>
-                <TableHead className="text-right">Revenue</TableHead>
-                <TableHead className="text-right">Est. Cost</TableHead>
-                <TableHead className="text-right">Gross Profit</TableHead>
-                <TableHead className="text-right">Expenses</TableHead>
-                <TableHead className="text-right">Net Profit</TableHead>
-                <TableHead className="text-right">VAT Est.</TableHead>
-                <TableHead className="text-right">Orders</TableHead>
+                <TableHead>{t("colMonth")}</TableHead>
+                <TableHead className="text-right">{t("colRevenue")}</TableHead>
+                <TableHead className="text-right">{t("colEstCost")}</TableHead>
+                <TableHead className="text-right">{t("colGrossProfit")}</TableHead>
+                <TableHead className="text-right">{t("kpiExpenses")}</TableHead>
+                <TableHead className="text-right">{t("kpiNetProfit")}</TableHead>
+                <TableHead className="text-right">{t("kpiEstVat")}</TableHead>
+                <TableHead className="text-right">{t("colOrders")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -437,7 +453,7 @@ export default function FinancePage() {
               ) : monthly.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="py-10 text-center text-muted-foreground text-sm">
-                    No monthly data yet.
+                    {t("noSalesData")}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -446,7 +462,7 @@ export default function FinancePage() {
                     <TableCell className="font-medium text-sm">
                       {row.month}
                       {row.month === currentMonth && (
-                        <span className="ml-1.5 text-xs text-muted-foreground">(current)</span>
+                        <span className="ml-1.5 text-xs text-muted-foreground">{t("colCurrent")}</span>
                       )}
                     </TableCell>
                     <TableCell className="text-right tabular-nums text-sm">{formatMoney(row.revenue)}</TableCell>
@@ -473,10 +489,10 @@ export default function FinancePage() {
       {/* Section D — Manual Expenses */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-medium">Manual Expenses</h2>
+          <h2 className="text-sm font-medium">{t("expensesTitle")}</h2>
           <Button size="sm" onClick={openCreateDialog} className="h-7 gap-1 text-xs">
             <Plus className="h-3.5 w-3.5" />
-            Add Expense
+            {t("btnAddExpense")}
           </Button>
         </div>
 
@@ -484,10 +500,10 @@ export default function FinancePage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Description</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
+                <TableHead>{t("colDescription")}</TableHead>
+                <TableHead>{t("colCategory")}</TableHead>
+                <TableHead>{t("colDate")}</TableHead>
+                <TableHead className="text-right">{t("colAmount")}</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -501,14 +517,20 @@ export default function FinancePage() {
               ) : expenses.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="py-10 text-center text-muted-foreground text-sm">
-                    No expenses recorded yet.
+                    {t("noExpenses")}
                   </TableCell>
                 </TableRow>
               ) : (
                 expenses.map((exp) => (
                   <TableRow key={exp.id}>
                     <TableCell className="text-sm">{exp.description ?? <span className="text-muted-foreground">—</span>}</TableCell>
-                    <TableCell className="text-sm">{exp.category ? titleize(exp.category) : <span className="text-muted-foreground">—</span>}</TableCell>
+                    <TableCell className="text-sm">
+                      {exp.category
+                        ? (EXPENSE_CATEGORY_T_KEY[exp.category as ExpenseCategory]
+                            ? t(EXPENSE_CATEGORY_T_KEY[exp.category as ExpenseCategory] as Parameters<typeof t>[0])
+                            : titleize(exp.category))
+                        : <span className="text-muted-foreground">—</span>}
+                    </TableCell>
                     <TableCell className="text-sm">{exp.recorded_date}</TableCell>
                     <TableCell className="text-right tabular-nums text-sm font-medium">{formatMoney(exp.amount)}</TableCell>
                     <TableCell className="text-right">
@@ -543,11 +565,11 @@ export default function FinancePage() {
       <Dialog open={expenseDialog !== null} onOpenChange={(open) => !open && setExpenseDialog(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>{expenseDialog === "create" ? "Add Expense" : "Edit Expense"}</DialogTitle>
+            <DialogTitle>{expenseDialog === "create" ? t("dialogAddTitle") : t("dialogEditTitle")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-1">
-              <Label htmlFor="exp-desc">Description</Label>
+              <Label htmlFor="exp-desc">{t("fieldDescription")}</Label>
               <Input
                 id="exp-desc"
                 placeholder="e.g. Monthly rent"
@@ -556,7 +578,7 @@ export default function FinancePage() {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="exp-amount">Amount (BDT) *</Label>
+              <Label htmlFor="exp-amount">{t("fieldAmount")}</Label>
               <Input
                 id="exp-amount"
                 type="number"
@@ -568,7 +590,7 @@ export default function FinancePage() {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="exp-cat">Category</Label>
+              <Label htmlFor="exp-cat">{t("fieldCategory")}</Label>
               <Select
                 value={expenseForm.category}
                 onValueChange={(v) => setExpenseForm((f) => ({ ...f, category: v ?? "" }))}
@@ -577,16 +599,16 @@ export default function FinancePage() {
                   <SelectValue placeholder="Select category" />
                 </SelectTrigger>
                 <SelectContent>
-                  {EXPENSE_CATEGORIES.map((cat) => (
+                  {EXPENSE_CATEGORY_KEYS.map((cat) => (
                     <SelectItem key={cat} value={cat}>
-                      {titleize(cat)}
+                      {t(EXPENSE_CATEGORY_T_KEY[cat] as Parameters<typeof t>[0])}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="exp-date">Date *</Label>
+              <Label htmlFor="exp-date">{t("fieldDate")}</Label>
               <Input
                 id="exp-date"
                 type="date"
@@ -598,11 +620,11 @@ export default function FinancePage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setExpenseDialog(null)} disabled={isPending}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button onClick={handleSaveExpense} disabled={isPending}>
               {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save
+              {tCommon("save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -612,7 +634,7 @@ export default function FinancePage() {
       <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete Expense</DialogTitle>
+            <DialogTitle>{t("dialogDeleteTitle")}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground py-2">
             Delete &ldquo;{deleteTarget?.description ?? "this expense"}&rdquo; ({deleteTarget ? formatMoney(deleteTarget.amount) : ""})?
@@ -620,11 +642,11 @@ export default function FinancePage() {
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={isPending}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button variant="destructive" onClick={handleDeleteExpense} disabled={isPending}>
               {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Delete
+              {tCommon("delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

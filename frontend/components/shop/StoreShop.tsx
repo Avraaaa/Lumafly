@@ -18,13 +18,13 @@ const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
 
 const PAGE_SIZE = 24;
 
-const SORT_OPTIONS = [
-  { value: "relevance", label: "Relevance" },
-  { value: "newest", label: "Newest" },
-  { value: "price-asc", label: "Price: Low to High" },
-  { value: "price-desc", label: "Price: High to Low" },
-  { value: "best", label: "Best Sellers" },
-];
+const SORT_OPTION_KEYS = [
+  { value: "relevance", key: "sortRelevance" },
+  { value: "newest", key: "sortNewest" },
+  { value: "price-asc", key: "sortPriceLow" },
+  { value: "price-desc", key: "sortPriceHigh" },
+  { value: "best", key: "sortNameAz" },
+] as const;
 
 function categoryLabel(category: CatalogCategory, locale: string) {
   const name = localizedText(category.name, category.name_bn, locale) ?? category.name;
@@ -184,7 +184,7 @@ function ShopFilters({ categories }: { categories: CatalogCategory[] }) {
             onClick={() => router.push("/shop")}
             className="text-xs font-semibold text-accent transition-colors hover:text-accent-hover"
           >
-            Clear All
+            {t("clearAll")}
           </button>
         )}
       </div>
@@ -202,19 +202,19 @@ function ShopFilters({ categories }: { categories: CatalogCategory[] }) {
         className="flex flex-col gap-3"
       >
         <p className="text-xs font-semibold uppercase tracking-widest text-content">
-          Search
+          {t("category")}
         </p>
         <div className="flex gap-2">
           <input
             name="q"
             defaultValue={query}
-            placeholder="Search products"
+            placeholder={t("filterByCategory")}
             className="min-w-0 flex-1 rounded-lg border border-transparent bg-surface-low px-3 py-2 text-sm outline-none transition-all focus:border-primary focus:bg-white"
           />
           <button
             type="submit"
             className="rounded-lg bg-primary px-3 py-2 text-white"
-            aria-label="Search products"
+            aria-label={t("filterByCategory")}
           >
             <Search size={16} />
           </button>
@@ -225,7 +225,7 @@ function ShopFilters({ categories }: { categories: CatalogCategory[] }) {
 
       <div className="flex flex-col gap-3">
         <p className="text-xs font-semibold uppercase tracking-widest text-content">
-          Category
+          {t("filterByCategory")}
         </p>
         <ul className="flex flex-col gap-2">
           <li>
@@ -244,7 +244,7 @@ function ShopFilters({ categories }: { categories: CatalogCategory[] }) {
                     : "text-content-secondary group-hover:text-content",
                 )}
               >
-                All Products
+                {t("allProducts")}
               </span>
             </label>
           </li>
@@ -320,11 +320,11 @@ function ShopToolbar({
             value={sort}
             onChange={(event) => handleSort(event.target.value)}
             className="rounded-lg border border-border bg-white px-3 py-2 text-sm text-content outline-none focus:border-primary"
-            title="Sort products by"
+            title={t("sortBy")}
           >
-            {SORT_OPTIONS.map((option) => (
+            {SORT_OPTION_KEYS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(option.key)}
               </option>
             ))}
           </select>

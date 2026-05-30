@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { ShoppingCart } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { AddToCartButton } from "@/components/shop/AddToCartButton";
 import { TrackProductView } from "@/components/analytics/TrackProductView";
 import type { CatalogProduct } from "@/app/(public)/catalog-data";
@@ -26,6 +29,7 @@ export function StoreProductCard({
   product: CatalogProduct;
   campaignId?: string | null;
 }) {
+  const t = useTranslations("product");
   const imageUrl = getPrimaryImage(product);
   const inStock = product.stock_qty > 0;
   const hasSale = Boolean(product.previous_price);
@@ -54,12 +58,12 @@ export function StoreProductCard({
         <div className="absolute left-3 top-3 flex flex-col gap-1.5">
           {hasSale && (
             <span className="rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
-              Sale
+              {t("sale")}
             </span>
           )}
           {!inStock && (
             <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-content">
-              Sold Out
+              {t("soldOut")}
             </span>
           )}
         </div>

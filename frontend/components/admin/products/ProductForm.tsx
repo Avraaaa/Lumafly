@@ -5,6 +5,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { listCategories, createProduct, updateProduct, uploadImageToStorage, addProductImage, listProductImages, deleteProductImage, deleteImageFromStorage, getImageUrl } from "@/lib/api/client";
 import { Category, Product, ProductImage } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -14,15 +15,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 
 const productSchema = z.object({
-  name: z.string().min(1, "Name is required").max(500),
+  name: z.string().min(1).max(500),
   sku: z.string().max(100).optional().or(z.literal("")),
   description: z.string().optional().or(z.literal("")),
   description_bn: z.string().optional().or(z.literal("")),
-  category_id: z.string().uuid("Invalid category").optional().or(z.literal("")),
-  price: z.coerce.number().min(0, "Price must be >= 0"),
+  category_id: z.string().uuid().optional().or(z.literal("")),
+  price: z.coerce.number().min(0),
   previous_price: z.coerce.number().min(0).optional().or(z.literal("")),
   cost_price: z.coerce.number().min(0).optional().or(z.literal("")),
-  stock_qty: z.coerce.number().int().min(0, "Stock must be >= 0").default(0),
+  stock_qty: z.coerce.number().int().min(0).default(0),
   weight: z.coerce.number().min(0).optional().or(z.literal("")),
   unit: z.string().max(20).optional().or(z.literal("")),
   shelf_life_days: z.coerce.number().int().min(0).optional().or(z.literal("")),
@@ -34,6 +35,8 @@ type ProductFormValues = z.input<typeof productSchema>;
 
 export function ProductForm({ initialData }: { initialData?: Product }) {
   const router = useRouter();
+  const t = useTranslations("adminProducts");
+  const tCommon = useTranslations("common");
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [images, setImages] = useState<ProductImage[]>(initialData?.images || []);
@@ -74,11 +77,11 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
 
     const file = e.target.files[0];
     if (!file.type.startsWith("image/")) {
-      toast.error("File must be an image");
+      toast.error(t("validationFileMustBeImage"));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("File size must be < 5MB");
+      toast.error(t("validationFileSizeLimit"));
       return;
     }
 
@@ -88,9 +91,9 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
       storagePath = await uploadImageToStorage(file, initialData.id, initialData.shop_id ?? "");
       const newImg = await addProductImage(initialData.id, { storage_path: storagePath });
       setImages(prev => [...prev, newImg]);
-      toast.success("Image uploaded");
+      toast.success(t("imageUploaded"));
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Upload failed");
+      toast.error(error instanceof Error ? error.message : t("imageUploadFailed"));
       // cleanup orphaned file if metadata failed
       if (storagePath) {
         deleteImageFromStorage(storagePath).catch(console.error);
@@ -102,16 +105,16 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
   }
 
   async function handleDeleteImage(imgId: string, storagePath: string) {
-    if (!confirm("Are you sure you want to delete this image?")) return;
+    if (!confirm(t("deleteImageConfirm"))) return;
     if (!initialData) return;
 
     try {
       await deleteProductImage(initialData.id, imgId);
-      await deleteImageFromStorage(storagePath).catch(console.error); // Best effort cleanup
+      await deleteImageFromStorage(storagePath).catch(console.error);
       setImages(prev => prev.filter(img => img.id !== imgId));
-      toast.success("Image deleted");
+      toast.success(t("imageDeleted"));
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Delete failed");
+      toast.error(error instanceof Error ? error.message : t("imageDeleteFailed"));
     }
   }
 
@@ -131,16 +134,16 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
 
       if (initialData) {
         await updateProduct(initialData.id, payload);
-        toast.success("Product updated successfully");
+        toast.success(t("productUpdated"));
         router.push("/admin/products");
         router.refresh();
       } else {
         const created = await createProduct(payload);
-        toast.success("Product created — add images below");
+        toast.success(t("productCreated"));
         router.push(`/admin/products/${created.id}/edit`);
       }
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "An error occurred");
+      toast.error(error instanceof Error ? error.message : tCommon("noResults"));
     } finally {
       setIsLoading(false);
     }
@@ -150,28 +153,27 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 max-w-2xl">
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2 col-span-2">
-          <Label htmlFor="name">Name *</Label>
+          <Label htmlFor="name">{t("fieldName")}</Label>
           <Input id="name" {...form.register("name")} />
-          {form.formState.errors.name && <p className="text-sm text-red-500">{form.formState.errors.name.message}</p>}
+          {form.formState.errors.name && <p className="text-sm text-red-500">{t("validationNameRequired")}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="sku">SKU</Label>
+          <Label htmlFor="sku">{t("fieldSku")}</Label>
           <Input id="sku" {...form.register("sku")} />
-          {form.formState.errors.sku && <p className="text-sm text-red-500">{form.formState.errors.sku.message}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="category_id">Category</Label>
+          <Label htmlFor="category_id">{t("fieldCategory")}</Label>
           <Select
             value={categoryIdValue}
             onValueChange={(val) => form.setValue("category_id", val === "none" ? "" : (val || ""))}
           >
             <SelectTrigger>
-              <SelectValue placeholder="Select a category" />
+              <SelectValue placeholder={t("selectCategory")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">None</SelectItem>
+              <SelectItem value="none">{t("noCategory")}</SelectItem>
               {categories.map((c) => (
                 <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
               ))}
@@ -180,54 +182,51 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="price">Price *</Label>
+          <Label htmlFor="price">{t("fieldPrice")}</Label>
           <Input id="price" type="number" step="0.01" {...form.register("price")} />
-          {form.formState.errors.price && <p className="text-sm text-red-500">{form.formState.errors.price.message}</p>}
+          {form.formState.errors.price && <p className="text-sm text-red-500">{t("validationPriceMin")}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="stock_qty">Stock Quantity</Label>
+          <Label htmlFor="stock_qty">{t("fieldStock")}</Label>
           <Input id="stock_qty" type="number" {...form.register("stock_qty")} />
-          {form.formState.errors.stock_qty && <p className="text-sm text-red-500">{form.formState.errors.stock_qty.message}</p>}
+          {form.formState.errors.stock_qty && <p className="text-sm text-red-500">{t("validationStockMin")}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="previous_price">Previous Price</Label>
+          <Label htmlFor="previous_price">{t("fieldPreviousPrice")}</Label>
           <Input id="previous_price" type="number" step="0.01" {...form.register("previous_price")} />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="cost_price">Cost Price</Label>
+          <Label htmlFor="cost_price">{t("fieldCostPrice")}</Label>
           <Input id="cost_price" type="number" step="0.01" {...form.register("cost_price")} />
         </div>
 
         <div className="space-y-2 col-span-2">
-          <Label htmlFor="description">Description</Label>
+          <Label htmlFor="description">{t("fieldDescription")}</Label>
           <Input id="description" {...form.register("description")} />
         </div>
 
         <div className="space-y-2 col-span-2">
-          <Label htmlFor="description_bn">Description (Bengali)</Label>
+          <Label htmlFor="description_bn">{t("fieldDescriptionBn")}</Label>
           <Input id="description_bn" {...form.register("description_bn")} />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="shelf_life_days">Shelf Life (days)</Label>
+          <Label htmlFor="shelf_life_days">{t("fieldShelfLife")}</Label>
           <Input id="shelf_life_days" type="number" {...form.register("shelf_life_days")} />
-          {form.formState.errors.shelf_life_days && (
-            <p className="text-sm text-red-500">{form.formState.errors.shelf_life_days.message}</p>
-          )}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="expiry_date">Expiry Date</Label>
+          <Label htmlFor="expiry_date">{t("fieldExpiryDate")}</Label>
           <Input id="expiry_date" type="date" {...form.register("expiry_date")} />
         </div>
       </div>
 
       {initialData && (
         <div className="space-y-4 pt-6 border-t">
-          <h3 className="text-lg font-medium">Product Images</h3>
+          <h3 className="text-lg font-medium">{t("fieldImages")}</h3>
           
           <div className="grid grid-cols-4 gap-4">
             {images.map(img => (
@@ -239,7 +238,7 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
                   onClick={() => handleDeleteImage(img.id, img.storage_path)}
                   className="absolute top-2 right-2 bg-red-500 text-white px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity text-xs shadow"
                 >
-                  Delete
+                  {tCommon("delete")}
                 </button>
               </div>
             ))}
@@ -253,14 +252,14 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
               disabled={isUploading}
               className="max-w-xs text-sm cursor-pointer file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
             />
-            {isUploading && <span className="text-sm text-gray-500">Uploading...</span>}
+            {isUploading && <span className="text-sm text-gray-500">{t("uploading")}</span>}
           </div>
         </div>
       )}
 
       <div className="flex justify-end gap-4">
-        <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
-        <Button type="submit" disabled={isLoading}>{isLoading ? "Saving..." : "Save Product"}</Button>
+        <Button type="button" variant="outline" onClick={() => router.back()}>{tCommon("cancel")}</Button>
+        <Button type="submit" disabled={isLoading}>{isLoading ? t("saving") : t("saveProduct")}</Button>
       </div>
     </form>
   );

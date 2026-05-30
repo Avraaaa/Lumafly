@@ -18,8 +18,10 @@ import {
   Download,
   Calculator,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { translatePricingTier, translatePriority } from "@/lib/i18n-labels";
 import {
   nextSort,
   sortItems,
@@ -59,14 +61,9 @@ const TIER_STYLES: Record<PricingTier, string> = {
   low_confidence: "bg-slate-50 text-slate-500 ring-slate-400/20",
 };
 
-const TIER_LABELS: Record<PricingTier, string> = {
-  safe: "Competitive",
-  overpriced: "Review Price",
-  critical_overpriced: "Critical Overpriced",
-  underpriced: "Raise Opportunity",
-  critical_underpriced: "Critical Underpriced",
-  low_confidence: "Low Confidence",
-};
+function getTierLabel(tier: PricingTier, tLabels: ReturnType<typeof useTranslations>): string {
+  return translatePricingTier(tLabels, tier);
+}
 
 const ACTION_LABELS: Record<string, string> = {
   hold_price: "Hold",
@@ -193,32 +190,32 @@ function KpiCard({
   );
 }
 
-const VERDICT_STYLES: Record<PricingVerdictCategory, { banner: string; label: string }> = {
-  good_for_profit:               { banner: "border-green-200 bg-green-50 text-green-800",   label: "Good for profit optimization" },
-  good_for_clearance:            { banner: "border-blue-200 bg-blue-50 text-blue-800",      label: "Good for inventory clearance" },
-  profit_positive_volume_risky:  { banner: "border-amber-200 bg-amber-50 text-amber-800",   label: "Profit-positive, volume-risky" },
-  revenue_positive_margin_risky: { banner: "border-orange-200 bg-orange-50 text-orange-800", label: "Revenue-positive, margin-risky" },
-  unsafe_low_margin:             { banner: "border-red-200 bg-red-50 text-red-800",         label: "Unsafe — low margin" },
-  bad_for_overstock:             { banner: "border-orange-200 bg-orange-50 text-orange-800", label: "Not recommended — overstock risk" },
-  bad_for_overstock_expiry:      { banner: "border-red-200 bg-red-50 text-red-800",         label: "Not recommended — expiry risk" },
-  neutral_tradeoff:              { banner: "border-slate-200 bg-slate-50 text-slate-700",   label: "Mixed impact — review tradeoffs" },
+const VERDICT_BANNER: Record<PricingVerdictCategory, string> = {
+  good_for_profit:               "border-green-200 bg-green-50 text-green-800",
+  good_for_clearance:            "border-blue-200 bg-blue-50 text-blue-800",
+  profit_positive_volume_risky:  "border-amber-200 bg-amber-50 text-amber-800",
+  revenue_positive_margin_risky: "border-orange-200 bg-orange-50 text-orange-800",
+  unsafe_low_margin:             "border-red-200 bg-red-50 text-red-800",
+  bad_for_overstock:             "border-orange-200 bg-orange-50 text-orange-800",
+  bad_for_overstock_expiry:      "border-red-200 bg-red-50 text-red-800",
+  neutral_tradeoff:              "border-slate-200 bg-slate-50 text-slate-700",
 };
 
-function TierBadge({ tier }: { tier: PricingTier }) {
+function TierBadge({ tier, label }: { tier: PricingTier; label: string }) {
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset whitespace-nowrap ${TIER_STYLES[tier]}`}
     >
-      {TIER_LABELS[tier] ?? titleize(tier)}
+      {label}
     </span>
   );
 }
 
-function VerdictBanner({ inventory }: { inventory: PricingInventoryVerdict }) {
-  const style = VERDICT_STYLES[inventory.verdict] ?? VERDICT_STYLES.neutral_tradeoff;
+function VerdictBanner({ inventory, label }: { inventory: PricingInventoryVerdict; label: string }) {
+  const bannerClass = VERDICT_BANNER[inventory.verdict] ?? VERDICT_BANNER.neutral_tradeoff;
   return (
-    <div className={`rounded-md border p-3 text-xs sm:col-span-2 ${style.banner}`}>
-      <p className="font-semibold mb-1">{style.label}</p>
+    <div className={`rounded-md border p-3 text-xs sm:col-span-2 ${bannerClass}`}>
+      <p className="font-semibold mb-1">{label}</p>
       <p className="leading-relaxed">{inventory.verdict_explanation}</p>
     </div>
   );
@@ -273,7 +270,25 @@ function InventoryMetrics({ inventory }: { inventory: PricingInventoryVerdict })
   );
 }
 
+function getVerdictLabel(verdict: PricingVerdictCategory, t: ReturnType<typeof useTranslations>): string {
+  const keyMap: Record<PricingVerdictCategory, string> = {
+    good_for_profit: "verdictGoodProfit",
+    good_for_clearance: "verdictGoodClearance",
+    profit_positive_volume_risky: "verdictProfitPositive",
+    revenue_positive_margin_risky: "verdictRevenuePositive",
+    unsafe_low_margin: "verdictUnsafeLowMargin",
+    bad_for_overstock: "verdictNotRecommendedOverstock",
+    bad_for_overstock_expiry: "verdictNotRecommendedExpiry",
+    neutral_tradeoff: "verdictMixedImpact",
+  };
+  const key = keyMap[verdict];
+  if (!key) return verdict;
+  try { return t(key as Parameters<typeof t>[0]); } catch { return verdict; }
+}
+
 export default function PricingPage() {
+  const t = useTranslations("adminPricing");
+  const tLabels = useTranslations("labels");
   const [summary, setSummary] = useState<PricingAnalysisSummary | null>(null);
   const [items, setItems] = useState<PricingAnalysisItem[]>([]);
   const [competitors, setCompetitors] = useState<CompetitorPriceItem[]>([]);
@@ -523,19 +538,17 @@ export default function PricingPage() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Pricing Intelligence</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Competitor variance, pricing suggestions, and margin impact simulation.
-          </p>
+          <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={load} disabled={loading || isPending}>
             <RefreshCw className="mr-1 h-4 w-4" />
-            Refresh
+            {t("btnRefresh")}
           </Button>
           <Button variant="outline" size="sm" onClick={handleLoadDemoData} disabled={isPending}>
             {isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}
-            Load Demo Data
+            {t("btnLoadDemo")}
           </Button>
           {suggestions.length > 0 && (
             <Button
@@ -546,12 +559,12 @@ export default function PricingPage() {
               className="text-destructive hover:text-destructive hover:bg-destructive/10"
             >
               <Trash2 className="mr-1 h-4 w-4" />
-              Clear Suggestions
+              {t("btnClearSuggestions")}
             </Button>
           )}
           <Button size="sm" onClick={handleGenerateSuggestions} disabled={isPending || loading}>
             {isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Wand2 className="mr-1 h-4 w-4" />}
-            Generate Suggestions
+            {t("btnGenerateSuggestions")}
           </Button>
           {suggestions.length > 0 && (
             <Button
@@ -561,7 +574,7 @@ export default function PricingPage() {
               disabled={isPending || loading}
             >
               <Download className="mr-1 h-4 w-4" />
-              Export CSV
+              {t("btnExportCsv")}
             </Button>
           )}
         </div>
@@ -582,30 +595,30 @@ export default function PricingPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <KpiCard
-          label="Tracked"
+          label={t("kpiTracked")}
           value={summary?.tracked_products ?? "-"}
           sub={`${summary?.total_products ?? 0} active products`}
           icon={<Scale className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
-          label="Competitive"
+          label={translatePricingTier(tLabels, "safe")}
           value={summary?.safe ?? "-"}
-          sub="Within ±10% of market"
+          sub={t("kpiTrackedSub")}
           icon={<CheckCircle className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
-          label="Overpriced"
+          label={t("kpiOverpriced")}
           value={(summary != null) ? (summary.overpriced + summary.critical_overpriced) : "-"}
-          sub={summary != null ? `${summary.critical_overpriced} critical (>25% above)` : undefined}
+          sub={summary != null ? `${summary.critical_overpriced} ${t("kpiOverpricedSub")}` : undefined}
           icon={<ArrowDown className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
-          label="Underpriced"
+          label={t("kpiUnderpriced")}
           value={(summary != null) ? (summary.underpriced + summary.critical_underpriced) : "-"}
-          sub={summary != null ? `${summary.critical_underpriced} critical (>25% below)` : undefined}
+          sub={summary != null ? `${summary.critical_underpriced} ${t("kpiUnderpricedSub")}` : undefined}
           icon={<ArrowUp className="h-4 w-4" />}
           loading={loading}
         />
@@ -622,7 +635,7 @@ export default function PricingPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-semibold">Variance Scores</h3>
+              <h3 className="text-base font-semibold">{t("varianceScoresTitle")}</h3>
               <span className="text-xs text-muted-foreground">{items.length} products</span>
             </div>
             <Button
@@ -644,7 +657,7 @@ export default function PricingPage() {
                   <tr>
                     <th className="px-4 py-2.5 text-left font-medium">
                       <SortButton
-                        label="Product"
+                        label={t("colProduct")}
                         sortKey="product"
                         sort={varianceSort}
                         onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
@@ -652,7 +665,7 @@ export default function PricingPage() {
                     </th>
                     <th className="px-4 py-2.5 text-right font-medium">
                       <SortButton
-                        label="Our Price"
+                        label={t("colOurPrice")}
                         sortKey="ourPrice"
                         sort={varianceSort}
                         onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
@@ -661,7 +674,7 @@ export default function PricingPage() {
                     </th>
                     <th className="hidden px-4 py-2.5 text-right font-medium md:table-cell">
                       <SortButton
-                        label="Market Median"
+                        label={t("colMarketMedian")}
                         sortKey="marketAvg"
                         sort={varianceSort}
                         onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
@@ -670,7 +683,7 @@ export default function PricingPage() {
                     </th>
                     <th className="px-4 py-2.5 text-right font-medium">
                       <SortButton
-                        label="Gap"
+                        label={t("colGap")}
                         sortKey="gap"
                         sort={varianceSort}
                         onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
@@ -679,13 +692,13 @@ export default function PricingPage() {
                     </th>
                     <th className="px-4 py-2.5 text-left font-medium">
                       <SortButton
-                        label="Tier"
+                        label={t("colTier")}
                         sortKey="tier"
                         sort={varianceSort}
                         onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
                       />
                     </th>
-                    <th className="hidden px-4 py-2.5 text-left font-medium lg:table-cell">Action</th>
+                    <th className="hidden px-4 py-2.5 text-left font-medium lg:table-cell">{t("colAction")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -719,7 +732,7 @@ export default function PricingPage() {
                           {formatPct(item.our_vs_market_avg_pct)}
                         </td>
                         <td className="px-4 py-3">
-                          <TierBadge tier={item.variance_tier} />
+                          <TierBadge tier={item.variance_tier} label={getTierLabel(item.variance_tier, tLabels)} />
                         </td>
                         <td className="hidden px-4 py-3 text-xs text-muted-foreground lg:table-cell">
                           {item.suggested_action === "review_matches" ? (
@@ -744,7 +757,7 @@ export default function PricingPage() {
         </div>
 
         <div className="space-y-3" id="simulator-section">
-          <h3 className="text-base font-semibold">Price Impact Simulator</h3>
+          <h3 className="text-base font-semibold">{t("simulatorTitle")}</h3>
           <div className="space-y-4 rounded-lg border border-border p-5">
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Product</span>
@@ -771,7 +784,7 @@ export default function PricingPage() {
               </select>
             </label>
             <label className="flex flex-col gap-1.5 text-sm">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Proposed Price</span>
+              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("simulatorProposedPrice")}</span>
               <Input
                 inputMode="decimal"
                 value={proposedPrice}
@@ -780,29 +793,29 @@ export default function PricingPage() {
               />
             </label>
             <Button onClick={handleSimulate} disabled={!selectedProduct || isPending}>
-              Simulate Impact
+              {t("simulatorSimulate")}
             </Button>
             {selectedProduct ? (
               <div className="rounded-md bg-muted/30 p-3 text-xs text-muted-foreground space-y-0.5">
                 <div className="flex justify-between">
-                  <span>Current Price</span>
+                  <span>{t("simulatorCurrentPrice")}</span>
                   <span className="font-medium text-foreground">{formatMoney(selectedProduct.our_price)}</span>
                 </div>
                 {selectedProduct.cost_price != null ? (
                   <div className="flex justify-between">
-                    <span>Cost Price</span>
+                    <span>{t("simulatorCostPrice")}</span>
                     <span className="font-medium text-foreground">{formatMoney(selectedProduct.cost_price)}</span>
                   </div>
                 ) : null}
                 {selectedProduct.market_median_price != null ? (
                   <div className="flex justify-between">
-                    <span>Market Median</span>
+                    <span>{t("simulatorMarketMedian")}</span>
                     <span className="font-medium text-foreground">{formatMoney(selectedProduct.market_median_price)}</span>
                   </div>
                 ) : null}
                 {selectedProductSuggestion ? (
                   <div className="flex justify-between text-blue-600">
-                    <span>Suggested Target</span>
+                    <span>{t("simulatorSuggestedTarget")}</span>
                     <span className="font-medium">{formatMoney(String(selectedProductSuggestion.details?.recommended_price ?? ""))}</span>
                   </div>
                 ) : null}
@@ -848,7 +861,7 @@ export default function PricingPage() {
                   </div>
                 ) : null}
                 <InventoryMetrics inventory={simulation.inventory} />
-                <VerdictBanner inventory={simulation.inventory} />
+                <VerdictBanner inventory={simulation.inventory} label={getVerdictLabel(simulation.inventory.verdict, t)} />
               </div>
             ) : null}
           </div>
@@ -857,12 +870,12 @@ export default function PricingPage() {
 
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-base font-semibold">Pending Pricing Suggestions</h3>
+          <h3 className="text-base font-semibold">{t("pendingSuggestionsTitle")}</h3>
           <span className="text-xs text-muted-foreground">{suggestions.length} pending</span>
         </div>
         {suggestions.length === 0 ? (
           <p className="rounded-lg border border-dashed py-6 text-center text-sm text-muted-foreground">
-            No pending pricing suggestions. Generate suggestions after loading competitor data.
+            {t("pendingSuggestionsEmpty")}
           </p>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
@@ -886,7 +899,7 @@ export default function PricingPage() {
                           {d.confidence} confidence
                         </span>
                       ) : null}
-                      <span className="text-xs font-semibold uppercase">{suggestion.priority}</span>
+                      <span className="text-xs font-semibold uppercase">{translatePriority(tLabels, suggestion.priority)}</span>
                     </div>
                   </div>
 
@@ -1006,7 +1019,7 @@ export default function PricingPage() {
       <section className="space-y-3" id="competitor-feed-section">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <h3 className="text-base font-semibold">Competitor Price Feed</h3>
+            <h3 className="text-base font-semibold">{t("competitorFeedTitle")}</h3>
             <span className="text-xs text-muted-foreground">
               {sortedCompetitors.length} of {competitors.length} listings
             </span>
@@ -1024,7 +1037,7 @@ export default function PricingPage() {
                 onClick={() => setReviewProductId(null)}
                 className="text-muted-foreground hover:text-foreground"
               >
-                Clear Review
+                {t("btnClearReview")}
               </Button>
             ) : null}
             <Button
@@ -1047,7 +1060,7 @@ export default function PricingPage() {
                 <tr>
                   <th className="px-4 py-2.5 text-left font-medium">
                     <SortButton
-                      label="Product"
+                      label={t("colProduct")}
                       sortKey="product"
                       sort={competitorSort}
                       onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
@@ -1055,7 +1068,7 @@ export default function PricingPage() {
                   </th>
                   <th className="px-4 py-2.5 text-left font-medium">
                     <SortButton
-                      label="Competitor"
+                      label={t("colCompetitor")}
                       sortKey="competitor"
                       sort={competitorSort}
                       onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
@@ -1063,7 +1076,7 @@ export default function PricingPage() {
                   </th>
                   <th className="px-4 py-2.5 text-right font-medium">
                     <SortButton
-                      label="Price"
+                      label={t("colPrice")}
                       sortKey="price"
                       sort={competitorSort}
                       onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
@@ -1072,7 +1085,7 @@ export default function PricingPage() {
                   </th>
                   <th className="hidden px-4 py-2.5 text-right font-medium md:table-cell">
                     <SortButton
-                      label="Gap"
+                      label={t("colGap")}
                       sortKey="gap"
                       sort={competitorSort}
                       onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
@@ -1081,7 +1094,7 @@ export default function PricingPage() {
                   </th>
                   <th className="hidden px-4 py-2.5 text-left font-medium lg:table-cell">
                     <SortButton
-                      label="Stock"
+                      label={t("colStock")}
                       sortKey="stock"
                       sort={competitorSort}
                       onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}

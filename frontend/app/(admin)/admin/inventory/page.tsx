@@ -13,6 +13,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
   nextSort,
@@ -21,6 +22,7 @@ import {
   type SortState,
   type SortValue,
 } from "@/components/admin/sortable-table";
+import { translatePriority } from "@/lib/i18n-labels";
 import {
   getInventoryStatus,
   getLowStockProducts,
@@ -122,6 +124,9 @@ function SectionHeader({ title, count }: { title: string; count?: number }) {
 }
 
 export default function InventoryPage() {
+  const t = useTranslations("adminInventory");
+  const tLabels = useTranslations("labels");
+
   const [status, setStatus] = useState<InventoryStatus | null>(null);
   const [lowStock, setLowStock] = useState<LowStockProduct[]>([]);
   const [expiring, setExpiring] = useState<ExpiringProduct[]>([]);
@@ -211,15 +216,13 @@ export default function InventoryPage() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Inventory</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Stock levels, expiry alerts, and AI reorder suggestions
-          </p>
+          <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
+          <p className="text-sm text-muted-foreground mt-1">{t("subtitle")}</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
             <RefreshCw className="h-4 w-4 mr-1" />
-            Refresh
+            {t("btnRefresh")}
           </Button>
           {suggestions.length > 0 && (
             <Button
@@ -230,7 +233,7 @@ export default function InventoryPage() {
               className="text-destructive hover:text-destructive hover:bg-destructive/10"
             >
               <Trash2 className="h-4 w-4 mr-1" />
-              Clear Suggestions
+              {t("btnClearSuggestions")}
             </Button>
           )}
           <Button size="sm" onClick={handleGenerate} disabled={isPending || loading}>
@@ -239,7 +242,7 @@ export default function InventoryPage() {
             ) : (
               <RefreshCw className="h-4 w-4 mr-1" />
             )}
-            Generate AI Suggestions
+            {t("btnGenerateSuggestions")}
           </Button>
         </div>
       </div>
@@ -251,51 +254,49 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <KpiCard
-          label="Active Products"
+          label={t("kpiActive")}
           value={status?.total_active ?? "—"}
           icon={<Package className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
-          label="Out of Stock"
+          label={t("kpiOutOfStock")}
           value={status?.out_of_stock ?? "—"}
           icon={<AlertTriangle className="h-4 w-4" />}
           variant={status && status.out_of_stock > 0 ? "danger" : "default"}
           loading={loading}
         />
         <KpiCard
-          label="Low Stock"
+          label={t("kpiLowStock")}
           value={status?.low_stock ?? "—"}
-          sub="≤ 10 units"
+          sub={t("kpiLowStockSub")}
           icon={<TrendingDown className="h-4 w-4" />}
           variant={status && status.low_stock > 0 ? "warning" : "default"}
           loading={loading}
         />
         <KpiCard
-          label="Expiring Soon"
+          label={t("kpiExpiringSoon")}
           value={status?.expiring_soon ?? "—"}
-          sub="within 30 days"
+          sub={t("kpiExpiringSoonSub")}
           icon={<Clock className="h-4 w-4" />}
           variant={status && status.expiring_soon > 0 ? "warning" : "default"}
           loading={loading}
         />
         <KpiCard
-          label="Total Units"
+          label={t("kpiTotalUnits")}
           value={status?.total_units?.toLocaleString() ?? "—"}
           icon={<Package className="h-4 w-4" />}
           loading={loading}
         />
       </div>
 
-      {/* AI Suggestions */}
       <section className="space-y-3">
-        <SectionHeader title="AI Reorder Suggestions" count={suggestions.length} />
+        <SectionHeader title={t("aiSuggestionsTitle")} count={suggestions.length} />
         {suggestions.length === 0 ? (
           <p className="text-sm text-muted-foreground py-6 text-center border border-dashed rounded-lg">
-            No pending suggestions. Click &quot;Generate AI Suggestions&quot; to analyse your inventory.
+            {t("aiSuggestionsEmpty")}
           </p>
         ) : (
           <div className="space-y-2">
@@ -312,7 +313,9 @@ export default function InventoryPage() {
                     ) : null}
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
-                    <span className="text-xs font-semibold uppercase">{s.priority}</span>
+                    <span className="text-xs font-semibold uppercase">
+                      {translatePriority(tLabels, s.priority)}
+                    </span>
                     <span className="text-xs opacity-70">
                       {s.action_type.replace(/_/g, " ")}
                     </span>
@@ -341,10 +344,9 @@ export default function InventoryPage() {
         </p>
       </section>
 
-      {/* Low Stock Table */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <SectionHeader title="Low Stock Products" count={lowStock.length} />
+          <SectionHeader title={t("lowStockTitle")} count={lowStock.length} />
           <Button
             variant="ghost"
             size="sm"
@@ -360,7 +362,7 @@ export default function InventoryPage() {
         </div>
         {lowStock.length === 0 ? (
           <p className="text-sm text-muted-foreground py-6 text-center border border-dashed rounded-lg">
-            All products are well-stocked.
+            {t("lowStockEmpty")}
           </p>
         ) : (
           <div className={`rounded-lg border border-border ${isLowStockExpanded ? "overflow-hidden" : "max-h-[300px] overflow-y-auto"}`}>
@@ -369,7 +371,7 @@ export default function InventoryPage() {
                 <tr>
                   <th className="text-left px-4 py-2.5 font-medium">
                     <SortButton
-                      label="Product"
+                      label={t("colProduct")}
                       sortKey="product"
                       sort={lowStockSort}
                       onSort={(key) => setLowStockSort((current) => nextSort(current, key))}
@@ -377,7 +379,7 @@ export default function InventoryPage() {
                   </th>
                   <th className="text-left px-4 py-2.5 font-medium hidden sm:table-cell">
                     <SortButton
-                      label="SKU"
+                      label={t("colSku")}
                       sortKey="sku"
                       sort={lowStockSort}
                       onSort={(key) => setLowStockSort((current) => nextSort(current, key))}
@@ -385,7 +387,7 @@ export default function InventoryPage() {
                   </th>
                   <th className="text-right px-4 py-2.5 font-medium">
                     <SortButton
-                      label="Stock"
+                      label={t("colStock")}
                       sortKey="stock"
                       sort={lowStockSort}
                       onSort={(key) => setLowStockSort((current) => nextSort(current, key))}
@@ -394,7 +396,7 @@ export default function InventoryPage() {
                   </th>
                   <th className="text-right px-4 py-2.5 font-medium hidden md:table-cell">
                     <SortButton
-                      label="Sales"
+                      label={t("colSales")}
                       sortKey="sales"
                       sort={lowStockSort}
                       onSort={(key) => setLowStockSort((current) => nextSort(current, key))}
@@ -403,7 +405,7 @@ export default function InventoryPage() {
                   </th>
                   <th className="text-right px-4 py-2.5 font-medium">
                     <SortButton
-                      label="Price"
+                      label={t("colPrice")}
                       sortKey="price"
                       sort={lowStockSort}
                       onSort={(key) => setLowStockSort((current) => nextSort(current, key))}
@@ -412,7 +414,7 @@ export default function InventoryPage() {
                   </th>
                   <th className="text-right px-4 py-2.5 font-medium hidden lg:table-cell">
                     <SortButton
-                      label="Views (30d)"
+                      label={t("colViews30d")}
                       sortKey="views"
                       sort={lowStockSort}
                       onSort={(key) => setLowStockSort((current) => nextSort(current, key))}
@@ -452,10 +454,9 @@ export default function InventoryPage() {
         )}
       </section>
 
-      {/* Expiring Products Table */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <SectionHeader title="Expiring Soon" count={expiring.length} />
+          <SectionHeader title={t("expiringTitle")} count={expiring.length} />
           <Button
             variant="ghost"
             size="sm"
@@ -471,7 +472,7 @@ export default function InventoryPage() {
         </div>
         {expiring.length === 0 ? (
           <p className="text-sm text-muted-foreground py-6 text-center border border-dashed rounded-lg">
-            No products expiring within the next 30 days.
+            {t("expiringEmpty")}
           </p>
         ) : (
           <div className={`rounded-lg border border-border ${isExpiringExpanded ? "overflow-hidden" : "max-h-[300px] overflow-y-auto"}`}>
@@ -480,7 +481,7 @@ export default function InventoryPage() {
                 <tr>
                   <th className="text-left px-4 py-2.5 font-medium">
                     <SortButton
-                      label="Product"
+                      label={t("colProduct")}
                       sortKey="product"
                       sort={expiringSort}
                       onSort={(key) => setExpiringSort((current) => nextSort(current, key))}
@@ -488,7 +489,7 @@ export default function InventoryPage() {
                   </th>
                   <th className="text-left px-4 py-2.5 font-medium hidden sm:table-cell">
                     <SortButton
-                      label="SKU"
+                      label={t("colSku")}
                       sortKey="sku"
                       sort={expiringSort}
                       onSort={(key) => setExpiringSort((current) => nextSort(current, key))}
@@ -496,7 +497,7 @@ export default function InventoryPage() {
                   </th>
                   <th className="text-right px-4 py-2.5 font-medium">
                     <SortButton
-                      label="Expires"
+                      label={t("colExpires")}
                       sortKey="expires"
                       sort={expiringSort}
                       onSort={(key) => setExpiringSort((current) => nextSort(current, key))}
@@ -505,7 +506,7 @@ export default function InventoryPage() {
                   </th>
                   <th className="text-right px-4 py-2.5 font-medium">
                     <SortButton
-                      label="Days Left"
+                      label={t("colDaysLeft")}
                       sortKey="daysLeft"
                       sort={expiringSort}
                       onSort={(key) => setExpiringSort((current) => nextSort(current, key))}
@@ -514,7 +515,7 @@ export default function InventoryPage() {
                   </th>
                   <th className="text-right px-4 py-2.5 font-medium hidden md:table-cell">
                     <SortButton
-                      label="Stock"
+                      label={t("colStock")}
                       sortKey="stock"
                       sort={expiringSort}
                       onSort={(key) => setExpiringSort((current) => nextSort(current, key))}
@@ -523,7 +524,7 @@ export default function InventoryPage() {
                   </th>
                   <th className="text-right px-4 py-2.5 font-medium hidden lg:table-cell">
                     <SortButton
-                      label="Views (30d)"
+                      label={t("colViews30d")}
                       sortKey="views"
                       sort={expiringSort}
                       onSort={(key) => setExpiringSort((current) => nextSort(current, key))}

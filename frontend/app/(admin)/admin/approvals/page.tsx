@@ -10,6 +10,7 @@ import {
   MessageSquareText,
   Plus,
 } from "lucide-react";
+import { useTranslations, useLocale } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -42,6 +43,9 @@ import {
   createApproval,
 } from "@/lib/api/client";
 import { toast } from "sonner";
+import { localizeActionSummary, localizeActionType, localizePriority, localizeModule } from "@/lib/actionLocalize";
+import type { ActionLocale } from "@/lib/actionLocalize";
+import { translateApprovalStatus } from "@/lib/i18n-labels";
 
 interface ApprovalItem {
   id: string;
@@ -83,19 +87,25 @@ function getApprovalSortValue(item: ApprovalItem, key: ApprovalSortKey): SortVal
   return values[key];
 }
 
-function PriorityBadge({ priority }: { priority: string }) {
+function PriorityBadge({ priority, label }: { priority: string; label: string }) {
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
         PRIORITY_COLORS[priority] ?? PRIORITY_COLORS.normal
       }`}
     >
-      {priority}
+      {label}
     </span>
   );
 }
 
 export default function ApprovalsPage() {
+  const t = useTranslations("adminApprovals");
+  const tCommon = useTranslations("common");
+  const tLabels = useTranslations("labels");
+  const locale = useLocale();
+  const actionLocale = (locale === "bn" ? "bn" : "en") as ActionLocale;
+
   const [items, setItems] = useState<ApprovalItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("pending");
@@ -122,6 +132,12 @@ export default function ApprovalsPage() {
     [items, sort],
   );
 
+  const STATUS_FILTERS = [
+    { key: "pending", label: t("filterPending") },
+    { key: "approved", label: t("filterApproved") },
+    { key: "rejected", label: t("filterRejected") },
+  ];
+
   useEffect(() => {
     async function run() {
       setLoading(true);
@@ -129,22 +145,22 @@ export default function ApprovalsPage() {
         const data = await listApprovals(statusFilter || undefined);
         setItems(data.items);
       } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Failed to load approvals");
+        toast.error(err instanceof Error ? err.message : tCommon("noResults"));
       } finally {
         setLoading(false);
       }
     }
     queueMicrotask(run);
-  }, [statusFilter, revision]);
+  }, [statusFilter, revision, tCommon]);
 
   async function handleApprove(id: string) {
     setProcessing(id);
     try {
       await approveItem(id);
-      toast.success("Item approved");
+      toast.success(t("approveSuccess"));
       setRevision((v) => v + 1);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to approve");
+      toast.error(err instanceof Error ? err.message : t("approveFailed"));
     } finally {
       setProcessing(null);
     }
@@ -161,12 +177,12 @@ export default function ApprovalsPage() {
     setProcessing(id);
     try {
       await rejectItem(id, rejectNotes.trim() || undefined);
-      toast.success("Item rejected");
+      toast.success(t("rejectSuccess"));
       setRejectTarget(null);
       setRejectNotes("");
       setRevision((v) => v + 1);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to reject");
+      toast.error(err instanceof Error ? err.message : t("rejectFailed"));
     } finally {
       setProcessing(null);
     }
@@ -187,14 +203,14 @@ export default function ApprovalsPage() {
   async function handleRejectAll() {
     const pendingItems = items.filter(i => i.status === "pending");
     if (pendingItems.length === 0) return;
-    
+
     setProcessing("all");
     try {
       await Promise.allSettled(pendingItems.map(i => rejectItem(i.id, "Bulk rejected")));
-      toast.success(`Rejected ${pendingItems.length} items`);
+      toast.success(t("rejectAllSuccess", { count: pendingItems.length }));
       setRevision((v) => v + 1);
-    } catch (err: unknown) {
-      toast.error("Failed to reject items");
+    } catch {
+      toast.error(t("rejectAllFailed"));
     } finally {
       setProcessing(null);
     }
@@ -205,17 +221,17 @@ export default function ApprovalsPage() {
     try {
       details = JSON.parse(createForm.details);
     } catch {
-      toast.error("Details must be valid JSON");
+      toast.error(t("detailsInvalidJson"));
       return;
     }
     try {
       await createApproval({ ...createForm, details });
-      toast.success("Approval item created");
+      toast.success(t("createSuccess"));
       setShowCreate(false);
       setCreateForm({ module: "general", action_type: "manual", summary: "", details: "{}", priority: "normal" });
       if (statusFilter === "pending") setRevision((v) => v + 1);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to create item");
+      toast.error(err instanceof Error ? err.message : t("createFailed"));
     }
   }
 
@@ -223,48 +239,46 @@ export default function ApprovalsPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Approval Queue</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Review and act on AI-generated recommendations
-          </p>
+          <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
+          <p className="text-sm text-muted-foreground mt-1">{t("subtitle")}</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => setShowCreate((s) => !s)}>
-          <Plus className="mr-2 h-4 w-4" /> Create Item
+          <Plus className="mr-2 h-4 w-4" /> {t("createItem")}
         </Button>
       </div>
 
       {/* Create form */}
       {showCreate && (
         <div className="rounded-lg border border-border p-4 space-y-3 bg-muted/20">
-          <h3 className="text-sm font-semibold">New Approval Item</h3>
+          <h3 className="text-sm font-semibold">{t("newItemTitle")}</h3>
           <div className="grid grid-cols-2 gap-3">
             <Input
-              placeholder="Module (e.g. pricing)"
+              placeholder={t("modulePlaceholder")}
               value={createForm.module}
               onChange={(e) => setCreateForm((f) => ({ ...f, module: e.target.value }))}
             />
             <Input
-              placeholder="Action type"
+              placeholder={t("actionTypePlaceholder")}
               value={createForm.action_type}
               onChange={(e) => setCreateForm((f) => ({ ...f, action_type: e.target.value }))}
             />
           </div>
           <Input
-            placeholder="Summary"
+            placeholder={t("summaryPlaceholder")}
             value={createForm.summary}
             onChange={(e) => setCreateForm((f) => ({ ...f, summary: e.target.value }))}
           />
           <Input
-            placeholder='Details (JSON, e.g. {"note": "test"})'
+            placeholder={t("detailsPlaceholder")}
             value={createForm.details}
             onChange={(e) => setCreateForm((f) => ({ ...f, details: e.target.value }))}
           />
           <div className="flex gap-2">
             <Button size="sm" onClick={handleCreate} disabled={!createForm.summary}>
-              Create
+              {tCommon("create")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setShowCreate(false)}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
           </div>
         </div>
@@ -273,20 +287,20 @@ export default function ApprovalsPage() {
       {/* Filter tabs */}
       <div className="flex items-center justify-between">
         <div className="flex gap-2 text-sm">
-        {["pending", "approved", "rejected"].map((s) => (
-          <button
-            key={s}
-            onClick={() => setStatusFilter(s)}
-            className={`px-3 py-1.5 rounded-md capitalize transition-colors ${
-              statusFilter === s
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted"
-            }`}
-          >
-            {s}
-          </button>
-        ))}
-      </div>
+          {STATUS_FILTERS.map((s) => (
+            <button
+              key={s.key}
+              onClick={() => setStatusFilter(s.key)}
+              className={`px-3 py-1.5 rounded-md capitalize transition-colors ${
+                statusFilter === s.key
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
         {statusFilter === "pending" && items.filter(i => i.status === "pending").length > 0 && (
           <Button
             variant="outline"
@@ -300,7 +314,7 @@ export default function ApprovalsPage() {
             ) : (
               <XCircle className="mr-2 h-4 w-4" />
             )}
-            Reject All
+            {t("rejectAll")}
           </Button>
         )}
       </div>
@@ -311,39 +325,39 @@ export default function ApprovalsPage() {
             <TableRow>
               <TableHead className="w-10" />
               <SortableTableHead
-                label="Summary"
+                label={t("colSummary")}
                 sortKey="summary"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Module"
+                label={t("colModule")}
                 sortKey="module"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Priority"
+                label={t("colPriority")}
                 sortKey="priority"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Created"
+                label={t("colCreated")}
                 sortKey="created"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               {statusFilter !== "pending" && (
                 <SortableTableHead
-                  label="Decision"
+                  label={t("colDecision")}
                   sortKey="decision"
                   sort={sort}
                   onSort={(key) => setSort((current) => nextSort(current, key))}
                 />
               )}
               {statusFilter === "pending" && (
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="text-right">{t("colActions")}</TableHead>
               )}
             </TableRow>
           </TableHeader>
@@ -358,13 +372,20 @@ export default function ApprovalsPage() {
               <TableRow>
                 <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
                   {statusFilter === "pending"
-                    ? "No pending items. The AI will add recommendations here as they're generated."
-                    : `No ${statusFilter} items.`}
+                    ? t("emptyPending")
+                    : t("emptyFiltered", { status: translateApprovalStatus(tLabels, statusFilter) })}
                 </TableCell>
               </TableRow>
             ) : (
               sortedItems.map((item) => {
                 const isExpanded = expandedIds.has(item.id);
+                const localizedSummary = localizeActionSummary(
+                  item.module,
+                  item.action_type,
+                  item.summary,
+                  item.details as Record<string, unknown> | null,
+                  actionLocale,
+                );
                 return (
                   <Fragment key={item.id}>
                     <TableRow
@@ -376,7 +397,7 @@ export default function ApprovalsPage() {
                           variant="ghost"
                           size="icon-sm"
                           onClick={() => toggleExpanded(item.id)}
-                          aria-label={isExpanded ? "Collapse details" : "Expand details"}
+                          aria-label={isExpanded ? t("collapseDetails") : t("expandDetails")}
                         >
                           {isExpanded ? (
                             <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -386,12 +407,12 @@ export default function ApprovalsPage() {
                         </Button>
                       </TableCell>
                       <TableCell className="max-w-xs">
-                        <p className="font-medium text-sm truncate">{item.summary}</p>
-                        <p className="text-xs text-muted-foreground">{item.action_type}</p>
+                        <p className="font-medium text-sm truncate">{localizedSummary}</p>
+                        <p className="text-xs text-muted-foreground">{localizeActionType(item.action_type, actionLocale)}</p>
                       </TableCell>
-                      <TableCell className="text-sm">{item.module}</TableCell>
+                      <TableCell className="text-sm">{localizeModule(item.module, actionLocale)}</TableCell>
                       <TableCell>
-                        <PriorityBadge priority={item.priority} />
+                        <PriorityBadge priority={item.priority} label={localizePriority(item.priority, actionLocale)} />
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {new Date(item.created_at).toLocaleDateString()}
@@ -404,7 +425,7 @@ export default function ApprovalsPage() {
                               <span className="line-clamp-2">{item.decision_notes}</span>
                             </div>
                           ) : (
-                            <span className="text-muted-foreground">No reason provided</span>
+                            <span className="text-muted-foreground">{t("noReasonProvided")}</span>
                           )}
                         </TableCell>
                       )}
@@ -416,7 +437,7 @@ export default function ApprovalsPage() {
                               size="icon"
                               onClick={() => handleApprove(item.id)}
                               disabled={processing === item.id}
-                              title="Approve"
+                              title={t("approveTitle")}
                             >
                               {processing === item.id ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -429,7 +450,7 @@ export default function ApprovalsPage() {
                               size="icon"
                               onClick={() => openRejectDialog(item)}
                               disabled={processing === item.id}
-                              title="Reject"
+                              title={t("rejectTitle")}
                             >
                               <XCircle className="h-4 w-4 text-destructive" />
                             </Button>
@@ -445,14 +466,14 @@ export default function ApprovalsPage() {
                             <div className="space-y-3">
                               <div>
                                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                  Status
+                                  {t("detailStatus")}
                                 </p>
-                                <p className="mt-1 text-sm capitalize">{item.status}</p>
+                                <p className="mt-1 text-sm capitalize">{translateApprovalStatus(tLabels, item.status)}</p>
                               </div>
                               {item.decision_notes ? (
                                 <div>
                                   <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                    Decision Reason
+                                    {t("detailDecisionReason")}
                                   </p>
                                   <p className="mt-1 rounded-md border border-border bg-background p-3 text-sm">
                                     {item.decision_notes}
@@ -462,7 +483,7 @@ export default function ApprovalsPage() {
                             </div>
                             <div>
                               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                Details
+                                {t("detailDetails")}
                               </p>
                               <pre className="mt-1 max-h-56 overflow-auto rounded-md border border-border bg-background p-3 text-xs text-muted-foreground">
                                 {JSON.stringify(item.details, null, 2)}
@@ -488,28 +509,26 @@ export default function ApprovalsPage() {
       }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Reject Recommendation</DialogTitle>
-            <DialogDescription>
-              Add a reason so this decision stays visible in the rejected list.
-            </DialogDescription>
+            <DialogTitle>{t("rejectDialogTitle")}</DialogTitle>
+            <DialogDescription>{t("rejectDialogDescription")}</DialogDescription>
           </DialogHeader>
           {rejectTarget ? (
             <div className="space-y-4">
               <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="text-sm font-medium">{rejectTarget.summary}</p>
+                <p className="text-sm font-medium">{localizeActionSummary(rejectTarget.module, rejectTarget.action_type, rejectTarget.summary, rejectTarget.details as Record<string, unknown> | null, actionLocale)}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {rejectTarget.module} / {rejectTarget.action_type}
+                  {localizeModule(rejectTarget.module, actionLocale)} / {localizeActionType(rejectTarget.action_type, actionLocale)}
                 </p>
               </div>
               <label className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Reason
+                  {t("rejectReasonLabel")}
                 </span>
                 <textarea
                   value={rejectNotes}
                   onChange={(event) => setRejectNotes(event.target.value)}
                   rows={4}
-                  placeholder="Why is this recommendation not right for now?"
+                  placeholder={t("rejectReasonPlaceholder")}
                   className="min-h-28 resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-3 focus:ring-ring/50"
                 />
               </label>
@@ -523,7 +542,7 @@ export default function ApprovalsPage() {
                 setRejectNotes("");
               }}
             >
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -535,7 +554,7 @@ export default function ApprovalsPage() {
               ) : (
                 <XCircle className="mr-1 h-4 w-4" />
               )}
-              Reject
+              {t("rejectButton")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -117,7 +117,17 @@ async def get_dashboard_summary(
     # New advanced stats
     orders_today = await safe_fetch(select(func.count()).where(Order.shop_id == shop_id, Order.created_at >= today_start))
     orders_month = await safe_fetch(select(func.count()).where(Order.shop_id == shop_id, Order.created_at >= month_start))
-    revenue_month = await safe_fetch(select(func.sum(Order.total)).where(Order.shop_id == shop_id, Order.created_at >= month_start, Order.status != "cancelled"), default=0.0)
+    # Revenue (month): paid orders only, excluding cancelled and returned, scoped to current calendar month.
+    # Filters match finance/service.py get_financial_summary so dashboard and Finance tab agree.
+    revenue_month = await safe_fetch(
+        select(func.sum(Order.total)).where(
+            Order.shop_id == shop_id,
+            Order.created_at >= month_start,
+            Order.payment_status == "paid",
+            Order.status.notin_(["cancelled", "returned"]),
+        ),
+        default=0.0,
+    )
     total_customers = await safe_fetch(select(func.count()).where(Customer.shop_id == shop_id))
 
     # Active Campaigns

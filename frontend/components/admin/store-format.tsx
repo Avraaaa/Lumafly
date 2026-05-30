@@ -81,18 +81,18 @@ function Badge({ label, className }: { label: string; className: string }) {
   );
 }
 
-export function OrderStatusBadge({ status }: { status: OrderStatus }) {
-  return <Badge label={titleize(status)} className={orderStatusClasses[status]} />;
+export function OrderStatusBadge({ status, label }: { status: OrderStatus; label?: string }) {
+  return <Badge label={label ?? titleize(status)} className={orderStatusClasses[status]} />;
 }
 
-export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
+export function PaymentStatusBadge({ status, label }: { status: PaymentStatus; label?: string }) {
   return (
-    <Badge label={titleize(status)} className={paymentStatusClasses[status]} />
+    <Badge label={label ?? titleize(status)} className={paymentStatusClasses[status]} />
   );
 }
 
-export function SegmentBadge({ segment }: { segment: CustomerSegment }) {
-  return <Badge label={titleize(segment)} className={segmentClasses[segment]} />;
+export function SegmentBadge({ segment, label }: { segment: CustomerSegment; label?: string }) {
+  return <Badge label={label ?? titleize(segment)} className={segmentClasses[segment]} />;
 }
 
 export function JsonSummary({

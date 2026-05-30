@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Send, Bot, Loader2, ChevronDown, Sparkles, Maximize2, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
+import { useTranslations } from "next-intl";
 import { askBusinessQuestion } from "@/lib/api/client";
 import { toast } from "sonner";
 import { useRouter, usePathname } from "next/navigation";
@@ -15,12 +16,13 @@ interface Message {
 }
 
 export function AdminChathead() {
+  const t = useTranslations("adminAssistant");
+  const greeting = t("greeting");
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
-      content:
-        "Hello! I'm your AI business advisor. Ask me anything about your product catalog, pricing insights, or inventory.",
+      content: greeting,
     },
   ]);
   const [input, setInput] = useState("");
@@ -100,7 +102,7 @@ export function AdminChathead() {
         ...newMessages,
         {
           role: "assistant",
-          content: `Sorry, I couldn't process that request. ${message}`,
+          content: `${t("errorPrefix")} ${message}`,
         },
       ];
       setMessages(finalMessages);
@@ -119,8 +121,7 @@ export function AdminChathead() {
     const defaultMessages: Message[] = [
       {
         role: "assistant",
-        content:
-          "Hello! I'm your AI business advisor. Ask me anything about your product catalog, pricing insights, or inventory.",
+        content: greeting,
       },
     ];
     setMessages(defaultMessages);
@@ -138,7 +139,7 @@ export function AdminChathead() {
         <button
           onClick={() => setOpen(true)}
           className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:bg-primary/90 transition-colors ring-4 ring-background"
-          aria-label="Open AI Assistant"
+          aria-label={t("openAriaLabel")}
         >
           <Sparkles className="h-6 w-6" />
         </button>
@@ -154,15 +155,15 @@ export function AdminChathead() {
           <div className="flex items-center justify-between px-4 py-3 bg-primary text-primary-foreground">
             <div className="flex items-center gap-2">
               <Bot className="h-5 w-5" />
-              <span className="font-semibold text-sm">AI Business Advisor</span>
+              <span className="font-semibold text-sm">{t("title")}</span>
             </div>
             <div className="flex items-center gap-1">
               {messages.length > 1 && (
                 <button
                   onClick={handleClear}
                   className="p-1 hover:bg-destructive/20 text-destructive-foreground/90 rounded mr-1"
-                  aria-label="Clear chat"
-                  title="Clear Chat History"
+                  aria-label={t("clearAriaLabel")}
+                  title={t("clearAriaLabel")}
                 >
                   <Trash2 className="h-4 w-4 opacity-80 hover:opacity-100" />
                 </button>
@@ -170,15 +171,15 @@ export function AdminChathead() {
               <button
                 onClick={handleExpand}
                 className="p-1 hover:bg-primary-foreground/10 rounded"
-                aria-label="Expand to full page"
-                title="Open in Full Page"
+                aria-label={t("expandAriaLabel")}
+                title={t("expandAriaLabel")}
               >
                 <Maximize2 className="h-4 w-4 opacity-80 hover:opacity-100" />
               </button>
               <button
                 onClick={() => setOpen(false)}
                 className="p-1 hover:bg-primary-foreground/10 rounded"
-                aria-label="Close chat"
+                aria-label={t("closeAriaLabel")}
               >
                 <ChevronDown className="h-5 w-5 opacity-80 hover:opacity-100" />
               </button>
@@ -232,7 +233,7 @@ export function AdminChathead() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about inventory, pricing..."
+              placeholder={t("inputPlaceholder")}
               disabled={loading}
               className="flex-1 text-sm bg-muted rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50"
             />

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Eye } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -25,6 +26,7 @@ import {
   formatMoney,
   SegmentBadge,
 } from "@/components/admin/store-format";
+import { translateCustomerSegment } from "@/lib/i18n-labels";
 import { getCustomerSegments, listCustomers } from "@/lib/api/customers";
 import type { Customer, CustomerSegment, CustomerSegmentSummary } from "@/lib/types";
 
@@ -45,17 +47,6 @@ const segmentLeftBorder: Record<CustomerSegment, string> = {
   churned: "border-l-4 border-l-slate-400",
 };
 
-function titleize(value: string) {
-  return value
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
-
-function segmentLabel(segment: CustomerSegment | "") {
-  return segment ? titleize(segment) : "All";
-}
-
 type CustomerSortKey =
   | "customer"
   | "segment"
@@ -66,7 +57,7 @@ type CustomerSortKey =
 
 function getCustomerSortValue(customer: Customer, key: CustomerSortKey): SortValue {
   const values: Record<CustomerSortKey, SortValue> = {
-    customer: customer.name || customer.email || "Unnamed customer",
+    customer: customer.name || customer.email || "",
     segment: customer.segment,
     totalOrders: customer.total_orders,
     lifetimeValue: Number(customer.lifetime_value),
@@ -77,6 +68,9 @@ function getCustomerSortValue(customer: Customer, key: CustomerSortKey): SortVal
 }
 
 export default function AdminCustomersPage() {
+  const t = useTranslations("adminCustomers");
+  const tLabels = useTranslations("labels");
+
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [segments, setSegments] = useState<CustomerSegmentSummary[]>([]);
   const [search, setSearch] = useState("");
@@ -130,13 +124,16 @@ export default function AdminCustomersPage() {
     };
   }, [search, segment]);
 
+  function getSegmentFilterLabel(seg: CustomerSegment | "") {
+    if (!seg) return t("filterAll");
+    return translateCustomerSegment(tLabels, seg);
+  }
+
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Customers</h1>
-        <p className="text-sm text-muted-foreground">
-          Review customer profiles, segments, and purchasing behavior.
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -150,7 +147,10 @@ export default function AdminCustomersPage() {
                 className={`rounded-xl border border-border p-5 shadow-sm overflow-hidden ${segmentLeftBorder[item]}`}
               >
                 <div className="mb-3">
-                  <SegmentBadge segment={item} />
+                  <SegmentBadge
+                    segment={item}
+                    label={translateCustomerSegment(tLabels, item)}
+                  />
                 </div>
                 <div className="text-2xl font-bold">
                   {summary?.customer_count ?? 0}
@@ -166,7 +166,7 @@ export default function AdminCustomersPage() {
 
       <div className="flex flex-col gap-3 py-2 sm:flex-row sm:items-center">
         <Input
-          placeholder="Search customers..."
+          placeholder={t("searchPlaceholder")}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           className="max-w-sm"
@@ -183,7 +183,7 @@ export default function AdminCustomersPage() {
                   : "px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:bg-muted transition-colors"
               }
             >
-              {segmentLabel(item)}
+              {getSegmentFilterLabel(item)}
             </button>
           ))}
         </div>
@@ -200,55 +200,55 @@ export default function AdminCustomersPage() {
           <TableHeader>
             <TableRow>
               <SortableTableHead
-                label="Customer"
+                label={t("colCustomer")}
                 sortKey="customer"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Segment"
+                label={t("colSegment")}
                 sortKey="segment"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Total Orders"
+                label={t("colTotalOrders")}
                 sortKey="totalOrders"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Lifetime Value"
+                label={t("colLifetimeValue")}
                 sortKey="lifetimeValue"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Last Purchase"
+                label={t("colLastPurchase")}
                 sortKey="lastPurchase"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Created"
+                label={t("colCreated")}
                 sortKey="created"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="text-right">{t("colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                  Loading customers...
+                  {t("loading")}
                 </TableCell>
               </TableRow>
             ) : customers.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                  No customers found.
+                  {t("noCustomers")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -272,7 +272,10 @@ export default function AdminCustomersPage() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <SegmentBadge segment={customer.segment} />
+                    <SegmentBadge
+                      segment={customer.segment}
+                      label={translateCustomerSegment(tLabels, customer.segment)}
+                    />
                   </TableCell>
                   <TableCell>{customer.total_orders}</TableCell>
                   <TableCell className="font-medium text-foreground">
@@ -284,7 +287,7 @@ export default function AdminCustomersPage() {
                     <Link
                       href={`/admin/customers/${customer.id}`}
                       className={buttonVariants({ variant: "ghost", size: "icon" })}
-                      aria-label={`View ${customer.name || customer.email || "customer"}`}
+                      aria-label={t("viewCustomer")}
                     >
                       <Eye className="h-4 w-4" />
                     </Link>

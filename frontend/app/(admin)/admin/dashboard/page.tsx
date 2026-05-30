@@ -12,14 +12,15 @@ import {
   Megaphone,
   CheckCircle,
   ArrowRight,
-  MessageSquare,
   Search,
   ShoppingCart,
   Clock,
   Zap,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import { getDashboardSummary, DashboardSummary } from "@/lib/api/client";
+import { localizeActionSummary, localizeActionType, localizePriority, localizeModule } from "@/lib/actionLocalize";
+import type { ActionLocale } from "@/lib/actionLocalize";
 
 // ─── Semantic color map ────────────────────────────────────────────────────────
 const MODULE_COLORS: Record<string, { border: string; badge: string; text: string; icon: string }> = {
@@ -74,8 +75,8 @@ interface KpiCardProps {
   icon: React.ReactNode;
   loading?: boolean;
   href?: string;
-  accentClass?: string; // e.g. "border-l-green-500"
-  valueClass?: string;  // e.g. "text-green-600"
+  accentClass?: string;
+  valueClass?: string;
   badge?: { label: string; cls: string };
 }
 
@@ -192,6 +193,9 @@ function OpsWidget({ label, value, sub, icon, loading, href, borderCls, valueCls
 export default function DashboardPage() {
   const t = useTranslations("dashboard");
   const tAdmin = useTranslations("admin");
+  const locale = useLocale();
+  const actionLocale = (locale === "bn" ? "bn" : "en") as ActionLocale;
+
   const [stats, setStats] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -206,11 +210,11 @@ export default function DashboardPage() {
   const aiSummary = (() => {
     if (!stats) return null;
     const parts: string[] = [];
-    if (stats.pending_approvals > 0) parts.push(`${stats.pending_approvals} pending actions`);
-    if (stats.inventory_alerts && stats.inventory_alerts > 0) parts.push(`${stats.inventory_alerts} inventory alerts`);
-    if (stats.pricing_signals > 0) parts.push(`${stats.pricing_signals} pricing signals`);
-    if (parts.length === 0) return { text: "All systems operational. No critical alerts.", isAlert: false };
-    return { text: `Attention needed: ${parts.join(" · ")}`, isAlert: true };
+    if (stats.pending_approvals > 0) parts.push(t("pendingActions", { count: stats.pending_approvals }));
+    if (stats.inventory_alerts && stats.inventory_alerts > 0) parts.push(t("inventoryAlertsPart", { count: stats.inventory_alerts }));
+    if (stats.pricing_signals > 0) parts.push(t("pricingSignalsPart", { count: stats.pricing_signals }));
+    if (parts.length === 0) return { text: t("allOperational"), isAlert: false };
+    return { text: t("attentionNeeded", { parts: parts.join(" · ") }), isAlert: true };
   })();
 
   // ── Demand signals card data ───────────────────────────────────────────────
@@ -228,7 +232,7 @@ export default function DashboardPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-border pb-5">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            SME Command Center
+            {t("smeCommandCenter")}
           </h2>
           <p className="text-sm text-muted-foreground mt-0.5">{t("subtitle")}</p>
         </div>
@@ -263,7 +267,7 @@ export default function DashboardPage() {
                 : "—"
               : "—"
           }
-          sub={stats?.revenue_month !== null ? "This month" : "Unavailable"}
+          sub={stats?.revenue_month !== null ? t("subThisMonth") : t("subUnavailable")}
           icon={<TrendingUp className="h-4 w-4" />}
           loading={loading}
           href="/admin/finance"
@@ -273,7 +277,7 @@ export default function DashboardPage() {
         <KpiCard
           label={t("kpi.ordersToday")}
           value={stats?.orders_today ?? "—"}
-          sub={stats ? `${stats.orders_month} this month` : undefined}
+          sub={stats ? `${stats.orders_month} ${t("subThisMonth")}` : undefined}
           icon={<ShoppingCart className="h-4 w-4" />}
           loading={loading}
           href="/admin/orders"
@@ -282,7 +286,7 @@ export default function DashboardPage() {
         <KpiCard
           label={t("kpi.totalCustomers")}
           value={stats?.total_customers ?? "—"}
-          sub="Registered accounts"
+          sub={t("subRegisteredAccounts")}
           icon={<Users className="h-4 w-4" />}
           loading={loading}
           href="/admin/customers"
@@ -291,14 +295,14 @@ export default function DashboardPage() {
         <KpiCard
           label={t("kpi.activeCampaigns")}
           value={stats?.active_campaigns ?? "—"}
-          sub={stats?.active_campaigns ? "Running now" : "None running"}
+          sub={stats?.active_campaigns ? t("subRunningNow") : t("subNoneRunning")}
           icon={<Megaphone className="h-4 w-4" />}
           loading={loading}
           href="/admin/marketing"
           accentClass="border-l-violet-500"
           badge={
             stats?.active_campaigns
-              ? { label: "Active", cls: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300" }
+              ? { label: t("badgeActive"), cls: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300" }
               : undefined
           }
         />
@@ -312,10 +316,10 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Zap className="h-4 w-4 text-amber-500" />
-              <h3 className="text-base font-semibold tracking-tight">AI Action Center</h3>
+              <h3 className="text-base font-semibold tracking-tight">{t("aiActionCenter")}</h3>
               {!loading && stats?.pending_approvals ? (
                 <span className="text-[11px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 px-1.5 py-0.5 rounded-sm">
-                  {stats.pending_approvals} pending
+                  {stats.pending_approvals} {t("pendingBadge")}
                 </span>
               ) : null}
             </div>
@@ -323,7 +327,7 @@ export default function DashboardPage() {
               href="/admin/approvals"
               className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
             >
-              View all <ArrowRight className="h-3.5 w-3.5" />
+              {t("viewAll")} <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
@@ -337,6 +341,13 @@ export default function DashboardPage() {
                 {stats.action_items.map((action) => {
                   const mc = getModuleColor(action.module);
                   const pc = PRIORITY_COLORS[action.priority] ?? PRIORITY_COLORS.normal;
+                  const localizedSummary = localizeActionSummary(
+                    action.module,
+                    action.action_type,
+                    action.summary,
+                    action.details as Record<string, unknown> | null,
+                    actionLocale,
+                  );
                   return (
                     <div
                       key={action.id}
@@ -345,17 +356,17 @@ export default function DashboardPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
                           <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm uppercase tracking-wide ${mc.badge}`}>
-                            {action.module}
+                            {localizeModule(action.module, actionLocale)}
                           </span>
                           <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-sm uppercase ${pc}`}>
-                            {action.priority}
+                            {localizePriority(action.priority, actionLocale)}
                           </span>
                           <span className="text-[10px] text-muted-foreground">
-                            {action.action_type.replace(/_/g, " ")}
+                            {localizeActionType(action.action_type, actionLocale)}
                           </span>
                         </div>
                         <p className="text-sm text-foreground leading-snug line-clamp-2">
-                          {action.summary}
+                          {localizedSummary}
                         </p>
                       </div>
                       <Link href="/admin/approvals" className="shrink-0">
@@ -370,7 +381,7 @@ export default function DashboardPage() {
             ) : (
               <div className="py-10 flex flex-col items-center gap-2 text-muted-foreground">
                 <CheckCircle className="h-7 w-7 text-green-500/60" />
-                <p className="text-sm">No pending AI recommendations.</p>
+                <p className="text-sm">{t("noRecommendations")}</p>
               </div>
             )}
           </div>
@@ -379,7 +390,7 @@ export default function DashboardPage() {
         {/* Operations — 1/3 */}
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <h3 className="text-base font-semibold tracking-tight">Operations</h3>
+            <h3 className="text-base font-semibold tracking-tight">{t("operations")}</h3>
           </div>
 
           <div className="flex flex-col gap-2.5">
@@ -395,10 +406,10 @@ export default function DashboardPage() {
               }
               sub={
                 stats?.inventory_alerts == null
-                  ? "Could not load"
+                  ? t("subCouldNotLoad")
                   : stats.inventory_alerts > 0
-                  ? "Low stock / expiring"
-                  : "All healthy"
+                  ? t("subLowStockExpiring")
+                  : t("subAllHealthy")
               }
               icon={<AlertTriangle className="h-4 w-4" />}
               loading={loading}
@@ -415,8 +426,8 @@ export default function DashboardPage() {
               }
               statusBadge={
                 stats?.inventory_alerts && stats.inventory_alerts > 0
-                  ? { label: "Review", cls: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" }
-                  : { label: "Healthy", cls: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" }
+                  ? { label: t("badgeReview"), cls: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" }
+                  : { label: t("badgeHealthy"), cls: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" }
               }
             />
 
@@ -427,8 +438,8 @@ export default function DashboardPage() {
               sub={
                 stats
                   ? stats.pricing_signals > 0
-                    ? "Pending pricing actions"
-                    : "No signals"
+                    ? t("subPendingPricingActions")
+                    : t("subNoPricingSignals")
                   : undefined
               }
               icon={<Tag className="h-4 w-4" />}
@@ -446,16 +457,16 @@ export default function DashboardPage() {
               }
               statusBadge={
                 stats?.pricing_signals && stats.pricing_signals > 0
-                  ? { label: "Action needed", cls: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300" }
-                  : { label: "Clear", cls: "bg-muted text-muted-foreground" }
+                  ? { label: t("badgeActionNeeded"), cls: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300" }
+                  : { label: t("badgeClear"), cls: "bg-muted text-muted-foreground" }
               }
             />
 
-            {/* Customer Demand Signals (replaces Escalated Chats) */}
+            {/* Customer Demand Signals */}
             <OpsWidget
               label={t("kpi.demandSignals")}
               value={demandTotal > 0 ? demandTotal : "—"}
-              sub={demandTotal === 0 ? "No demand signals yet" : "From chats & searches"}
+              sub={demandTotal === 0 ? t("subNoDemandSignals") : t("subFromChatsSearches")}
               icon={<Search className="h-4 w-4" />}
               loading={loading}
               href="/admin/conversations"
@@ -464,8 +475,8 @@ export default function DashboardPage() {
               chips={demandChips.length > 0 ? demandChips : undefined}
               statusBadge={
                 demandTotal > 0
-                  ? { label: "Active", cls: "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300" }
-                  : { label: "Quiet", cls: "bg-muted text-muted-foreground" }
+                  ? { label: t("badgeActive"), cls: "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300" }
+                  : { label: t("badgeQuiet"), cls: "bg-muted text-muted-foreground" }
               }
             />
 
@@ -473,7 +484,7 @@ export default function DashboardPage() {
             <OpsWidget
               label={t("kpi.pendingApprovals")}
               value={stats?.pending_approvals ?? "—"}
-              sub="In approval queue"
+              sub={t("subInApprovalQueue")}
               icon={<Clock className="h-4 w-4" />}
               loading={loading}
               href="/admin/approvals"
@@ -489,8 +500,8 @@ export default function DashboardPage() {
               }
               statusBadge={
                 stats?.pending_approvals && stats.pending_approvals > 0
-                  ? { label: "Review", cls: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" }
-                  : { label: "Clear", cls: "bg-muted text-muted-foreground" }
+                  ? { label: t("badgeReview"), cls: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" }
+                  : { label: t("badgeClear"), cls: "bg-muted text-muted-foreground" }
               }
             />
           </div>
@@ -501,17 +512,18 @@ export default function DashboardPage() {
       {!loading && stats?.total_products === 0 && (
         <div className="rounded-lg border border-dashed border-border p-8 text-center flex flex-col items-center gap-3">
           <Package className="h-8 w-8 text-muted-foreground/40" />
-          <h3 className="text-base font-semibold">Welcome to your new SME Platform</h3>
+          <h3 className="text-base font-semibold">{t("emptyWelcomeTitle")}</h3>
           <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">
-            No products yet. Go to{" "}
+            {t("emptyProducts")}
+          </p>
+          <p className="text-sm text-muted-foreground max-w-sm leading-relaxed -mt-2">
             <Link href="/admin/products" className="underline hover:text-foreground font-medium">
               {tAdmin("nav.products")}
-            </Link>{" "}
-            to add your first product, then use{" "}
+            </Link>
+            {" · "}
             <Link href="/admin/assistant" className="underline hover:text-foreground font-medium">
               {tAdmin("nav.assistant")}
-            </Link>{" "}
-            to index and query them.
+            </Link>
           </p>
         </div>
       )}

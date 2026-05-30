@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import {
   CheckCircle,
   ChevronDown,
@@ -53,6 +54,7 @@ import {
 } from "@/lib/api/marketing";
 import { listApprovals, approveItem, rejectItem, listProducts } from "@/lib/api/client";
 import { formatMoney } from "@/components/admin/store-format";
+import { translateCampaignStatus, translateCampaignType } from "@/lib/i18n-labels";
 import type {
   Campaign,
   CampaignLift,
@@ -222,18 +224,18 @@ function KpiCard({
   );
 }
 
-function StatusBadge({ status }: { status: string }) {
+function StatusBadge({ status, label }: { status: string; label?: string }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset capitalize ${STATUS_COLORS[status] ?? STATUS_COLORS.draft}`}>
-      {status}
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_COLORS[status] ?? STATUS_COLORS.draft}`}>
+      {label ?? status}
     </span>
   );
 }
 
-function PriorityBadge({ priority }: { priority: string }) {
+function PriorityBadge({ priority, label }: { priority: string; label?: string }) {
   return (
     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${PRIORITY_COLORS[priority] ?? PRIORITY_COLORS.normal}`}>
-      {priority}
+      {label ?? priority}
     </span>
   );
 }
@@ -265,6 +267,10 @@ function campaignTrackingPath(campaignId: string) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function MarketingPage() {
+  const t = useTranslations("adminMarketing");
+  const tLabels = useTranslations("labels");
+  const tCommon = useTranslations("common");
+
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [total, setTotal] = useState(0);
   const [summary, setSummary] = useState<MarketingSummary | null>(null);
@@ -552,10 +558,8 @@ export default function MarketingPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Marketing</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage campaigns and generate AI-powered marketing ideas
-          </p>
+          <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
+          <p className="text-sm text-muted-foreground mt-1">{t("subtitle")}</p>
         </div>
         <div className="flex gap-2">
           {suggestions.length > 0 && (
@@ -567,7 +571,7 @@ export default function MarketingPage() {
               className="text-destructive hover:text-destructive hover:bg-destructive/10"
             >
               <Trash2 className="mr-2 h-4 w-4" />
-              Clear Suggestions
+              {t("btnClearSuggestions")}
             </Button>
           )}
           <Button
@@ -581,10 +585,10 @@ export default function MarketingPage() {
             ) : (
               <Sparkles className="mr-2 h-4 w-4" />
             )}
-            Generate Suggestions
+            {t("btnGenerateSuggestions")}
           </Button>
           <Button size="sm" onClick={() => { resetForm(); setShowCreate(true); loadProducts(); }}>
-            <Plus className="mr-2 h-4 w-4" /> New Campaign
+            <Plus className="mr-2 h-4 w-4" /> {t("btnNewCampaign")}
           </Button>
         </div>
       </div>
@@ -592,26 +596,25 @@ export default function MarketingPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <KpiCard
-          label="Total Campaigns"
+          label={t("kpiTotalCampaigns")}
           value={summary?.total ?? "—"}
           icon={<Megaphone className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
-          label="Active"
+          label={t("kpiActive")}
           value={summary?.by_status.active ?? "—"}
           icon={<Megaphone className="h-4 w-4" />}
-          variant={summary && summary.by_status.active > 0 ? "default" : "default"}
           loading={loading}
         />
         <KpiCard
-          label="Draft"
+          label={t("kpiDraft")}
           value={summary?.by_status.draft ?? "—"}
           icon={<Megaphone className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
-          label="Active Budget"
+          label={t("kpiBudget")}
           value={summary ? formatMoney(summary.active_budget) : "—"}
           sub="BDT"
           icon={<Megaphone className="h-4 w-4" />}
@@ -624,7 +627,7 @@ export default function MarketingPage() {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary" />
-            <h3 className="text-sm font-semibold">AI Campaign Suggestions</h3>
+            <h3 className="text-sm font-semibold">{t("aiSuggestionsTitle")}</h3>
             <span className="text-xs text-muted-foreground">
               ({suggestions.length} pending)
             </span>
@@ -641,8 +644,8 @@ export default function MarketingPage() {
                         <p className="text-sm font-semibold">{s.summary}</p>
                         <PriorityBadge priority={s.priority} />
                         {Boolean(d.type) && (
-                          <span className="text-xs bg-muted rounded px-1.5 py-0.5 capitalize">
-                            {String(d.type).replace(/_/g, " ")}
+                          <span className="text-xs bg-muted rounded px-1.5 py-0.5">
+                            {translateCampaignType(tLabels, String(d.type))}
                           </span>
                         )}
                       </div>
@@ -711,18 +714,18 @@ export default function MarketingPage() {
       )}
 
       {/* Filter tabs */}
-      <div className="flex items-center gap-2 text-sm">
+      <div className="flex items-center gap-2 text-sm flex-wrap">
         {["all", "draft", "active", "scheduled", "paused", "completed"].map((s) => (
           <button
             key={s}
             onClick={() => setStatusFilter(s)}
-            className={`px-3 py-1.5 rounded-md capitalize transition-colors ${
+            className={`px-3 py-1.5 rounded-md transition-colors ${
               statusFilter === s
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-muted"
             }`}
           >
-            {s}
+            {s === "all" ? t("filterAll") : translateCampaignStatus(tLabels, s)}
           </button>
         ))}
         <span className="ml-auto text-xs text-muted-foreground">{total} total</span>
@@ -734,12 +737,12 @@ export default function MarketingPage() {
           <TableHeader>
             <TableRow>
               <TableHead className="w-8" />
-              <SortableTableHead label="Name" sortKey="name" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
-              <SortableTableHead label="Type" sortKey="type" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
-              <SortableTableHead label="Status" sortKey="status" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
-              <SortableTableHead label="Budget" sortKey="budget" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
-              <SortableTableHead label="Starts" sortKey="starts_at" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
-              <TableHead className="text-right">Actions</TableHead>
+              <SortableTableHead label={t("colName")} sortKey="name" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
+              <SortableTableHead label={t("colType")} sortKey="type" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
+              <SortableTableHead label={t("colStatus")} sortKey="status" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
+              <SortableTableHead label={t("colBudget")} sortKey="budget" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
+              <SortableTableHead label={t("colStarts")} sortKey="starts_at" sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
+              <TableHead className="text-right">{t("colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -752,8 +755,7 @@ export default function MarketingPage() {
             ) : sortedCampaigns.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                  No campaigns yet. Click <strong>New Campaign</strong> to create one, or{" "}
-                  <strong>Generate Suggestions</strong> to get AI ideas.
+                  {t("noCampaigns")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -779,9 +781,9 @@ export default function MarketingPage() {
                       <TableCell className="max-w-xs">
                         <p className="font-medium text-sm truncate">{c.name}</p>
                       </TableCell>
-                      <TableCell className="text-sm capitalize">{c.type.replace("_", " ")}</TableCell>
+                      <TableCell className="text-sm">{translateCampaignType(tLabels, c.type)}</TableCell>
                       <TableCell>
-                        <StatusBadge status={c.status} />
+                        <StatusBadge status={c.status} label={translateCampaignStatus(tLabels, c.status)} />
                         <div className="mt-1 text-[11px] text-muted-foreground">
                           {c.performance.views} views / {c.performance.conversions} conv
                         </div>
@@ -804,10 +806,10 @@ export default function MarketingPage() {
                                 if (e.target.value) handleStatusChange(c.id, e.target.value);
                               }}
                             >
-                              <option value="">Move to…</option>
-                              {transitions.map((t) => (
-                                <option key={t} value={t} className="capitalize">
-                                  {t}
+                              <option value="">{t("moveTo")}</option>
+                              {transitions.map((status) => (
+                                <option key={status} value={status}>
+                                  {translateCampaignStatus(tLabels, status)}
                                 </option>
                               ))}
                             </select>
@@ -818,7 +820,7 @@ export default function MarketingPage() {
                             className="text-xs"
                             onClick={() => openEdit(c)}
                           >
-                            Edit
+                            {tCommon("edit")}
                           </Button>
                           <Button
                             variant="ghost"
@@ -826,7 +828,7 @@ export default function MarketingPage() {
                             className="text-xs"
                             onClick={() => handleGenerateCopy(c)}
                           >
-                            Copy
+                            {t("copyDialog")}
                           </Button>
                           {c.status === "draft" && (
                             <Button
@@ -849,18 +851,18 @@ export default function MarketingPage() {
                             <div className="space-y-1.5 text-sm">
                               {c.ends_at && (
                                 <p className="text-muted-foreground">
-                                  Ends: {new Date(c.ends_at).toLocaleDateString()}
+                                  {t("colEnds")}: {new Date(c.ends_at).toLocaleDateString()}
                                 </p>
                               )}
                               {Boolean(c.config.platform) && (
                                 <p className="text-muted-foreground">
-                                  <span className="font-medium text-foreground">Platform:</span>{" "}
+                                  <span className="font-medium text-foreground">{t("colPlatform")}:</span>{" "}
                                   {String(c.config.platform)}
                                 </p>
                               )}
                               {Boolean(c.config.target_audience) && (
                                 <p className="text-muted-foreground">
-                                  <span className="font-medium text-foreground">Audience:</span>{" "}
+                                  <span className="font-medium text-foreground">{t("colAudience")}:</span>{" "}
                                   {String(c.config.target_audience)}
                                 </p>
                               )}
@@ -871,19 +873,19 @@ export default function MarketingPage() {
                               )}
                               {Boolean(c.config.product_focus) && (
                                 <p className="text-muted-foreground">
-                                  <span className="font-medium text-foreground">Focus:</span>{" "}
+                                  <span className="font-medium text-foreground">{t("colFocus")}:</span>{" "}
                                   {String(c.config.product_focus)}
                                 </p>
                               )}
                               <p className="text-muted-foreground flex items-center gap-1.5">
                                 <Package className="h-3 w-3 shrink-0" />
-                                <span className="font-medium text-foreground">Scope:</span>{" "}
+                                <span className="font-medium text-foreground">{t("colScope")}:</span>{" "}
                                 {Array.isArray(c.config.product_ids) && (c.config.product_ids as string[]).length > 0
                                   ? `${(c.config.product_ids as string[]).length} specific product${(c.config.product_ids as string[]).length > 1 ? "s" : ""}`
                                   : "All products"}
                               </p>
                               <p className="text-muted-foreground">
-                                <span className="font-medium text-foreground">Tracking link:</span>{" "}
+                                <span className="font-medium text-foreground">{t("colTrackingLink")}:</span>{" "}
                                 <a
                                   href={campaignTrackingPath(c.id)}
                                   className="text-primary underline underline-offset-2"
@@ -895,7 +897,7 @@ export default function MarketingPage() {
                               </p>
                               {Array.isArray(c.config.execution_steps) && (c.config.execution_steps as string[]).length > 0 && (
                                 <div>
-                                  <p className="font-medium text-foreground">How to run it:</p>
+                                  <p className="font-medium text-foreground">{t("colHowToRun")}:</p>
                                   <ol className="mt-1 space-y-0.5 ml-1">
                                     {(c.config.execution_steps as string[]).map((step, i) => (
                                       <li key={i} className="flex gap-2 text-xs text-muted-foreground">
@@ -914,13 +916,13 @@ export default function MarketingPage() {
                               )}
                             </div>
                             <div>
-                              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-1">Direct attribution (campaign links)</p>
+                              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-1">{t("directAttribution")}</p>
                               <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                                <span>Views: {c.performance.views}</span>
-                                <span>Clicks: {c.performance.clicks}</span>
-                                <span>Conversions: {c.performance.conversions}</span>
-                                <span>Revenue: {formatMoney(c.performance.revenue)}</span>
-                                <span>Rate: {c.performance.conversion_rate}%</span>
+                                <span>{t("colViews")}: {c.performance.views}</span>
+                                <span>{t("colClicks")}: {c.performance.clicks}</span>
+                                <span>{t("colConversions")}: {c.performance.conversions}</span>
+                                <span>{t("colRevenue")}: {formatMoney(c.performance.revenue)}</span>
+                                <span>{t("colRate")}: {c.performance.conversion_rate}%</span>
                               </div>
                               {c.lift && <LiftPanel lift={c.lift} />}
                             </div>
@@ -953,7 +955,7 @@ export default function MarketingPage() {
       >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editTarget ? "Edit Campaign" : "New Campaign"}</DialogTitle>
+            <DialogTitle>{editTarget ? t("dialogEditTitle") : t("dialogNewTitle")}</DialogTitle>
             <DialogDescription>
               {editTarget ? "Update the campaign details below." : "Fill in the details to create a new campaign."}
             </DialogDescription>
@@ -1097,10 +1099,10 @@ export default function MarketingPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setShowCreate(false); setEditTarget(null); resetForm(); }}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button onClick={editTarget ? handleUpdate : handleCreate} disabled={!form.name.trim()}>
-              {editTarget ? "Save changes" : "Create campaign"}
+              {editTarget ? tCommon("save") : tCommon("create")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1110,13 +1112,13 @@ export default function MarketingPage() {
       <Dialog open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete campaign?</DialogTitle>
+            <DialogTitle>{t("dialogDeleteTitle")}</DialogTitle>
             <DialogDescription>
               This will permanently delete <strong>{deleteTarget?.name}</strong>. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>{tCommon("cancel")}</Button>
             <Button
               variant="destructive"
               onClick={handleDelete}
@@ -1133,7 +1135,7 @@ export default function MarketingPage() {
       <Dialog open={copyTarget !== null} onOpenChange={(open) => { if (!open) { setCopyTarget(null); setCopyResult(null); } }}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Marketing Copy — {copyTarget?.name}</DialogTitle>
+            <DialogTitle>{t("copyDialog")} — {copyTarget?.name}</DialogTitle>
             <DialogDescription>
               AI-generated copy variants for this campaign. Click the copy icon to copy to clipboard.
             </DialogDescription>
@@ -1148,7 +1150,7 @@ export default function MarketingPage() {
                 <div key={idx} className="rounded-lg border border-border bg-muted/20 p-4 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Variant {idx + 1}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("copyVariant")} {idx + 1}</p>
                       <p className="font-semibold text-sm mt-1">{variant.headline}</p>
                       <p className="text-sm text-muted-foreground mt-1">{variant.body}</p>
                       <p className="text-xs font-medium text-primary mt-2">{variant.cta}</p>
@@ -1173,7 +1175,7 @@ export default function MarketingPage() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => { setCopyTarget(null); setCopyResult(null); }}>
-              Close
+              {tCommon("cancel")}
             </Button>
             {copyTarget && !copyLoading && (
               <Button variant="outline" onClick={() => handleGenerateCopy(copyTarget)}>
