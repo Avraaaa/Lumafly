@@ -104,7 +104,13 @@
       "pendingSub": "Awaiting your review",
       "productViews7d": "Product Views (7d)",
       "productViews30dSub": "{count} in last 30 days",
-      "searches7d": "Searches (7d)"
+      "searches7d": "Searches (7d)",
+      "revenueMonth": "Revenue (Month)",
+      "ordersToday": "Orders (Today)",
+      "totalCustomers": "Customers",
+      "activeCampaigns": "Active Campaigns",
+      "inventoryAlerts": "Inventory Alerts",
+      "pricingSignals": "Pricing Signals"
     }
   },
   "product": {

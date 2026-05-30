@@ -104,7 +104,13 @@
       "pendingSub": "আপনার পর্যালোচনার অপেক্ষায়",
       "productViews7d": "পণ্য দর্শন (৭ দিন)",
       "productViews30dSub": "{count} গত ৩০ দিনে",
-      "searches7d": "অনুসন্ধান (৭ দিন)"
+      "searches7d": "অনুসন্ধান (৭ দিন)",
+      "revenueMonth": "রাজস্ব (মাসিক)",
+      "ordersToday": "অর্ডার (আজ)",
+      "totalCustomers": "গ্রাহক",
+      "activeCampaigns": "সক্রিয় প্রচারাভিযান",
+      "inventoryAlerts": "ইনভেন্টরি সতর্কতা",
+      "pricingSignals": "মূল্য সংকেত"
     }
   },
   "product": {

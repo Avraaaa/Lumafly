@@ -84,66 +84,91 @@ async def get_dashboard_summary(
     user: User = Depends(get_current_user),
 ):
     """Return aggregated KPI metrics for the authenticated user's shop."""
+    from backend.models.order import Order
+    from backend.models.customer import Customer
+    from backend.models.marketing import MarketingCampaign
+    from backend.models.recommendation import VarianceScore
+    from backend.services.inventory.service import get_stock_status
+
     if not user.shop_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
 
     shop_id = user.shop_id
+    today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    month_start = today_start.replace(day=1)
     since_7d = datetime.now(timezone.utc) - timedelta(days=7)
     since_30d = datetime.now(timezone.utc) - timedelta(days=30)
 
-    # Total active products
-    total_products_row = await db.execute(
-        select(func.count()).where(Product.shop_id == shop_id, Product.is_active.is_(True))
-    )
-    total_products = total_products_row.scalar_one()
+    # Safe execute helper to return default on failure
+    async def safe_fetch(query, scalar=True, default=0):
+        try:
+            res = await db.execute(query)
+            return res.scalar_one() if scalar else res.scalars().all()
+        except Exception:
+            return default
 
-    # Escalated conversations (need human attention)
-    escalated_row = await db.execute(
-        select(func.count()).where(
-            ChatConversation.shop_id == shop_id,
-            ChatConversation.status == "escalated",
-        )
-    )
-    escalated_conversations = escalated_row.scalar_one()
+    # Basic stats
+    total_products = await safe_fetch(select(func.count()).where(Product.shop_id == shop_id, Product.is_active.is_(True)))
+    escalated_conversations = await safe_fetch(select(func.count()).where(ChatConversation.shop_id == shop_id, ChatConversation.status == "escalated"))
+    pending_approvals = await safe_fetch(select(func.count()).where(ApprovalQueue.shop_id == shop_id, ApprovalQueue.status == "pending"))
+    product_views_7d = await safe_fetch(select(func.count()).where(AnalyticsEvent.shop_id == shop_id, AnalyticsEvent.event_type == "product_view", AnalyticsEvent.created_at >= since_7d))
+    product_views_30d = await safe_fetch(select(func.count()).where(AnalyticsEvent.shop_id == shop_id, AnalyticsEvent.event_type == "product_view", AnalyticsEvent.created_at >= since_30d))
+    searches_7d = await safe_fetch(select(func.count()).where(AnalyticsEvent.shop_id == shop_id, AnalyticsEvent.event_type == "search", AnalyticsEvent.created_at >= since_7d))
 
-    # Pending approval queue items
-    pending_approvals_row = await db.execute(
-        select(func.count()).where(
-            ApprovalQueue.shop_id == shop_id,
-            ApprovalQueue.status == "pending",
-        )
-    )
-    pending_approvals = pending_approvals_row.scalar_one()
+    # New advanced stats
+    orders_today = await safe_fetch(select(func.count()).where(Order.shop_id == shop_id, Order.created_at >= today_start))
+    orders_month = await safe_fetch(select(func.count()).where(Order.shop_id == shop_id, Order.created_at >= month_start))
+    revenue_month = await safe_fetch(select(func.sum(Order.total)).where(Order.shop_id == shop_id, Order.created_at >= month_start, Order.status != "cancelled"), default=0.0)
+    total_customers = await safe_fetch(select(func.count()).where(Customer.shop_id == shop_id))
 
-    # Product views in last 7 days
-    views_7d_row = await db.execute(
-        select(func.count()).where(
-            AnalyticsEvent.shop_id == shop_id,
-            AnalyticsEvent.event_type == "product_view",
-            AnalyticsEvent.created_at >= since_7d,
-        )
-    )
-    product_views_7d = views_7d_row.scalar_one()
+    # Active Campaigns
+    active_campaigns = await safe_fetch(select(func.count()).where(MarketingCampaign.shop_id == shop_id, MarketingCampaign.status == "active"))
 
-    # Searches in last 7 days
-    searches_7d_row = await db.execute(
-        select(func.count()).where(
-            AnalyticsEvent.shop_id == shop_id,
-            AnalyticsEvent.event_type == "search",
-            AnalyticsEvent.created_at >= since_7d,
-        )
-    )
-    searches_7d = searches_7d_row.scalar_one()
+    # Pricing Signals
+    pricing_signals = await safe_fetch(select(func.count()).where(VarianceScore.product_id.in_(
+        select(Product.id).where(Product.shop_id == shop_id)
+    ), VarianceScore.tier.in_(["opportunity", "critical"])))
 
-    # Product views in last 30 days for trend
-    views_30d_row = await db.execute(
-        select(func.count()).where(
-            AnalyticsEvent.shop_id == shop_id,
-            AnalyticsEvent.event_type == "product_view",
-            AnalyticsEvent.created_at >= since_30d,
+    # Inventory Alerts (Using existing service logic)
+    inventory_alerts = None
+    try:
+        inv_status = await get_stock_status(db, shop_id)
+        inventory_alerts = inv_status["out_of_stock"] + inv_status["low_stock"] + inv_status["expiring_soon"]
+    except Exception:
+        pass
+
+    # Action Items (Top 5 Pending Approvals)
+    try:
+        top_actions_result = await db.execute(
+            select(ApprovalQueue)
+            .where(ApprovalQueue.shop_id == shop_id, ApprovalQueue.status == "pending")
+            .order_by(ApprovalQueue.created_at.desc())
+            .limit(5)
         )
-    )
-    product_views_30d = views_30d_row.scalar_one()
+        top_actions = top_actions_result.scalars().all()
+        action_items = [{
+            "id": str(a.id),
+            "module": a.module,
+            "action_type": a.action_type,
+            "summary": a.summary,
+            "priority": a.priority,
+            "created_at": a.created_at.isoformat()
+        } for a in top_actions]
+    except Exception:
+        action_items = None
+
+    # Conversations summary (Basic category breakdown)
+    try:
+        categories_result = await db.execute(
+            select(ChatConversation.category, func.count())
+            .where(ChatConversation.shop_id == shop_id, ChatConversation.category.isnot(None), ChatConversation.created_at >= since_30d)
+            .group_by(ChatConversation.category)
+            .order_by(func.count().desc())
+            .limit(3)
+        )
+        conversations_summary = [{"category": row[0], "count": row[1]} for row in categories_result.all()]
+    except Exception:
+        conversations_summary = None
 
     return {
         "total_products": total_products,
@@ -152,6 +177,15 @@ async def get_dashboard_summary(
         "product_views_7d": product_views_7d,
         "product_views_30d": product_views_30d,
         "searches_7d": searches_7d,
+        "orders_today": orders_today,
+        "orders_month": orders_month,
+        "revenue_month": float(revenue_month or 0.0) if revenue_month is not None else None,
+        "total_customers": total_customers,
+        "active_campaigns": active_campaigns,
+        "pricing_signals": pricing_signals,
+        "inventory_alerts": inventory_alerts,
+        "action_items": action_items,
+        "conversations_summary": conversations_summary,
     }
 
 
