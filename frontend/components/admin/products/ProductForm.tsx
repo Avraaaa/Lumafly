@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { listCategories, createProduct, updateProduct, uploadImageToStorage, addProductImage, listProductImages, deleteProductImage, deleteImageFromStorage, getImageUrl } from "@/lib/api/client";
+import { Category, Product, ProductImage } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,11 +30,11 @@ const productSchema = z.object({
 
 type ProductFormValues = z.input<typeof productSchema>;
 
-export function ProductForm({ initialData }: { initialData?: any }) {
+export function ProductForm({ initialData }: { initialData?: Product }) {
   const router = useRouter();
-  const [categories, setCategories] = useState<any[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [images, setImages] = useState<any[]>(initialData?.images || []);
+  const [images, setImages] = useState<ProductImage[]>(initialData?.images || []);
   const [isUploading, setIsUploading] = useState(false);
 
   const form = useForm<ProductFormValues>({
@@ -53,6 +54,8 @@ export function ProductForm({ initialData }: { initialData?: any }) {
       is_active: initialData?.is_active ?? true,
     },
   });
+
+  const categoryIdValue = useWatch({ control: form.control, name: "category_id" });
 
   useEffect(() => {
     listCategories().then(setCategories).catch(console.error);
@@ -78,12 +81,12 @@ export function ProductForm({ initialData }: { initialData?: any }) {
     setIsUploading(true);
     let storagePath: string | null = null;
     try {
-      storagePath = await uploadImageToStorage(file, initialData.id, initialData.shop_id);
+      storagePath = await uploadImageToStorage(file, initialData.id, initialData.shop_id ?? "");
       const newImg = await addProductImage(initialData.id, { storage_path: storagePath });
       setImages(prev => [...prev, newImg]);
       toast.success("Image uploaded");
-    } catch (error: any) {
-      toast.error(error.message || "Upload failed");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Upload failed");
       // cleanup orphaned file if metadata failed
       if (storagePath) {
         deleteImageFromStorage(storagePath).catch(console.error);
@@ -103,8 +106,8 @@ export function ProductForm({ initialData }: { initialData?: any }) {
       await deleteImageFromStorage(storagePath).catch(console.error); // Best effort cleanup
       setImages(prev => prev.filter(img => img.id !== imgId));
       toast.success("Image deleted");
-    } catch (error: any) {
-      toast.error(error.message || "Delete failed");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Delete failed");
     }
   }
 
@@ -123,13 +126,15 @@ export function ProductForm({ initialData }: { initialData?: any }) {
       if (initialData) {
         await updateProduct(initialData.id, payload);
         toast.success("Product updated successfully");
+        router.push("/admin/products");
+        router.refresh();
       } else {
-        await createProduct(payload);
-        toast.success("Product created successfully");
+        const created = await createProduct(payload);
+        toast.success("Product created — add images below");
+        router.push(`/admin/products/${created.id}/edit`);
       }
-      router.push("/admin/products");
-    } catch (error: any) {
-      toast.error(error.message || "An error occurred");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "An error occurred");
     } finally {
       setIsLoading(false);
     }
@@ -152,8 +157,8 @@ export function ProductForm({ initialData }: { initialData?: any }) {
 
         <div className="space-y-2">
           <Label htmlFor="category_id">Category</Label>
-          <Select 
-            value={form.watch("category_id")} 
+          <Select
+            value={categoryIdValue}
             onValueChange={(val) => form.setValue("category_id", val === "none" ? "" : (val || ""))}
           >
             <SelectTrigger>
@@ -222,12 +227,12 @@ export function ProductForm({ initialData }: { initialData?: any }) {
           </div>
 
           <div className="flex items-center gap-4">
-            <Input 
-              type="file" 
-              accept="image/*" 
-              onChange={handleImageUpload} 
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
               disabled={isUploading}
-              className="max-w-xs"
+              className="max-w-xs text-sm cursor-pointer file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
             />
             {isUploading && <span className="text-sm text-gray-500">Uploading...</span>}
           </div>

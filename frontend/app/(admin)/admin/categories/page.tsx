@@ -13,52 +13,53 @@ import {
 } from "@/components/ui/table";
 import { CategoryForm } from "@/components/admin/categories/CategoryForm";
 import { listCategories, deleteCategory } from "@/lib/api/client";
+import { Category } from "@/lib/types";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 
 export default function CategoriesPage() {
-  const [categories, setCategories] = useState<any[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  
+
   const [formOpen, setFormOpen] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<any>(null);
+  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    loadCategories();
-  }, [search]);
-
-  async function loadCategories() {
-    setLoading(true);
-    try {
-      const data = await listCategories({ search });
-      setCategories(data);
-    } catch (error: any) {
-      toast.error("Failed to load categories");
-    } finally {
-      setLoading(false);
+    async function run() {
+      setLoading(true);
+      try {
+        const data = await listCategories({ search });
+        setCategories(data);
+      } catch {
+        toast.error("Failed to load categories");
+      } finally {
+        setLoading(false);
+      }
     }
-  }
+    run();
+  }, [search, revision]);
 
   function handleCreate() {
     setSelectedCategory(null);
     setFormOpen(true);
   }
 
-  function handleEdit(category: any) {
+  function handleEdit(category: Category) {
     setSelectedCategory(category);
     setFormOpen(true);
   }
 
   async function handleDelete(id: string) {
     if (!confirm("Are you sure you want to delete this category? If it has products assigned, this will fail.")) return;
-    
+
     try {
       await deleteCategory(id);
       toast.success("Category deleted");
-      loadCategories();
-    } catch (error: any) {
-      toast.error(error.message || "Failed to delete category");
+      setRevision((v) => v + 1);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Failed to delete category");
     }
   }
 
@@ -124,7 +125,7 @@ export default function CategoriesPage() {
         open={formOpen}
         onOpenChange={setFormOpen}
         initialData={selectedCategory}
-        onSuccess={loadCategories}
+        onSuccess={() => setRevision((v) => v + 1)}
       />
     </div>
   );

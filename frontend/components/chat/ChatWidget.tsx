@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { MessageCircle, X, Send, Bot, Loader2, ChevronDown } from "lucide-react";
+import { MessageCircle, Send, Bot, Loader2, ChevronDown } from "lucide-react";
 import { startChatSession, sendChatMessage, escalateConversation } from "@/lib/api/client";
 
 interface Message {
@@ -16,6 +16,7 @@ interface ChatWidgetProps {
 export function ChatWidget({ shopId }: ChatWidgetProps) {
   const [open, setOpen] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -34,6 +35,7 @@ export function ChatWidget({ shopId }: ChatWidgetProps) {
     try {
       const res = await startChatSession(shopId);
       setConversationId(res.conversation_id);
+      setSessionId(res.session_id);
       setMessages([
         { role: "ai", content: "Hi! How can I help you today? Ask me anything about our products." },
       ]);
@@ -67,9 +69,9 @@ export function ChatWidget({ shopId }: ChatWidgetProps) {
   }
 
   async function handleEscalate() {
-    if (!conversationId) return;
+    if (!conversationId || !sessionId) return;
     try {
-      await escalateConversation(conversationId);
+      await escalateConversation(conversationId, sessionId);
       setEscalated(true);
       setMessages((prev) => [
         ...prev,

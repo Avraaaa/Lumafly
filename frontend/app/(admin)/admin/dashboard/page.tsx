@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Package, MessageSquare, Clock, Eye, Search, Loader2 } from "lucide-react";
 import { getDashboardSummary } from "@/lib/api/client";
 
@@ -101,13 +102,13 @@ export default function DashboardPage() {
       {!loading && stats?.total_products === 0 && (
         <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
           No products yet. Go to{" "}
-          <a href="/admin/products" className="underline hover:text-foreground">
+          <Link href="/admin/products" className="underline hover:text-foreground">
             Products
-          </a>{" "}
+          </Link>{" "}
           to add your first product, then use{" "}
-          <a href="/admin/assistant" className="underline hover:text-foreground">
+          <Link href="/admin/assistant" className="underline hover:text-foreground">
             AI Assistant
-          </a>{" "}
+          </Link>{" "}
           to index and query them.
         </div>
       )}

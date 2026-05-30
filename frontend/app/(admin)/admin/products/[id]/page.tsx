@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Pencil, Archive } from "lucide-react";
 import { getProduct, archiveProduct, getImageUrl, listCategories } from "@/lib/api/client";
+import { Category, Product } from "@/lib/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -21,7 +22,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export default function ProductDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const [product, setProduct] = useState<any>(null);
+  const [product, setProduct] = useState<Product | null>(null);
   const [categoryName, setCategoryName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [archiving, setArchiving] = useState(false);
@@ -35,7 +36,7 @@ export default function ProductDetailPage() {
       .then(([prod, cats]) => {
         setProduct(prod);
         if (prod.category_id) {
-          const match = cats.find((c: any) => c.id === prod.category_id);
+          const match = (cats as Category[]).find((c) => c.id === prod.category_id);
           setCategoryName(match?.name ?? null);
         }
       })
@@ -51,8 +52,8 @@ export default function ProductDetailPage() {
       await archiveProduct(product.id);
       toast.success("Product archived");
       router.push("/admin/products");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to archive product");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Failed to archive product");
       setArchiving(false);
     }
   }
@@ -133,7 +134,7 @@ export default function ProductDetailPage() {
         <div className="space-y-3">
           <h2 className="text-base font-semibold">Images</h2>
           <div className="grid grid-cols-4 gap-3">
-            {product.images.map((img: any) => (
+            {product.images.map((img) => (
               <div key={img.id} className="relative border rounded-md overflow-hidden aspect-square bg-muted">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img

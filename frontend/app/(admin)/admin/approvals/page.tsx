@@ -6,8 +6,6 @@ import {
   XCircle,
   Loader2,
   Plus,
-  AlertTriangle,
-  Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,31 +70,31 @@ export default function ApprovalsPage() {
     details: "{}",
     priority: "normal",
   });
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    loadItems();
-  }, [statusFilter]);
-
-  async function loadItems() {
-    setLoading(true);
-    try {
-      const data = await listApprovals(statusFilter || undefined);
-      setItems(data.items);
-    } catch (err: any) {
-      toast.error(err.message || "Failed to load approvals");
-    } finally {
-      setLoading(false);
+    async function run() {
+      setLoading(true);
+      try {
+        const data = await listApprovals(statusFilter || undefined);
+        setItems(data.items);
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Failed to load approvals");
+      } finally {
+        setLoading(false);
+      }
     }
-  }
+    run();
+  }, [statusFilter, revision]);
 
   async function handleApprove(id: string) {
     setProcessing(id);
     try {
       await approveItem(id);
       toast.success("Item approved");
-      loadItems();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to approve");
+      setRevision((v) => v + 1);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to approve");
     } finally {
       setProcessing(null);
     }
@@ -108,9 +106,9 @@ export default function ApprovalsPage() {
     try {
       await rejectItem(id, notes ?? undefined);
       toast.success("Item rejected");
-      loadItems();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to reject");
+      setRevision((v) => v + 1);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to reject");
     } finally {
       setProcessing(null);
     }
@@ -129,9 +127,9 @@ export default function ApprovalsPage() {
       toast.success("Approval item created");
       setShowCreate(false);
       setCreateForm({ module: "general", action_type: "manual", summary: "", details: "{}", priority: "normal" });
-      if (statusFilter === "pending") loadItems();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to create item");
+      if (statusFilter === "pending") setRevision((v) => v + 1);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to create item");
     }
   }
 

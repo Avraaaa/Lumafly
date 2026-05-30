@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ProductForm } from "@/components/admin/products/ProductForm";
 import { getProduct } from "@/lib/api/client";
+import { Product } from "@/lib/types";
 import { toast } from "sonner";
 
 export default function EditProductPage() {
   const params = useParams();
-  const [product, setProduct] = useState<any>(null);
+  const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

@@ -22,63 +22,63 @@ export function NotificationBell() {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    loadNotifications();
-    connectWs();
+    async function loadNotifications() {
+      try {
+        const data = await listNotifications();
+        setNotifications(data.items);
+        setUnreadCount(data.unread_count);
+      } catch {
+        // notifications are non-critical
+      }
+    }
+
+    async function connectWs() {
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+
+      const url = getWsUrl(session.access_token);
+      const ws = new WebSocket(url);
+      wsRef.current = ws;
+
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === "initial" || msg.type === "new") {
+            setNotifications((prev) => {
+              const incoming: Notification[] = msg.notifications ?? (msg.notification ? [msg.notification] : []);
+              const ids = new Set(prev.map((n) => n.id));
+              const merged = [...incoming.filter((n) => !ids.has(n.id)), ...prev];
+              return merged;
+            });
+            setUnreadCount(msg.unread_count ?? 0);
+          }
+        } catch {
+          // ignore malformed messages
+        }
+      };
+
+      ws.onerror = () => ws.close();
+      ws.onclose = () => {
+        // Reconnect after 5s if connection drops
+        setTimeout(() => connectWs(), 5000);
+      };
+    }
 
     function handleClickOutside(e: MouseEvent) {
       if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     }
+
+    loadNotifications();
+    connectWs();
     document.addEventListener("mousedown", handleClickOutside);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
       wsRef.current?.close();
     };
   }, []);
-
-  async function loadNotifications() {
-    try {
-      const data = await listNotifications();
-      setNotifications(data.items);
-      setUnreadCount(data.unread_count);
-    } catch {
-      // notifications are non-critical
-    }
-  }
-
-  async function connectWs() {
-    const supabase = createClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) return;
-
-    const url = getWsUrl(session.access_token);
-    const ws = new WebSocket(url);
-    wsRef.current = ws;
-
-    ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data);
-        if (msg.type === "initial" || msg.type === "new") {
-          setNotifications((prev) => {
-            const incoming: Notification[] = msg.notifications ?? (msg.notification ? [msg.notification] : []);
-            const ids = new Set(prev.map((n) => n.id));
-            const merged = [...incoming.filter((n) => !ids.has(n.id)), ...prev];
-            return merged;
-          });
-          setUnreadCount(msg.unread_count ?? 0);
-        }
-      } catch {
-        // ignore malformed messages
-      }
-    };
-
-    ws.onerror = () => ws.close();
-    ws.onclose = () => {
-      // Reconnect after 5s if connection drops
-      setTimeout(() => connectWs(), 5000);
-    };
-  }
 
   async function handleMarkAll() {
     setLoading(true);

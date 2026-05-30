@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -47,8 +46,8 @@ export function ImportDialog({ onSuccess }: { onSuccess: () => void }) {
         toast.success(`Imported ${data.rows_inserted} product${data.rows_inserted !== 1 ? "s" : ""}`);
         onSuccess();
       }
-    } catch (error: any) {
-      toast.error(error.message || "Import failed");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Import failed");
     } finally {
       setLoading(false);
     }
@@ -75,12 +74,13 @@ export function ImportDialog({ onSuccess }: { onSuccess: () => void }) {
             </p>
             <div className="space-y-2">
               <Label htmlFor="import-file">File</Label>
-              <Input
+              <input
                 id="import-file"
                 ref={fileInputRef}
                 type="file"
                 accept=".csv,.xlsx,.xls"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                className="w-full text-sm cursor-pointer file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
               />
             </div>
             <DialogFooter>

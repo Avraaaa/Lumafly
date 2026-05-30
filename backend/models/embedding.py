@@ -23,6 +23,6 @@ class MarketEmbedding(Base, UUIDPrimaryKey):
     )
 
     product_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
-    embedding: Mapped[Optional[list[float]]] = mapped_column(Vector(256))
+    embedding: Mapped[Optional[list[float]]] = mapped_column(Vector(384))
     model_version: Mapped[Optional[str]] = mapped_column(String(50))
     computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("NOW()"), nullable=False)
