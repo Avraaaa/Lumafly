@@ -461,32 +461,33 @@ export default function ApprovalsPage() {
                     </TableRow>
                     {isExpanded && (
                       <TableRow key={`${item.id}-details`} className="bg-muted/20">
-                        <TableCell />
-                        <TableCell colSpan={5} className="max-w-0 w-full overflow-hidden">
-                          <div className="w-full min-w-0 overflow-hidden space-y-4 py-3">
-                            {/* Compact meta strip: status + decision notes */}
-                            <div className="flex flex-wrap gap-6">
-                              <div>
-                                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                  {t("detailStatus")}
-                                </p>
-                                <p className="mt-1 text-sm capitalize">{translateApprovalStatus(tLabels, item.status)}</p>
-                              </div>
-                              {item.decision_notes ? (
-                                <div className="min-w-0 flex-1">
+                        <TableCell colSpan={6} className="p-0">
+                          <div className="w-full px-6 py-5">
+                            <div className="w-full min-w-0 rounded-xl border bg-card p-5 shadow-sm space-y-5" style={{ maxWidth: "min(1100px, calc(100vw - 48px))" }}>
+                              {/* Compact meta strip: status + decision notes */}
+                              <div className="flex flex-wrap gap-6">
+                                <div>
                                   <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                    {t("detailDecisionReason")}
+                                    {t("detailStatus")}
                                   </p>
-                                  <p className="mt-1 text-sm text-foreground/80">{item.decision_notes}</p>
+                                  <p className="mt-1 text-sm capitalize">{translateApprovalStatus(tLabels, item.status)}</p>
                                 </div>
-                              ) : null}
+                                {item.decision_notes && (
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                      {t("detailDecisionReason")}
+                                    </p>
+                                    <p className="mt-1 break-words text-sm text-foreground/80">{item.decision_notes}</p>
+                                  </div>
+                                )}
+                              </div>
+                              {/* Human-friendly details renderer */}
+                              <ApprovalDetailsRenderer
+                                module={item.module}
+                                actionType={item.action_type}
+                                details={item.details}
+                              />
                             </div>
-                            {/* Human-friendly details renderer */}
-                            <ApprovalDetailsRenderer
-                              module={item.module}
-                              actionType={item.action_type}
-                              details={item.details}
-                            />
                           </div>
                         </TableCell>
                       </TableRow>

@@ -52,9 +52,22 @@ function InlineBadge({ label, colorClass }: { label: string; colorClass?: string
 
 function BodyText({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mt-1 text-sm leading-relaxed text-foreground/80 break-words whitespace-pre-wrap">
+    <p className="mt-1 w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-6 text-foreground/80">
       {children}
     </p>
+  );
+}
+
+function ReasoningSection({ text }: { text: string }) {
+  return (
+    <section className="rounded-lg border bg-muted/30 p-4">
+      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        AI Reasoning
+      </h4>
+      <p className="w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-6 text-foreground/80">
+        {text}
+      </p>
+    </section>
   );
 }
 
@@ -83,7 +96,7 @@ function MetricCard({
     <div className={style}>
       <SectionLabel>{label}</SectionLabel>
       <p
-        className={`mt-1 truncate text-base font-semibold tabular-nums ${
+        className={`mt-1 break-words whitespace-normal text-base font-semibold tabular-nums ${
           highlight ? "text-primary" : urgent ? "text-red-700" : ""
         }`}
       >
@@ -335,15 +348,7 @@ function PricingPanel({
         </div>
       )}
 
-      {/* Reasoning */}
-      {reasoning && (
-        <div className="min-w-0">
-          <SectionLabel>AI Reasoning</SectionLabel>
-          <p className="mt-1 break-words text-sm leading-relaxed text-foreground/80">
-            {reasoning}
-          </p>
-        </div>
-      )}
+      {reasoning && <ReasoningSection text={reasoning} />}
     </div>
   );
 }
@@ -441,15 +446,7 @@ function InventoryPanel({
         </div>
       )}
 
-      {/* Reasoning */}
-      {reasoning && (
-        <div className="min-w-0">
-          <SectionLabel>Reasoning</SectionLabel>
-          <p className="mt-1 break-words text-sm leading-relaxed text-foreground/80">
-            {reasoning}
-          </p>
-        </div>
-      )}
+      {reasoning && <ReasoningSection text={reasoning} />}
     </div>
   );
 }
@@ -543,7 +540,7 @@ function RawJsonToggle({ details }: { details: Record<string, unknown> }) {
       </button>
       {open && (
         <div className="mt-2 max-w-full overflow-x-auto">
-          <pre className="min-w-0 rounded-md border border-border bg-muted/30 p-3 text-[10px] text-muted-foreground whitespace-pre-wrap break-all">
+          <pre className="w-full rounded-md border border-border bg-muted/30 p-3 text-[10px] text-muted-foreground whitespace-pre-wrap break-all [overflow-wrap:anywhere]">
             {JSON.stringify(details, null, 2)}
           </pre>
         </div>
@@ -572,7 +569,7 @@ export function ApprovalDetailsRenderer({
   const mod = module.toLowerCase();
 
   return (
-    <div className="w-full min-w-0 overflow-hidden">
+    <div className="w-full min-w-0">
       {mod === "marketing" && <MarketingPanel details={details} />}
       {mod === "pricing" && <PricingPanel details={details} actionType={actionType} />}
       {mod === "inventory" && <InventoryPanel details={details} actionType={actionType} />}
