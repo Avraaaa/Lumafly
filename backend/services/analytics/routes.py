@@ -14,7 +14,7 @@ from backend.models.product import Product
 from backend.models.recommendation import ApprovalQueue
 from backend.models.shop import User
 
-router = APIRouter(prefix="/analytics", tags=["analytics"])
+router = APIRouter(tags=["analytics"])
 
 
 class TrackEventRequest(BaseModel):

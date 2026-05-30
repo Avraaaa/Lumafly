@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-router = APIRouter(prefix="/pricing", tags=["pricing"])
+router = APIRouter(tags=["pricing"])
 
 
 @router.get("/analysis")

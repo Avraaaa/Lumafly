@@ -12,7 +12,7 @@ from backend.models.chat import ChatConversation, ChatMessage
 from backend.models.shop import User
 from backend.rag.engine import EmbeddingUnavailableError, RAGEngine
 
-router = APIRouter(prefix="/chat", tags=["chat"])
+router = APIRouter(tags=["chat"])
 
 
 class StartChatRequest(BaseModel):

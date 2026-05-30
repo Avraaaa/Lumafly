@@ -15,19 +15,23 @@ import time
 from collections import deque
 
 
-GENERATION_MODELS: list[str] = [
-    "gemini-3.1-flash-lite",
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-flash",
-    "gemini-3.5-flash",
-    "gemini-3-flash-preview",
-    "gemini-flash-lite-latest",
-]
-
-EMBEDDING_MODELS: list[str] = [
-    "gemini-embedding-2",
-    "gemini-embedding-001",
-]
+# Gemini model lists — commented out while using sentence-transformers locally.
+# Re-enable by uncommenting and wiring back into ModelPool.next_generation_model /
+# next_embedding_model, and restoring the genai.embed_content call in engine.py.
+#
+# GENERATION_MODELS: list[str] = [
+#     "gemini-2.5-flash-lite-preview",
+#     "gemini-2.5-flash-lite",
+#     "gemini-2.0-flash",
+#     "gemini-1.5-flash",
+#     "gemini-2.5-flash",
+#     "gemini-2.0-flash-lite",
+# ]
+#
+# EMBEDDING_MODELS: list[str] = [
+#     "gemini-embedding-exp-03-07",
+#     "text-embedding-004",
+# ]
 
 FALLBACK_MODEL: str = "llama3"
 
@@ -67,47 +71,41 @@ class ModelPool:
         timestamps.append(time.monotonic())
 
     def next_generation_model(self) -> str:
-        """Return the next generation model in the rotation.
-
-        If the Gemini tier is rate-limited, returns the Ollama fallback model.
-        """
-        if self._is_rate_limited(self._gen_timestamps):
-            return FALLBACK_MODEL
-
-        model = GENERATION_MODELS[self._gen_index % len(GENERATION_MODELS)]
-        self._gen_index += 1
-        self._record_request(self._gen_timestamps)
-        return model
+        """Return Ollama fallback while Gemini generation is disabled."""
+        # Gemini rotation disabled — re-enable by restoring GENERATION_MODELS list
+        # and the cycling logic below:
+        # if self._is_rate_limited(self._gen_timestamps):
+        #     return FALLBACK_MODEL
+        # model = GENERATION_MODELS[self._gen_index % len(GENERATION_MODELS)]
+        # self._gen_index += 1
+        # self._record_request(self._gen_timestamps)
+        # return model
+        return FALLBACK_MODEL
 
     def next_embedding_model(self) -> str:
-        """Return the next embedding model in the rotation.
-
-        If the embedding tier is rate-limited, returns the Ollama fallback model.
-        """
-        if self._is_rate_limited(self._emb_timestamps):
-            return FALLBACK_MODEL
-
-        model = EMBEDDING_MODELS[self._emb_index % len(EMBEDDING_MODELS)]
-        self._emb_index += 1
-        self._record_request(self._emb_timestamps)
-        return model
+        """Embedding handled by sentence-transformers; this always returns fallback."""
+        # Gemini embedding disabled — re-enable by restoring EMBEDDING_MODELS list
+        # and the cycling logic below:
+        # if self._is_rate_limited(self._emb_timestamps):
+        #     return FALLBACK_MODEL
+        # model = EMBEDDING_MODELS[self._emb_index % len(EMBEDDING_MODELS)]
+        # self._emb_index += 1
+        # self._record_request(self._emb_timestamps)
+        # return model
+        return FALLBACK_MODEL
 
     @property
     def current_generation_model(self) -> str:
-        """Peek at the current generation model without advancing."""
-        return GENERATION_MODELS[self._gen_index % len(GENERATION_MODELS)]
+        return FALLBACK_MODEL
 
     @property
     def current_embedding_model(self) -> str:
-        """Peek at the current embedding model without advancing."""
-        return EMBEDDING_MODELS[self._emb_index % len(EMBEDDING_MODELS)]
+        return FALLBACK_MODEL
 
     def generation_requests_remaining(self) -> int:
-        """How many generation requests remain in the current 60s window."""
         self._prune_window(self._gen_timestamps)
         return max(0, RATE_LIMIT_RPM - len(self._gen_timestamps))
 
     def embedding_requests_remaining(self) -> int:
-        """How many embedding requests remain in the current 60s window."""
         self._prune_window(self._emb_timestamps)
         return max(0, RATE_LIMIT_RPM - len(self._emb_timestamps))

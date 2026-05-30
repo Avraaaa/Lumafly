@@ -29,7 +29,7 @@ from backend.services.products.schemas import (
     ProductImageResponse,
 )
 
-router = APIRouter(prefix="/products", tags=["products"])
+router = APIRouter(tags=["products"])
 
 
 # -----------------------------------------------------------------------------
@@ -204,8 +204,8 @@ async def import_products(
     errors: dict[str, list[str]] = {}
 
     validated: list[tuple[int, ProductCreate]] = []
-    for idx, row in df.iterrows():
-        row_num = int(idx) + 2  # 1-based + header row
+    for i, (_, row) in enumerate(df.iterrows()):
+        row_num = i + 2  # 1-based + header row
         try:
             if pd.isna(row.get("name")):
                 raise ValueError("name is required")
@@ -357,7 +357,7 @@ async def update_product(
     current_user: User = Depends(require_role("owner", "staff")),
 ):
     """Update an existing product."""
-    stmt = select(Product).where(Product.id == product_id, Product.shop_id == current_user.shop_id)
+    stmt = select(Product).options(selectinload(Product.images)).where(Product.id == product_id, Product.shop_id == current_user.shop_id)
     prod = (await db.execute(stmt)).scalar_one_or_none()
     if not prod:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
@@ -375,7 +375,9 @@ async def update_product(
 
     try:
         await db.commit()
-        await db.refresh(prod)
+        prod = (await db.execute(
+            select(Product).options(selectinload(Product.images)).where(Product.id == product_id)
+        )).scalar_one()
         return prod
     except IntegrityError as e:
         await db.rollback()

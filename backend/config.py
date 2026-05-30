@@ -14,6 +14,8 @@ class Settings(BaseSettings):
 
     gemini_api_key: str = ""
     ollama_base_url: str = "http://localhost:11434"
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
 
     redis_url: str = "redis://localhost:6379/0"
 
@@ -23,22 +25,23 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3001"]
 
-    embedding_dimension: int = 256
+    embedding_dimension: int = 384  # all-MiniLM-L6-v2 output dim (was 256 for Gemini)
     rag_top_k: int = 10
     rag_rate_limit: int = 20
 
-    generation_models: list[str] = [
-        "gemini-3.1-flash-lite",
-        "gemini-2.5-flash-lite",
-        "gemini-2.5-flash",
-        "gemini-3.5-flash",
-        "gemini-3-flash-preview",
-        "gemini-flash-lite-latest",
-    ]
-    embedding_models: list[str] = [
-        "gemini-embedding-2",
-        "gemini-embedding-001",
-    ]
+    # Gemini model lists — commented out while using sentence-transformers locally.
+    # generation_models: list[str] = [
+    #     "gemini-2.5-flash-lite-preview",
+    #     "gemini-2.5-flash-lite",
+    #     "gemini-2.0-flash",
+    #     "gemini-1.5-flash",
+    #     "gemini-2.5-flash",
+    #     "gemini-2.0-flash-lite",
+    # ]
+    # embedding_models: list[str] = [
+    #     "gemini-embedding-exp-03-07",
+    #     "text-embedding-004",
+    # ]
 
     model_config = {"env_file": BACKEND_DIR / ".env", "env_file_encoding": "utf-8"}
 
