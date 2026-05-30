@@ -94,8 +94,8 @@ export default function LoginPage() {
 
         <p className="text-center text-sm text-muted-foreground">
           Don&apos;t have an account?{" "}
-          <Link href="#" className="underline underline-offset-2 hover:text-foreground">
-            Contact your administrator
+          <Link href="/register" className="underline underline-offset-2 hover:text-foreground">
+            Register your shop
           </Link>
         </p>
       </div>
