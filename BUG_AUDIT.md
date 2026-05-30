@@ -717,6 +717,10 @@ All P0 and P1 findings (B-01 through B-07) have been addressed. Selected P2 item
 | B-13 | **Fixed** | `GET /api/ai/history` in `services/ai/routes.py` raises HTTP 501 (covered by B-08 fix). |
 | B-14 | **Fixed** | `CLAUDE.md` updated: phase list now says `dim 384`; load-bearing note updated to reference all-MiniLM-L6-v2, `vector(384)`, and the migration that changed from 256. |
 | B-16 | **Fixed** | `BackgroundTasks` import and `background_tasks` parameter removed from `services/analytics/routes.py` `track_event`. Event is persisted synchronously via `db.add()`. |
+| B-09 | **Fixed** | `ModelPool` now imports `get_settings()` and stores `self._groq_model = get_settings().groq_model` in `__init__`. `next_generation_model()` and `current_generation_model` property now return the configured Groq model name instead of the hardcoded `"llama3"` Ollama fallback string. |
+| B-11 | **Fixed** | `list_notifications` in `services/notifications/routes.py` now uses `db.scalar(select(func.count()).where(...))` for `unread_count` instead of loading all notification rows into Python and calling `len()`. |
+| B-12 | **Fixed** | Module-level `_groq_client` singleton added to `rag/engine.py`. `_get_groq_client(api_key)` lazy-initialises it once; `_generate_groq` uses it on every call instead of constructing a new `AsyncGroq` instance per generation. |
+| B-15 | **Fixed** | `httpx` import was already removed from `rag/engine.py` in the prior Ruff-cleanup pass (Ruff Fix 3). No code change needed; marking fixed. |
 
 ### Verification runs
 

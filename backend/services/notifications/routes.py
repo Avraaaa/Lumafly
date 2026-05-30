@@ -3,7 +3,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.deps import async_session, get_db, get_current_user, get_supabase_auth_config
@@ -39,11 +39,11 @@ async def list_notifications(
     q = q.order_by(Notification.created_at.desc()).limit(limit)
     result = await db.execute(q)
     notifications = result.scalars().all()
-    unread_count_result = await db.execute(
-        select(Notification)
-        .where(Notification.user_id == user.id, Notification.is_read == False)  # noqa: E712
-    )
-    unread_count = len(unread_count_result.scalars().all())
+    unread_count = await db.scalar(
+        select(func.count()).where(
+            Notification.user_id == user.id, Notification.is_read == False  # noqa: E712
+        )
+    ) or 0
     return {
         "items": [_serialize(n) for n in notifications],
         "unread_count": unread_count,

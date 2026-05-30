@@ -30,6 +30,7 @@ class EmbeddingUnavailableError(RuntimeError):
 
 _pool: ModelPool | None = None
 _st_model: SentenceTransformer | None = None
+_groq_client: AsyncGroq | None = None
 
 ST_MODEL_NAME = "all-MiniLM-L6-v2"  # 384-dim, ~90 MB
 
@@ -39,6 +40,13 @@ def _get_st_model() -> SentenceTransformer:
     if _st_model is None:
         _st_model = SentenceTransformer(ST_MODEL_NAME)
     return _st_model
+
+
+def _get_groq_client(api_key: str) -> AsyncGroq:
+    global _groq_client
+    if _groq_client is None:
+        _groq_client = AsyncGroq(api_key=api_key)
+    return _groq_client
 
 
 def get_model_pool() -> ModelPool:
@@ -205,7 +213,7 @@ class RAGEngine:
 
     async def _generate_groq(self, prompt: str) -> str:
         try:
-            client = AsyncGroq(api_key=self._settings.groq_api_key)
+            client = _get_groq_client(self._settings.groq_api_key)
             response = await client.chat.completions.create(
                 model=self._settings.groq_model,
                 messages=[{"role": "user", "content": prompt}],
