@@ -1,0 +1,50 @@
+{
+  "MarketIntelligence": {
+    "services": {
+      "api-gateway": {
+        "description": "Auth, routing, rate limiting. Entry point for all API calls.",
+        "port": 8000,
+        "functions": []
+      },
+      "ingest-service": {
+        "description": "CSV/Excel parsing, validation, normalization. Populates product catalog.",
+        "port": 8001,
+        "functions": []
+      },
+      "scraper-service": {
+        "description": "Competitor monitoring. Crawls Daraz/Pickaboo/Chaldal for prices and availability.",
+        "port": 8002,
+        "functions": []
+      },
+      "vector-service": {
+        "description": "ML pipeline. Time-series forecasting + market state embedding generation.",
+        "port": 8003,
+        "functions": []
+      },
+      "graph-service": {
+        "description": "Neo4j interface. Product-competitor relationship graph for candidate retrieval.",
+        "port": 8004,
+        "functions": []
+      },
+      "scoring-service": {
+        "description": "Elasticity scoring + decision triage. Cosine similarity → variance tiers.",
+        "port": 8005,
+        "functions": []
+      },
+      "rag-service": {
+        "description": "LLM orchestration. Pricing-RAG and Marketing-RAG pipelines.",
+        "port": 8006,
+        "functions": []
+      },
+      "notification-service": {
+        "description": "WebSocket + email. Pushes alerts and recommendations to dashboard.",
+        "port": 8007,
+        "functions": []
+      }
+    }
+  },
+  "_meta": {
+    "note": "Function arrays populated by AI after running generate_index.py. Group functions into their service by reading FUNCTION_INDEX.json.",
+    "last_updated": "2026-05-10"
+  }
+}
