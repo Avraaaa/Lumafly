@@ -9,6 +9,7 @@ import {
   getCatalogProducts,
   getPublicImageUrl,
 } from "./catalog-data";
+import { AddToCartButton } from "@/components/shop/AddToCartButton";
 
 export const dynamic = "force-dynamic";
 
@@ -246,6 +247,20 @@ export default async function HomePage({ searchParams }: CatalogPageProps) {
                           {inStock ? "In stock" : "Out of stock"}
                         </span>
                       </div>
+
+                      <AddToCartButton
+                        item={{
+                          product_id: product.id,
+                          name: product.name,
+                          unit_price: product.price,
+                          quantity: 1,
+                          image_url: imageUrl,
+                          sku: product.sku,
+                          stock_qty: product.stock_qty,
+                        }}
+                        disabled={!inStock}
+                        className="w-full"
+                      />
                     </div>
                   </article>
                 );

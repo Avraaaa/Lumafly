@@ -7,19 +7,21 @@ backed by pgvector for similarity search over market data.
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, TYPE_CHECKING
 from uuid import UUID
 
 import asyncio
 
 # import google.generativeai as genai  # Gemini — re-enable when switching back
-from groq import AsyncGroq
-from sentence_transformers import SentenceTransformer
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.config import get_settings
 from backend.rag.model_pool import ModelPool
+
+if TYPE_CHECKING:
+    from groq import AsyncGroq
+    from sentence_transformers import SentenceTransformer
 
 logger = logging.getLogger(__name__)
 
@@ -29,22 +31,32 @@ class EmbeddingUnavailableError(RuntimeError):
 
 
 _pool: ModelPool | None = None
-_st_model: SentenceTransformer | None = None
-_groq_client: AsyncGroq | None = None
+_st_model: "SentenceTransformer | None" = None
+_groq_client: "AsyncGroq | None" = None
 
 ST_MODEL_NAME = "all-MiniLM-L6-v2"  # 384-dim, ~90 MB
 
 
-def _get_st_model() -> SentenceTransformer:
+def _get_st_model() -> "SentenceTransformer":
     global _st_model
     if _st_model is None:
+        try:
+            from sentence_transformers import SentenceTransformer
+        except ModuleNotFoundError as exc:
+            raise EmbeddingUnavailableError("The sentence-transformers package is not installed") from exc
         _st_model = SentenceTransformer(ST_MODEL_NAME)
     return _st_model
 
 
-def _get_groq_client(api_key: str) -> AsyncGroq:
+def _get_groq_client(api_key: str) -> "AsyncGroq":
     global _groq_client
+    if not api_key:
+        raise RuntimeError("GROQ_API_KEY is not configured")
     if _groq_client is None:
+        try:
+            from groq import AsyncGroq
+        except ModuleNotFoundError as exc:
+            raise RuntimeError("The groq package is not installed") from exc
         _groq_client = AsyncGroq(api_key=api_key)
     return _groq_client
 
