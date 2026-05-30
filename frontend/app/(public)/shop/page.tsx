@@ -1,0 +1,63 @@
+import type { Metadata } from "next";
+import { StoreShop } from "@/components/shop/StoreShop";
+import {
+  firstQueryValue,
+  getCatalogCategories,
+  getCatalogProducts,
+} from "../catalog-data";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Shop",
+  description: "Shop CloudCamp products.",
+};
+
+const PAGE_SIZE = 24;
+
+type ShopPageProps = {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+};
+
+function parsePage(value: string | string[] | undefined) {
+  const rawValue = firstQueryValue(value);
+  const parsed = rawValue ? Number.parseInt(rawValue, 10) : 1;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+}
+
+export default async function ShopPage({ searchParams }: ShopPageProps) {
+  const params = await searchParams;
+  const search = firstQueryValue(params.q)?.trim() || "";
+  const categoryId = firstQueryValue(params.category) || "";
+  const page = parsePage(params.page);
+  const offset = (page - 1) * PAGE_SIZE;
+
+  const [catalog, categoryResponse] = await Promise.all([
+    getCatalogProducts({
+      search,
+      categoryId: categoryId || undefined,
+      limit: PAGE_SIZE,
+      offset,
+    }),
+    getCatalogCategories(),
+  ]);
+
+  const categories = categoryResponse?.items ?? [];
+  const selectedCategory = categories.find((category) => category.id === categoryId);
+  let heading = "All Products";
+  if (search) {
+    heading = `Search Results for "${search}"`;
+  } else if (selectedCategory) {
+    heading = selectedCategory.name;
+  }
+
+  return (
+    <StoreShop
+      products={catalog?.items ?? []}
+      categories={categories}
+      total={catalog?.total ?? 0}
+      page={page}
+      heading={heading}
+    />
+  );
+}

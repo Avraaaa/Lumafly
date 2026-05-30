@@ -1,0 +1,101 @@
+import Link from "next/link";
+import { ShoppingCart } from "lucide-react";
+import { AddToCartButton } from "@/components/shop/AddToCartButton";
+import type { CatalogProduct } from "@/app/(public)/catalog-data";
+import { formatPrice, getPublicImageUrl } from "@/app/(public)/catalog-data";
+
+function getPrimaryImage(product: CatalogProduct) {
+  const image = product.images[0];
+  if (!image) return null;
+  return getPublicImageUrl(image.storage_path);
+}
+
+export function StoreProductCard({ product }: { product: CatalogProduct }) {
+  const imageUrl = getPrimaryImage(product);
+  const inStock = product.stock_qty > 0;
+  const hasSale = Boolean(product.previous_price);
+
+  return (
+    <div className="group relative overflow-hidden rounded-xl bg-white shadow-raised transition-all duration-300 hover:shadow-overlay">
+      <Link
+        href={`/products/${product.id}`}
+        className="relative block aspect-square overflow-hidden bg-surface-low"
+      >
+        {imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={imageUrl}
+            alt={product.images[0]?.alt_text || product.name}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-content-muted">
+            {product.name}
+          </div>
+        )}
+
+        <div className="absolute left-3 top-3 flex flex-col gap-1.5">
+          {hasSale && (
+            <span className="rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
+              Sale
+            </span>
+          )}
+          {!inStock && (
+            <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-content">
+              Sold Out
+            </span>
+          )}
+        </div>
+      </Link>
+
+      <div className="p-4">
+        <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-content-muted">
+          {product.category_name || "CloudCamp"}
+        </p>
+        <Link
+          href={`/products/${product.id}`}
+          className="line-clamp-1 font-heading text-sm font-semibold text-content transition-colors hover:text-primary"
+        >
+          {product.name}
+        </Link>
+
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-content">
+                {formatPrice(product.price)}
+              </span>
+              {product.previous_price && (
+                <span className="text-xs text-content-muted line-through">
+                  {formatPrice(product.previous_price)}
+                </span>
+              )}
+            </div>
+            {product.sku && (
+              <p className="mt-0.5 truncate text-[10px] text-content-muted">
+                SKU {product.sku}
+              </p>
+            )}
+          </div>
+
+          <AddToCartButton
+            item={{
+              product_id: product.id,
+              name: product.name,
+              unit_price: product.price,
+              quantity: 1,
+              image_url: imageUrl,
+              sku: product.sku,
+              stock_qty: product.stock_qty,
+            }}
+            disabled={!inStock}
+            compact
+            ariaLabel={`Add ${product.name} to cart`}
+          >
+            <ShoppingCart size={18} />
+          </AddToCartButton>
+        </div>
+      </div>
+    </div>
+  );
+}

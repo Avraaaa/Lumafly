@@ -32,6 +32,13 @@ const orderStatuses: Array<OrderStatus | ""> = [
   "returned",
 ];
 
+function titleize(value: string) {
+  return value
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [search, setSearch] = useState("");
@@ -86,19 +93,22 @@ export default function AdminOrdersPage() {
           onChange={(event) => setSearch(event.target.value)}
           className="max-w-sm"
         />
-        <select
-          value={status}
-          onChange={(event) =>
-            setStatus(event.target.value as OrderStatus | "")
-          }
-          className="h-8 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {orderStatuses.map((item) => (
-            <option key={item || "all"} value={item}>
-              {item ? item.replace("_", " ") : "All statuses"}
-            </option>
+        <div className="flex flex-wrap gap-1.5">
+          {orderStatuses.map((s) => (
+            <button
+              key={s || "all"}
+              type="button"
+              onClick={() => setStatus(s)}
+              className={
+                status === s
+                  ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground"
+                  : "px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:bg-muted transition-colors"
+              }
+            >
+              {s ? titleize(s) : "All"}
+            </button>
           ))}
-        </select>
+        </div>
       </div>
 
       {error && (
@@ -107,7 +117,7 @@ export default function AdminOrdersPage() {
         </div>
       )}
 
-      <div className="rounded-md border">
+      <div className="rounded-xl border shadow-sm overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
@@ -123,13 +133,13 @@ export default function AdminOrdersPage() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center">
+                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
                   Loading orders...
                 </TableCell>
               </TableRow>
             ) : orders.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center">
+                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
                   No orders found.
                 </TableCell>
               </TableRow>
@@ -139,17 +149,26 @@ export default function AdminOrdersPage() {
                   <TableCell className="font-medium">
                     <Link
                       href={`/admin/orders/${order.id}`}
-                      className="hover:underline"
+                      className="text-primary hover:underline"
                     >
                       {order.order_number}
                     </Link>
                   </TableCell>
                   <TableCell>
-                    <div className="font-medium">
-                      {order.customer?.name || order.customer?.email || "Guest"}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {order.customer?.phone || order.customer?.email || "-"}
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                        {(order.customer?.name || order.customer?.email || "G")
+                          .charAt(0)
+                          .toUpperCase()}
+                      </div>
+                      <div>
+                        <div className="font-medium">
+                          {order.customer?.name || order.customer?.email || "Guest"}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {order.customer?.phone || order.customer?.email || "-"}
+                        </div>
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell>

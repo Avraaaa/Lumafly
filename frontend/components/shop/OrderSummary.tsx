@@ -26,9 +26,9 @@ export function OrderSummary({
   disabled?: boolean;
 }) {
   const content = (
-    <div className="space-y-4 rounded-md border border-border bg-card p-4">
+    <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-sm">
       <div>
-        <h2 className="text-lg font-semibold">Order summary</h2>
+        <h2 className="mb-1 text-lg font-semibold">Order summary</h2>
         <p className="text-sm text-muted-foreground">
           Server checkout verifies price and stock before the order is created.
         </p>
@@ -45,9 +45,9 @@ export function OrderSummary({
         </div>
         <div className="flex justify-between">
           <span className="text-muted-foreground">Shipping</span>
-          <span>Calculated at checkout</span>
+          <span className="font-medium text-emerald-600">Free</span>
         </div>
-        <div className="flex justify-between border-t border-border pt-3 text-base font-semibold">
+        <div className="flex justify-between border-t border-border pt-3 text-base font-bold">
           <span>Total</span>
           <span>{formatCartPrice(summary.total)}</span>
         </div>
