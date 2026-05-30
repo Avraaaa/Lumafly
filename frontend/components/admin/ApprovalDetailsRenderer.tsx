@@ -401,7 +401,7 @@ function InventoryPanel({
             }
           />
         )}
-        {slowMoving && (
+        {Boolean(slowMoving) && (
           <InlineBadge
             label="Slow moving"
             colorClass="bg-gray-50 text-gray-600 ring-gray-500/10"
