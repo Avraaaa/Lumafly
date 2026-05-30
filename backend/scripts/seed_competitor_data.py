@@ -50,17 +50,21 @@ def _get_asyncpg_url() -> str:
 def _variance_tier(our_vs_avg_pct: float, suggested_action: str) -> tuple[float, str]:
     """Compute (score 0–100, tier) from market delta and suggested action."""
     abs_pct = abs(our_vs_avg_pct)
-    score = min(100.0, abs_pct * 1.5)  # 67% deviation → 100 score
+    score = min(100.0, abs_pct * 1.5)  # 67% deviation -> 100 score
 
     action = suggested_action.lower()
-    if "overpriced" in action or "lower" in action:
-        tier = "critical" if score >= 40 else "opportunity"
+    if "critical_overpriced" in action:
+        tier = "critical_overpriced"
+    elif "overpriced" in action or "lower" in action:
+        tier = "overpriced"
+    elif "significantly_underpriced" in action:
+        tier = "critical_underpriced"
     elif "underpriced" in action or "raise" in action:
-        tier = "opportunity"
-    elif "volatile" in action:
-        tier = "opportunity" if score >= 30 else "safe"
+        tier = "underpriced"
+    elif "review_match" in action or "low_confidence" in action:
+        tier = "low_confidence"
     else:
-        tier = "safe" if score < 25 else "opportunity"
+        tier = "safe"
 
     return round(score, 2), tier
 

@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { ShoppingCart } from "lucide-react";
 import { AddToCartButton } from "@/components/shop/AddToCartButton";
+import { TrackProductView } from "@/components/analytics/TrackProductView";
 import type { CatalogProduct } from "@/app/(public)/catalog-data";
 import { formatPrice, getPublicImageUrl } from "@/app/(public)/catalog-data";
+
+const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
 
 function getPrimaryImage(product: CatalogProduct) {
   const image = product.images[0];
@@ -30,6 +33,7 @@ export function StoreProductCard({
 
   return (
     <div className="group relative overflow-hidden rounded-xl bg-white shadow-raised transition-all duration-300 hover:shadow-overlay">
+      {SHOP_ID && <TrackProductView shopId={SHOP_ID} productId={product.id} />}
       <Link
         href={productHref}
         className="relative block aspect-square overflow-hidden bg-surface-low"

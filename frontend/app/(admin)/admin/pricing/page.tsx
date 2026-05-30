@@ -12,6 +12,11 @@ import {
   Trash2,
   Upload,
   Wand2,
+  ChevronDown,
+  ChevronUp,
+  XCircle,
+  Download,
+  Calculator,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,17 +38,41 @@ import {
   loadPricingDemoData,
   simulatePriceChange,
   type CompetitorPriceItem,
+  type DemandSource,
   type PricingAnalysisItem,
   type PricingAnalysisSummary,
+  type PricingInventoryVerdict,
   type PricingSimulation,
   type PricingSuggestion,
   type PricingTier,
+  type PricingVerdictCategory,
+  approveItem,
+  rejectItem,
 } from "@/lib/api/client";
 
 const TIER_STYLES: Record<PricingTier, string> = {
   safe: "bg-green-50 text-green-700 ring-green-600/20",
-  opportunity: "bg-amber-50 text-amber-700 ring-amber-600/20",
-  critical: "bg-red-50 text-red-700 ring-red-600/20",
+  overpriced: "bg-orange-50 text-orange-700 ring-orange-600/20",
+  critical_overpriced: "bg-red-50 text-red-700 ring-red-600/20",
+  underpriced: "bg-blue-50 text-blue-700 ring-blue-600/20",
+  critical_underpriced: "bg-purple-50 text-purple-700 ring-purple-600/20",
+  low_confidence: "bg-slate-50 text-slate-500 ring-slate-400/20",
+};
+
+const TIER_LABELS: Record<PricingTier, string> = {
+  safe: "Competitive",
+  overpriced: "Review Price",
+  critical_overpriced: "Critical Overpriced",
+  underpriced: "Raise Opportunity",
+  critical_underpriced: "Critical Underpriced",
+  low_confidence: "Low Confidence",
+};
+
+const ACTION_LABELS: Record<string, string> = {
+  hold_price: "Hold",
+  reduce_price: "↓ Reduce",
+  increase_price: "↑ Raise",
+  review_matches: "Review Data",
 };
 
 const PRIORITY_COLORS: Record<string, string> = {
@@ -103,6 +132,36 @@ function getPricingErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Pricing request failed";
 }
 
+function DemandSourceBadge({
+  baseline,
+  source,
+  label,
+}: {
+  baseline: number;
+  source: DemandSource | string;
+  label: string;
+}) {
+  const isDemo = source === "demo_default";
+  const isEstimate = source === "product_sales_count_estimate" || source === "category_average";
+  return (
+    <div className="sm:col-span-2 space-y-1">
+      <p className="text-xs text-muted-foreground">
+        <span className="font-medium">Baseline demand:</span>{" "}
+        {baseline} units/month · {label}
+      </p>
+      {isDemo ? (
+        <p className="text-xs text-amber-600 font-medium">
+          Demo fallback — no real sales data found. Add real orders for accurate simulation.
+        </p>
+      ) : isEstimate ? (
+        <p className="text-xs text-muted-foreground/70">
+          Low confidence estimate — based on historical averages, not recent orders.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function KpiCard({
   label,
   value,
@@ -134,13 +193,83 @@ function KpiCard({
   );
 }
 
+const VERDICT_STYLES: Record<PricingVerdictCategory, { banner: string; label: string }> = {
+  good_for_profit:               { banner: "border-green-200 bg-green-50 text-green-800",   label: "Good for profit optimization" },
+  good_for_clearance:            { banner: "border-blue-200 bg-blue-50 text-blue-800",      label: "Good for inventory clearance" },
+  profit_positive_volume_risky:  { banner: "border-amber-200 bg-amber-50 text-amber-800",   label: "Profit-positive, volume-risky" },
+  revenue_positive_margin_risky: { banner: "border-orange-200 bg-orange-50 text-orange-800", label: "Revenue-positive, margin-risky" },
+  unsafe_low_margin:             { banner: "border-red-200 bg-red-50 text-red-800",         label: "Unsafe — low margin" },
+  bad_for_overstock:             { banner: "border-orange-200 bg-orange-50 text-orange-800", label: "Not recommended — overstock risk" },
+  bad_for_overstock_expiry:      { banner: "border-red-200 bg-red-50 text-red-800",         label: "Not recommended — expiry risk" },
+  neutral_tradeoff:              { banner: "border-slate-200 bg-slate-50 text-slate-700",   label: "Mixed impact — review tradeoffs" },
+};
+
 function TierBadge({ tier }: { tier: PricingTier }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset ${TIER_STYLES[tier]}`}
+      className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset whitespace-nowrap ${TIER_STYLES[tier]}`}
     >
-      {titleize(tier)}
+      {TIER_LABELS[tier] ?? titleize(tier)}
     </span>
+  );
+}
+
+function VerdictBanner({ inventory }: { inventory: PricingInventoryVerdict }) {
+  const style = VERDICT_STYLES[inventory.verdict] ?? VERDICT_STYLES.neutral_tradeoff;
+  return (
+    <div className={`rounded-md border p-3 text-xs sm:col-span-2 ${style.banner}`}>
+      <p className="font-semibold mb-1">{style.label}</p>
+      <p className="leading-relaxed">{inventory.verdict_explanation}</p>
+    </div>
+  );
+}
+
+function InventoryMetrics({ inventory }: { inventory: PricingInventoryVerdict }) {
+  return (
+    <div className="sm:col-span-2 rounded-md bg-muted/30 p-3 text-xs space-y-1.5">
+      <p className="font-medium text-muted-foreground uppercase tracking-wide mb-2">Inventory Context</p>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-1">
+        <span className="text-muted-foreground">Current Stock</span>
+        <span className={`font-medium ${inventory.is_low_stock ? "text-amber-700" : inventory.is_high_stock ? "text-orange-700" : ""}`}>
+          {inventory.stock_qty} units
+          {inventory.is_low_stock ? " (low)" : inventory.is_high_stock ? " (overstock)" : ""}
+        </span>
+
+        <span className="text-muted-foreground">Units vs Baseline</span>
+        <span className={`font-medium ${inventory.unit_delta < 0 ? "text-orange-700" : inventory.unit_delta > 0 ? "text-green-700" : ""}`}>
+          {inventory.unit_delta > 0 ? "+" : ""}{inventory.unit_delta} units ({Number(inventory.unit_change_pct) > 0 ? "+" : ""}{Number(inventory.unit_change_pct).toFixed(0)}%)
+        </span>
+
+        {inventory.unit_delta < 0 ? (
+          <>
+            <span className="text-muted-foreground">Extra Unsold Units</span>
+            <span className="font-medium text-orange-700">{inventory.unsold_increase} units left vs baseline</span>
+          </>
+        ) : null}
+
+        {inventory.days_to_clear_current != null || inventory.days_to_clear_projected != null ? (
+          <>
+            <span className="text-muted-foreground">Days to Clear Stock</span>
+            <span className="font-medium">
+              {inventory.days_to_clear_current ?? "—"} → {inventory.days_to_clear_projected ?? "—"} days
+            </span>
+          </>
+        ) : null}
+
+        {inventory.expiry_date ? (
+          <>
+            <span className={`text-muted-foreground ${inventory.expiry_risk ? "text-red-700" : ""}`}>
+              Expiry Date
+            </span>
+            <span className={`font-medium ${inventory.expiry_risk ? "text-red-700" : ""}`}>
+              {inventory.expiry_date}
+              {inventory.days_until_expiry != null ? ` (${inventory.days_until_expiry}d)` : ""}
+              {inventory.expiry_risk ? " ⚠ Urgent" : ""}
+            </span>
+          </>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -155,7 +284,11 @@ export default function PricingPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [processing, setProcessing] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [isVarianceExpanded, setIsVarianceExpanded] = useState(false);
+  const [isCompetitorsExpanded, setIsCompetitorsExpanded] = useState(false);
+  const [reviewProductId, setReviewProductId] = useState<string | null>(null);
   const [varianceSort, setVarianceSort] = useState<SortState<VarianceSortKey>>({
     key: "gap",
     direction: "asc",
@@ -169,13 +302,29 @@ export default function PricingPage() {
     () => items.find((item) => item.product_id === selectedProductId) ?? items[0],
     [items, selectedProductId],
   );
+
+  const selectedProductSuggestion = useMemo(
+    () => suggestions.find((s) => String(s.details?.product_id) === (selectedProduct?.product_id ?? "")),
+    [suggestions, selectedProduct],
+  );
   const sortedVarianceItems = useMemo(
     () => sortItems(items, varianceSort, getVarianceSortValue),
     [items, varianceSort],
   );
   const sortedCompetitors = useMemo(
-    () => sortItems(competitors, competitorSort, getCompetitorSortValue),
-    [competitors, competitorSort],
+    () => sortItems(
+      reviewProductId
+        ? competitors.filter((item) => item.product_id === reviewProductId)
+        : competitors,
+      competitorSort,
+      getCompetitorSortValue,
+    ),
+    [competitors, competitorSort, reviewProductId],
+  );
+
+  const reviewProduct = useMemo(
+    () => items.find((item) => item.product_id === reviewProductId) ?? null,
+    [items, reviewProductId],
   );
 
   function load() {
@@ -193,7 +342,8 @@ export default function PricingPage() {
         setSuggestions(suggestionData.items);
         if (!selectedProductId && analysis.items[0]) {
           setSelectedProductId(analysis.items[0].product_id);
-          setProposedPrice(String(toNumber(analysis.items[0].market_avg_price || analysis.items[0].our_price)));
+          // Default to current price; user explicitly enters their target
+          setProposedPrice(String(toNumber(analysis.items[0].our_price)));
         }
       })
       .catch((err: unknown) => {
@@ -252,6 +402,105 @@ export default function PricingPage() {
     });
   }
 
+  async function handleApproveSuggestion(id: string) {
+    setProcessing(id);
+    try {
+      await approveItem(id);
+      setSuggestions(s => s.filter(i => i.id !== id));
+      setMessage("Pricing suggestion approved and applied.");
+    } catch (err: unknown) {
+      setError(getPricingErrorMessage(err));
+    } finally {
+      setProcessing(null);
+    }
+  }
+
+  async function handleRejectSuggestion(id: string) {
+    setProcessing(id);
+    try {
+      await rejectItem(id, "Rejected from Pricing dashboard");
+      setSuggestions(s => s.filter(i => i.id !== id));
+      setMessage("Pricing suggestion rejected.");
+    } catch (err: unknown) {
+      setError(getPricingErrorMessage(err));
+    } finally {
+      setProcessing(null);
+    }
+  }
+
+  function handleExportCSV() {
+    if (suggestions.length === 0) {
+      setError("No suggestions to export.");
+      return;
+    }
+
+    const headers = [
+      "ID",
+      "Product ID",
+      "Summary",
+      "Priority",
+      "Action Type",
+      "Recommended Price",
+      "Expected Revenue Delta",
+      "Expected Profit Delta",
+      "Expected Units Delta",
+      "Reasoning"
+    ];
+
+    const rows = suggestions.map((s) => {
+      const d = s.details;
+      return [
+        s.id,
+        String(d.product_id ?? ""),
+        `"${(s.summary || "").replace(/"/g, '""')}"`,
+        s.priority,
+        s.action_type,
+        String(d.recommended_price ?? ""),
+        String(d.expected_revenue_delta ?? ""),
+        String(d.expected_gross_profit_delta ?? ""),
+        String(d.expected_units_delta ?? ""),
+        `"${String(d.reasoning ?? "").replace(/"/g, '""')}"`
+      ];
+    });
+
+    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `pricing_suggestions_${new Date().toISOString().split("T")[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  function handleJumpToSimulation(suggestion: PricingSuggestion) {
+    const d = suggestion.details;
+    if (d?.product_id) {
+      setSelectedProductId(String(d.product_id));
+      if (d.recommended_price) {
+        setProposedPrice(String(toNumber(d.recommended_price as string | number)));
+      }
+      setSimulation(null);
+      // Optional: scroll to the simulator section
+      setTimeout(() => {
+        document.getElementById("simulator-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 50);
+    }
+  }
+
+  function handleReviewData(productId: string) {
+    setReviewProductId(productId);
+    setIsCompetitorsExpanded(true);
+    setTimeout(() => {
+      document.getElementById("competitor-feed-section")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 50);
+  }
+
   function handleSimulate() {
     if (!selectedProduct) return;
     const parsedPrice = Number.parseFloat(proposedPrice);
@@ -304,6 +553,17 @@ export default function PricingPage() {
             {isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Wand2 className="mr-1 h-4 w-4" />}
             Generate Suggestions
           </Button>
+          {suggestions.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCSV}
+              disabled={isPending || loading}
+            >
+              <Download className="mr-1 h-4 w-4" />
+              Export CSV
+            </Button>
+          )}
         </div>
       </div>
 
@@ -329,28 +589,31 @@ export default function PricingPage() {
           loading={loading}
         />
         <KpiCard
-          label="Safe"
+          label="Competitive"
           value={summary?.safe ?? "-"}
+          sub="Within ±10% of market"
           icon={<CheckCircle className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
-          label="Opportunity"
-          value={summary?.opportunity ?? "-"}
-          icon={<BarChart3 className="h-4 w-4" />}
+          label="Overpriced"
+          value={(summary != null) ? (summary.overpriced + summary.critical_overpriced) : "-"}
+          sub={summary != null ? `${summary.critical_overpriced} critical (>25% above)` : undefined}
+          icon={<ArrowDown className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
-          label="Critical"
-          value={summary?.critical ?? "-"}
-          icon={<ArrowDown className="h-4 w-4" />}
+          label="Underpriced"
+          value={(summary != null) ? (summary.underpriced + summary.critical_underpriced) : "-"}
+          sub={summary != null ? `${summary.critical_underpriced} critical (>25% below)` : undefined}
+          icon={<ArrowUp className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
           label="Avg Gap"
           value={formatPct(summary?.avg_market_gap_pct)}
-          sub={`${summary?.reduce_price_count ?? 0} reduce, ${summary?.increase_price_count ?? 0} increase`}
-          icon={<ArrowUp className="h-4 w-4" />}
+          sub={`${summary?.reduce_price_count ?? 0} reduce, ${summary?.increase_price_count ?? 0} raise`}
+          icon={<BarChart3 className="h-4 w-4" />}
           loading={loading}
         />
       </div>
@@ -358,83 +621,129 @@ export default function PricingPage() {
       <section className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-base font-semibold">Variance Scores</h3>
-            <span className="text-xs text-muted-foreground">{items.length} products</span>
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-semibold">Variance Scores</h3>
+              <span className="text-xs text-muted-foreground">{items.length} products</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsVarianceExpanded(!isVarianceExpanded)}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              {isVarianceExpanded ? (
+                <><ChevronUp className="mr-2 h-4 w-4" /> Collapse</>
+              ) : (
+                <><ChevronDown className="mr-2 h-4 w-4" /> Expand</>
+              )}
+            </Button>
           </div>
-          <div className="overflow-hidden rounded-lg border border-border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 text-left font-medium">
-                    <SortButton
-                      label="Product"
-                      sortKey="product"
-                      sort={varianceSort}
-                      onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
-                    />
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    <SortButton
-                      label="Our Price"
-                      sortKey="ourPrice"
-                      sort={varianceSort}
-                      onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
-                      align="right"
-                    />
-                  </th>
-                  <th className="hidden px-4 py-2.5 text-right font-medium md:table-cell">
-                    <SortButton
-                      label="Market Avg"
-                      sortKey="marketAvg"
-                      sort={varianceSort}
-                      onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
-                      align="right"
-                    />
-                  </th>
-                  <th className="px-4 py-2.5 text-right font-medium">
-                    <SortButton
-                      label="Gap"
-                      sortKey="gap"
-                      sort={varianceSort}
-                      onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
-                      align="right"
-                    />
-                  </th>
-                  <th className="px-4 py-2.5 text-left font-medium">
-                    <SortButton
-                      label="Tier"
-                      sortKey="tier"
-                      sort={varianceSort}
-                      onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
-                    />
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {sortedVarianceItems.map((item) => (
-                  <tr key={item.product_id} className="hover:bg-muted/30">
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{item.product_name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {item.sku ?? "-"} - {item.competitor_count} competitors
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right">{formatMoney(item.our_price)}</td>
-                    <td className="hidden px-4 py-3 text-right md:table-cell">
-                      {item.market_avg_price == null ? "-" : formatMoney(item.market_avg_price)}
-                    </td>
-                    <td className="px-4 py-3 text-right">{formatPct(item.our_vs_market_avg_pct)}</td>
-                    <td className="px-4 py-3">
-                      <TierBadge tier={item.variance_tier} />
-                    </td>
+          <div className={`rounded-lg border border-border ${isVarianceExpanded ? "overflow-hidden" : "max-h-[300px] overflow-y-auto"}`}>
+            <table className="w-full text-sm relative">
+              <thead className="bg-muted/95 backdrop-blur text-muted-foreground sticky top-0 z-10 shadow-[0_1px_0_0_hsl(var(--border))]">
+                  <tr>
+                    <th className="px-4 py-2.5 text-left font-medium">
+                      <SortButton
+                        label="Product"
+                        sortKey="product"
+                        sort={varianceSort}
+                        onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
+                      />
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      <SortButton
+                        label="Our Price"
+                        sortKey="ourPrice"
+                        sort={varianceSort}
+                        onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
+                        align="right"
+                      />
+                    </th>
+                    <th className="hidden px-4 py-2.5 text-right font-medium md:table-cell">
+                      <SortButton
+                        label="Market Median"
+                        sortKey="marketAvg"
+                        sort={varianceSort}
+                        onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
+                        align="right"
+                      />
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      <SortButton
+                        label="Gap"
+                        sortKey="gap"
+                        sort={varianceSort}
+                        onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
+                        align="right"
+                      />
+                    </th>
+                    <th className="px-4 py-2.5 text-left font-medium">
+                      <SortButton
+                        label="Tier"
+                        sortKey="tier"
+                        sort={varianceSort}
+                        onSort={(key) => setVarianceSort((current) => nextSort(current, key))}
+                      />
+                    </th>
+                    <th className="hidden px-4 py-2.5 text-left font-medium lg:table-cell">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {sortedVarianceItems.map((item) => {
+                    const gap = toNumber(item.our_vs_market_avg_pct);
+                    const gapColor =
+                      item.our_vs_market_avg_pct == null
+                        ? "text-muted-foreground"
+                        : gap > 10
+                        ? "text-red-600 font-medium"
+                        : gap < -10
+                        ? "text-blue-600 font-medium"
+                        : "text-green-700";
+                    return (
+                      <tr key={item.product_id} className="hover:bg-muted/30">
+                        <td className="px-4 py-3">
+                          <div className="font-medium">{item.product_name}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {item.sku ?? "-"} · {item.valid_competitor_count ?? item.competitor_count} valid competitors
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right">{formatMoney(item.our_price)}</td>
+                        <td className="hidden px-4 py-3 text-right md:table-cell">
+                          {item.market_median_price != null
+                            ? formatMoney(item.market_median_price)
+                            : item.market_avg_price == null
+                            ? "-"
+                            : formatMoney(item.market_avg_price)}
+                        </td>
+                        <td className={`px-4 py-3 text-right ${gapColor}`}>
+                          {formatPct(item.our_vs_market_avg_pct)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <TierBadge tier={item.variance_tier} />
+                        </td>
+                        <td className="hidden px-4 py-3 text-xs text-muted-foreground lg:table-cell">
+                          {item.suggested_action === "review_matches" ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleReviewData(item.product_id)}
+                              className="h-7 px-2 text-xs text-blue-700 hover:bg-blue-50 hover:text-blue-800"
+                            >
+                              Review Data
+                            </Button>
+                          ) : (
+                            ACTION_LABELS[item.suggested_action] ?? item.suggested_action
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-3" id="simulator-section">
           <h3 className="text-base font-semibold">Price Impact Simulator</h3>
           <div className="space-y-4 rounded-lg border border-border p-5">
             <label className="flex flex-col gap-1.5 text-sm">
@@ -444,7 +753,12 @@ export default function PricingPage() {
                 onChange={(event) => {
                   const item = items.find((entry) => entry.product_id === event.target.value);
                   setSelectedProductId(event.target.value);
-                  setProposedPrice(String(toNumber(item?.market_avg_price || item?.our_price)));
+                  // Prefill with suggestion's recommended price when one exists; otherwise current price
+                  const sugg = suggestions.find((s) => String(s.details?.product_id) === event.target.value);
+                  const prefill = sugg
+                    ? String(toNumber(sugg.details?.recommended_price as string | undefined))
+                    : String(toNumber(item?.our_price));
+                  setProposedPrice(prefill);
                   setSimulation(null);
                 }}
                 className="h-10 rounded-md border border-input bg-background px-3 text-sm"
@@ -468,17 +782,73 @@ export default function PricingPage() {
             <Button onClick={handleSimulate} disabled={!selectedProduct || isPending}>
               Simulate Impact
             </Button>
-            {simulation ? (
-              <div className="grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
-                <Metric label="Estimated Units" value={simulation.estimated_units} />
-                <Metric label="Revenue Delta" value={formatMoney(simulation.revenue_delta)} />
-                <Metric label="Margin Delta" value={formatMoney(simulation.margin_delta)} />
-                <Metric label="Projected Margin" value={formatPct(simulation.projected_margin_pct)} />
-                {simulation.warnings.length > 0 ? (
-                  <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 sm:col-span-2">
-                    {simulation.warnings.join(" ")}
+            {selectedProduct ? (
+              <div className="rounded-md bg-muted/30 p-3 text-xs text-muted-foreground space-y-0.5">
+                <div className="flex justify-between">
+                  <span>Current Price</span>
+                  <span className="font-medium text-foreground">{formatMoney(selectedProduct.our_price)}</span>
+                </div>
+                {selectedProduct.cost_price != null ? (
+                  <div className="flex justify-between">
+                    <span>Cost Price</span>
+                    <span className="font-medium text-foreground">{formatMoney(selectedProduct.cost_price)}</span>
                   </div>
                 ) : null}
+                {selectedProduct.market_median_price != null ? (
+                  <div className="flex justify-between">
+                    <span>Market Median</span>
+                    <span className="font-medium text-foreground">{formatMoney(selectedProduct.market_median_price)}</span>
+                  </div>
+                ) : null}
+                {selectedProductSuggestion ? (
+                  <div className="flex justify-between text-blue-600">
+                    <span>Suggested Target</span>
+                    <span className="font-medium">{formatMoney(String(selectedProductSuggestion.details?.recommended_price ?? ""))}</span>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            {simulation ? (
+              <div className="grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
+                <DemandSourceBadge
+                  baseline={simulation.baseline_units}
+                  source={simulation.demand_source}
+                  label={simulation.demand_source_label}
+                />
+                <Metric
+                  label="Projected Units"
+                  value={`${simulation.baseline_units} → ${simulation.estimated_units}`}
+                  sub={`demand impact: ${Number(simulation.demand_change_pct) >= 0 ? "+" : ""}${Number(simulation.demand_change_pct).toFixed(1)}%`}
+                />
+                <Metric label="Projected Margin %" value={formatPct(simulation.projected_margin_pct)} />
+                <Metric
+                  label="Revenue"
+                  value={`${formatMoney(simulation.current_revenue)} → ${formatMoney(simulation.projected_revenue)}`}
+                />
+                <Metric
+                  label="Revenue Δ"
+                  value={`${formatMoney(simulation.revenue_delta)} (${Number(simulation.revenue_delta_pct) >= 0 ? "+" : ""}${formatPct(simulation.revenue_delta_pct)})`}
+                />
+                <Metric
+                  label="Gross Profit"
+                  value={`${formatMoney(simulation.current_margin)} → ${formatMoney(simulation.projected_margin)}`}
+                />
+                <Metric
+                  label="Gross Profit Δ"
+                  value={`${formatMoney(simulation.margin_delta)} (${Number(simulation.margin_delta_pct) >= 0 ? "+" : ""}${formatPct(simulation.margin_delta_pct)})`}
+                />
+                {simulation.cost_price == null ? (
+                  <p className="text-xs text-muted-foreground sm:col-span-2">
+                    No cost price on file — gross profit is estimated from price alone.
+                  </p>
+                ) : null}
+                {simulation.warnings.length > 0 ? (
+                  <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 sm:col-span-2 space-y-1">
+                    {simulation.warnings.map((w, i) => <p key={i}>{w}</p>)}
+                  </div>
+                ) : null}
+                <InventoryMetrics inventory={simulation.inventory} />
+                <VerdictBanner inventory={simulation.inventory} />
               </div>
             ) : null}
           </div>
@@ -496,20 +866,136 @@ export default function PricingPage() {
           </p>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
-            {suggestions.map((suggestion) => (
-              <div
-                key={suggestion.id}
-                className={`rounded-lg border p-4 ${PRIORITY_COLORS[suggestion.priority] ?? PRIORITY_COLORS.normal}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <p className="text-sm font-medium">{suggestion.summary}</p>
-                  <span className="shrink-0 text-xs font-semibold uppercase">{suggestion.priority}</span>
+            {suggestions.map((suggestion) => {
+              const d = suggestion.details;
+              const confidenceColors: Record<string, string> = {
+                high: "bg-green-100 text-green-700",
+                medium: "bg-amber-100 text-amber-700",
+                low: "bg-slate-100 text-slate-600",
+              };
+              return (
+                <div
+                  key={suggestion.id}
+                  className={`rounded-lg border p-4 ${PRIORITY_COLORS[suggestion.priority] ?? PRIORITY_COLORS.normal}`}
+                >
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <p className="text-sm font-semibold leading-snug">{suggestion.summary}</p>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {d.confidence ? (
+                        <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ${confidenceColors[d.confidence] ?? confidenceColors.low}`}>
+                          {d.confidence} confidence
+                        </span>
+                      ) : null}
+                      <span className="text-xs font-semibold uppercase">{suggestion.priority}</span>
+                    </div>
+                  </div>
+
+                  {/* Diagnosis */}
+                  <div className="rounded-md bg-white/50 border border-current/10 p-2.5 mb-2.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide opacity-50 mb-1">Diagnosis</p>
+                    <p className="text-xs leading-relaxed">{d.diagnosis ?? d.reasoning}</p>
+                  </div>
+
+                  {/* Proposed action + impact (only for actionable recommendations) */}
+                  {d.proposed_action ? (
+                    <>
+                      <div className="rounded-md bg-white/50 border border-current/10 p-2.5 mb-2.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide opacity-50 mb-1">Proposed Action</p>
+                        <p className="text-xs font-medium">{d.proposed_action}</p>
+                        {d.objective ? (
+                          <p className="text-xs mt-1 opacity-75">{d.objective}</p>
+                        ) : null}
+                      </div>
+
+                      {(d.expected_revenue_delta != null || d.expected_gross_profit_delta != null || d.expected_units_delta != null) ? (
+                        <div className="grid grid-cols-3 gap-1.5 mb-2.5">
+                          {d.expected_revenue_delta != null ? (
+                            <div className="rounded bg-white/50 p-2 text-center">
+                              <p className="text-[10px] uppercase tracking-wide opacity-50">Revenue Δ</p>
+                              <p className={`text-xs font-semibold ${Number(d.expected_revenue_delta) >= 0 ? "text-green-700" : "text-red-700"}`}>
+                                {Number(d.expected_revenue_delta) >= 0 ? "+" : ""}{Number(d.expected_revenue_delta).toFixed(0)} ৳
+                              </p>
+                              {d.expected_revenue_delta_pct != null ? (
+                                <p className="text-[10px] opacity-50">{formatPct(d.expected_revenue_delta_pct)}</p>
+                              ) : null}
+                            </div>
+                          ) : null}
+                          {d.expected_gross_profit_delta != null ? (
+                            <div className="rounded bg-white/50 p-2 text-center">
+                              <p className="text-[10px] uppercase tracking-wide opacity-50">Profit Δ</p>
+                              <p className={`text-xs font-semibold ${Number(d.expected_gross_profit_delta) >= 0 ? "text-green-700" : "text-red-700"}`}>
+                                {Number(d.expected_gross_profit_delta) >= 0 ? "+" : ""}{Number(d.expected_gross_profit_delta).toFixed(0)} ৳
+                              </p>
+                              {d.expected_gross_profit_delta_pct != null ? (
+                                <p className="text-[10px] opacity-50">{formatPct(d.expected_gross_profit_delta_pct)}</p>
+                              ) : null}
+                            </div>
+                          ) : null}
+                          {d.expected_units_delta != null ? (
+                            <div className="rounded bg-white/50 p-2 text-center">
+                              <p className="text-[10px] uppercase tracking-wide opacity-50">Units Δ</p>
+                              <p className={`text-xs font-semibold ${d.expected_units_delta >= 0 ? "text-green-700" : "text-orange-700"}`}>
+                                {d.expected_units_delta >= 0 ? "+" : ""}{d.expected_units_delta}
+                              </p>
+                              <p className="text-[10px] opacity-50">/ 30-day</p>
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </>
+                  ) : null}
+
+                  {/* Tradeoffs */}
+                  {d.tradeoffs && d.tradeoffs.length > 0 ? (
+                    <div className="mb-2.5 space-y-0.5">
+                      {d.tradeoffs.map((t, i) => (
+                        <p key={i} className="text-xs opacity-70 leading-snug">&#8226; {t}</p>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <div className="flex justify-end gap-2 border-t border-current/10 pt-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleJumpToSimulation(suggestion)}
+                      className="h-7 text-xs text-blue-700 hover:text-blue-800 hover:bg-blue-100/50 mr-auto"
+                    >
+                      <Calculator className="mr-1 h-3 w-3" />
+                      Simulate
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleApproveSuggestion(suggestion.id)}
+                      disabled={processing === suggestion.id}
+                      className="h-7 text-xs text-green-700 hover:text-green-800 hover:bg-green-100/50"
+                    >
+                      {processing === suggestion.id ? (
+                        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                      ) : (
+                        <CheckCircle className="mr-1 h-3 w-3" />
+                      )}
+                      Approve
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleRejectSuggestion(suggestion.id)}
+                      disabled={processing === suggestion.id}
+                      className="h-7 text-xs text-red-700 hover:text-red-800 hover:bg-red-100/50"
+                    >
+                      {processing === suggestion.id ? (
+                        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                      ) : (
+                        <XCircle className="mr-1 h-3 w-3" />
+                      )}
+                      Reject
+                    </Button>
+                  </div>
                 </div>
-                <p className="mt-2 text-xs opacity-80">
-                  {String(suggestion.details.reasoning ?? "Review in the approval queue before applying.")}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
         <p className="text-xs text-muted-foreground">
@@ -517,94 +1003,128 @@ export default function PricingPage() {
         </p>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3" id="competitor-feed-section">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-base font-semibold">Competitor Price Feed</h3>
-          <span className="text-xs text-muted-foreground">{competitors.length} listings</span>
+          <div className="flex items-center gap-2">
+            <h3 className="text-base font-semibold">Competitor Price Feed</h3>
+            <span className="text-xs text-muted-foreground">
+              {sortedCompetitors.length} of {competitors.length} listings
+            </span>
+            {reviewProduct ? (
+              <span className="rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
+                Reviewing {reviewProduct.product_name}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-2">
+            {reviewProductId ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setReviewProductId(null)}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                Clear Review
+              </Button>
+            ) : null}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsCompetitorsExpanded(!isCompetitorsExpanded)}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              {isCompetitorsExpanded ? (
+                <><ChevronUp className="mr-2 h-4 w-4" /> Collapse</>
+              ) : (
+                <><ChevronDown className="mr-2 h-4 w-4" /> Expand</>
+              )}
+            </Button>
+          </div>
         </div>
-        <div className="overflow-hidden rounded-lg border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2.5 text-left font-medium">
-                  <SortButton
-                    label="Product"
-                    sortKey="product"
-                    sort={competitorSort}
-                    onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
-                  />
-                </th>
-                <th className="px-4 py-2.5 text-left font-medium">
-                  <SortButton
-                    label="Competitor"
-                    sortKey="competitor"
-                    sort={competitorSort}
-                    onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
-                  />
-                </th>
-                <th className="px-4 py-2.5 text-right font-medium">
-                  <SortButton
-                    label="Price"
-                    sortKey="price"
-                    sort={competitorSort}
-                    onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
-                    align="right"
-                  />
-                </th>
-                <th className="hidden px-4 py-2.5 text-right font-medium md:table-cell">
-                  <SortButton
-                    label="Gap"
-                    sortKey="gap"
-                    sort={competitorSort}
-                    onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
-                    align="right"
-                  />
-                </th>
-                <th className="hidden px-4 py-2.5 text-left font-medium lg:table-cell">
-                  <SortButton
-                    label="Stock"
-                    sortKey="stock"
-                    sort={competitorSort}
-                    onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
-                  />
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {sortedCompetitors.slice(0, 80).map((item) => (
-                <tr key={`${item.product_id}-${item.platform}-${item.source_url}`} className="hover:bg-muted/30">
-                  <td className="px-4 py-3">
-                    <div className="font-medium">{item.product_name}</div>
-                    <div className="text-xs text-muted-foreground">{item.sku ?? "-"}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium">{item.platform}</div>
-                    <div className="text-xs text-muted-foreground">{item.seller_name ?? item.competitor_name ?? "-"}</div>
-                  </td>
-                  <td className="px-4 py-3 text-right">{formatMoney(item.competitor_price)}</td>
-                  <td className="hidden px-4 py-3 text-right md:table-cell">
-                    {formatPct(item.price_gap_pct)}
-                  </td>
-                  <td className="hidden px-4 py-3 lg:table-cell">
-                    <span className={item.in_stock ? "text-green-700" : "text-red-700"}>
-                      {item.in_stock ? "In stock" : "Out"}
-                    </span>
-                  </td>
+        <div className={`rounded-lg border border-border ${isCompetitorsExpanded ? "overflow-hidden" : "max-h-[300px] overflow-y-auto"}`}>
+          <table className="w-full text-sm relative">
+            <thead className="bg-muted/95 backdrop-blur text-muted-foreground sticky top-0 z-10 shadow-[0_1px_0_0_hsl(var(--border))]">
+                <tr>
+                  <th className="px-4 py-2.5 text-left font-medium">
+                    <SortButton
+                      label="Product"
+                      sortKey="product"
+                      sort={competitorSort}
+                      onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
+                    />
+                  </th>
+                  <th className="px-4 py-2.5 text-left font-medium">
+                    <SortButton
+                      label="Competitor"
+                      sortKey="competitor"
+                      sort={competitorSort}
+                      onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
+                    />
+                  </th>
+                  <th className="px-4 py-2.5 text-right font-medium">
+                    <SortButton
+                      label="Price"
+                      sortKey="price"
+                      sort={competitorSort}
+                      onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
+                      align="right"
+                    />
+                  </th>
+                  <th className="hidden px-4 py-2.5 text-right font-medium md:table-cell">
+                    <SortButton
+                      label="Gap"
+                      sortKey="gap"
+                      sort={competitorSort}
+                      onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
+                      align="right"
+                    />
+                  </th>
+                  <th className="hidden px-4 py-2.5 text-left font-medium lg:table-cell">
+                    <SortButton
+                      label="Stock"
+                      sortKey="stock"
+                      sort={competitorSort}
+                      onSort={(key) => setCompetitorSort((current) => nextSort(current, key))}
+                    />
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {sortedCompetitors.slice(0, 80).map((item) => (
+                  <tr key={`${item.product_id}-${item.platform}-${item.source_url}`} className="hover:bg-muted/30">
+                    <td className="px-4 py-3">
+                      <div className="font-medium">{item.product_name}</div>
+                      <div className="text-xs text-muted-foreground">{item.sku ?? "-"}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium">{item.platform}</div>
+                      <div className="text-xs text-muted-foreground">{item.seller_name ?? item.competitor_name ?? "-"}</div>
+                    </td>
+                    <td className="px-4 py-3 text-right">{formatMoney(item.competitor_price)}</td>
+                    <td className="hidden px-4 py-3 text-right md:table-cell">
+                      {formatPct(item.price_gap_pct)}
+                    </td>
+                    <td className="hidden px-4 py-3 lg:table-cell">
+                      <span className={item.in_stock ? "text-green-700" : "text-red-700"}>
+                        {item.in_stock ? "In stock" : "Out"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
       </section>
     </div>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string | number }) {
+function Metric({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
     <div className="rounded-md bg-muted/40 p-3">
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className="mt-1 font-semibold">{value}</p>
+      {sub ? <p className="mt-0.5 text-[10px] text-muted-foreground">{sub}</p> : null}
     </div>
   );
 }

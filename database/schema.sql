@@ -224,7 +224,7 @@ CREATE TABLE variance_scores (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
     score DECIMAL(5, 2) NOT NULL,  -- 0.00 to 100.00
-    tier VARCHAR(20) NOT NULL CHECK (tier IN ('safe', 'opportunity', 'critical')),
+    tier VARCHAR(30) NOT NULL CHECK (tier IN ('safe', 'overpriced', 'critical_overpriced', 'underpriced', 'critical_underpriced', 'low_confidence')),
     computed_at TIMESTAMPTZ DEFAULT NOW()
 );
 

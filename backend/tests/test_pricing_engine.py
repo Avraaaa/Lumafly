@@ -1,19 +1,20 @@
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
 from backend.services.pricing.service import (
     ProductMarketSummary,
     build_pricing_suggestion,
-    classify_variance,
+    classify_tier,
     estimate_price_impact,
 )
 
 
-def test_classify_variance_thresholds() -> None:
-    assert classify_variance(Decimal("14.99")) == "safe"
-    assert classify_variance(Decimal("15.00")) == "opportunity"
-    assert classify_variance(Decimal("40.00")) == "opportunity"
-    assert classify_variance(Decimal("40.01")) == "critical"
+def test_classify_tier_thresholds() -> None:
+    assert classify_tier(Decimal("9.99"), 3) == "safe"
+    assert classify_tier(Decimal("10.00"), 3) == "overpriced"
+    assert classify_tier(Decimal("24.99"), 3) == "overpriced"
+    assert classify_tier(Decimal("25.00"), 3) == "critical_overpriced"
 
 
 def test_estimate_price_impact_warns_when_margin_falls() -> None:
@@ -25,7 +26,7 @@ def test_estimate_price_impact_warns_when_margin_falls() -> None:
     )
 
     assert result["projected_revenue"] > 0
-    assert "Projected gross margin is below 15%." in result["warnings"]
+    assert any("Projected gross margin" in w and "minimum floor" in w for w in result["warnings"])
 
 
 def test_build_pricing_suggestion_reduces_overpriced_product() -> None:
@@ -37,16 +38,20 @@ def test_build_pricing_suggestion_reduces_overpriced_product() -> None:
         category="Demo",
         our_price=Decimal("150.00"),
         cost_price=Decimal("80.00"),
-        stock_qty=12,
+        stock_qty=100,
         sales_count=30,
+        expiry_date=date.today() + timedelta(days=15),
+        shelf_life_days=None,
         competitor_count=4,
+        valid_competitor_count=4,
         market_min_price=Decimal("100.00"),
         market_avg_price=Decimal("110.00"),
+        market_median_price=Decimal("110.00"),
         market_max_price=Decimal("125.00"),
         cheapest_competitor="Daraz",
         our_vs_market_avg_pct=Decimal("36.36"),
         variance_score=Decimal("36.36"),
-        variance_tier="opportunity",
+        variance_tier="overpriced",
         suggested_action="reduce_price",
     )
 

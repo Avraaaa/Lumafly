@@ -98,6 +98,7 @@
 - [x] AI/rule-based pricing suggestion chain (`POST /api/pricing/generate-suggestions` -> `approval_queue`)
 - [x] Price impact simulator (`POST /api/pricing/simulate`)
 - [x] Pricing dashboard page (`/admin/pricing`)
+- [x] Pricing engine hardening — directional tier system (critical_overpriced / overpriced / safe / underpriced / critical_underpriced / low_confidence), match-confidence filtering (≥0.70), median-based market reference price, direction-aware suggestions and simulator warnings, updated frontend labels and gap color coding
 
 ### Week 12: Marketing Engine
 - [x] Campaign management CRUD (`GET/POST /api/marketing/campaigns`, `GET/PUT/DELETE /api/marketing/campaigns/{id}`, `PATCH /api/marketing/campaigns/{id}/status` — full status state machine: draft → scheduled/active → paused/completed/cancelled)

@@ -76,6 +76,15 @@ class ProductBase(BaseModel):
                 return None
         return v
 
+    @field_validator("expiry_date", mode="before")
+    @classmethod
+    def coerce_empty_expiry(cls, v: object) -> object:
+        """Accept empty string from HTML date inputs and treat as no date."""
+        if v == "":
+            return None
+
+        return v
+
 
 class ProductCreate(ProductBase):
     pass
@@ -106,6 +115,13 @@ class ProductUpdate(BaseModel):
             v = v.strip()
             if not v:
                 return None
+        return v
+
+    @field_validator("expiry_date", mode="before")
+    @classmethod
+    def coerce_empty_expiry(cls, v: object) -> object:
+        if v == "":
+            return None
         return v
 
 

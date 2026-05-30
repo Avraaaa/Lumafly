@@ -9,6 +9,10 @@ import { Category, Product } from "@/lib/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { toast } from "sonner";
 
+function getRouteId(id: string | string[] | undefined): string | undefined {
+  return Array.isArray(id) ? id[0] : id;
+}
+
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   if (value === null || value === undefined || value === "") return null;
   return (
@@ -21,6 +25,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 
 export default function ProductDetailPage() {
   const params = useParams();
+  const productId = getRouteId(params.id);
   const router = useRouter();
   const [product, setProduct] = useState<Product | null>(null);
   const [categoryName, setCategoryName] = useState<string | null>(null);
@@ -28,9 +33,9 @@ export default function ProductDetailPage() {
   const [archiving, setArchiving] = useState(false);
 
   useEffect(() => {
-    if (!params.id) return;
+    if (!productId) return;
     Promise.all([
-      getProduct(params.id as string),
+      getProduct(productId),
       listCategories({ limit: 100 }),
     ])
       .then(([prod, cats]) => {
@@ -42,7 +47,8 @@ export default function ProductDetailPage() {
       })
       .catch(() => toast.error("Failed to load product"))
       .finally(() => setLoading(false));
-  }, [params.id]);
+  }, [productId]);
+
 
   async function handleArchive() {
     if (!product) return;

@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Loader2,
   Megaphone,
+  Package,
   Plus,
   Sparkles,
   Trash2,
@@ -50,12 +51,13 @@ import {
   generateCampaignCopy,
   getMarketingSummary,
 } from "@/lib/api/marketing";
-import { listApprovals, approveItem, rejectItem } from "@/lib/api/client";
+import { listApprovals, approveItem, rejectItem, listProducts } from "@/lib/api/client";
 import { formatMoney } from "@/components/admin/store-format";
 import type {
   Campaign,
   MarketingSummary,
   CampaignCopyVariant,
+  Product,
 } from "@/lib/types";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -218,7 +220,23 @@ export default function MarketingPage() {
     ends_at: "",
     target_audience: "",
     product_focus: "",
+    applies_to: "all" as "all" | "specific",
+    product_ids: [] as string[],
   });
+
+  // Product catalog for the scope picker
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [productSearch, setProductSearch] = useState("");
+  const [productsLoading, setProductsLoading] = useState(false);
+
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.toLowerCase();
+    return allProducts.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        (p.sku ?? "").toLowerCase().includes(q),
+    );
+  }, [allProducts, productSearch]);
 
   const sortedCampaigns = useMemo(
     () => sortItems(campaigns, sort, getCampaignSortValue),
@@ -248,11 +266,26 @@ export default function MarketingPage() {
   }, [statusFilter, revision]);
 
   function resetForm() {
-    setForm({ name: "", type: "general", budget: "", starts_at: "", ends_at: "", target_audience: "", product_focus: "" });
+    setForm({ name: "", type: "general", budget: "", starts_at: "", ends_at: "", target_audience: "", product_focus: "", applies_to: "all", product_ids: [] });
+    setProductSearch("");
+  }
+
+  async function loadProducts() {
+    if (allProducts.length > 0) return;
+    setProductsLoading(true);
+    try {
+      const res = await listProducts({ limit: 100 });
+      setAllProducts(res.items);
+    } catch {
+      // non-fatal
+    } finally {
+      setProductsLoading(false);
+    }
   }
 
   function openEdit(c: Campaign) {
     setEditTarget(c);
+    const ids = Array.isArray(c.config.product_ids) ? (c.config.product_ids as string[]) : [];
     setForm({
       name: c.name,
       type: c.type,
@@ -261,7 +294,10 @@ export default function MarketingPage() {
       ends_at: c.ends_at ? c.ends_at.slice(0, 10) : "",
       target_audience: (c.config.target_audience as string) ?? "",
       product_focus: (c.config.product_focus as string) ?? "",
+      applies_to: ids.length > 0 ? "specific" : "all",
+      product_ids: ids,
     });
+    loadProducts();
   }
 
   async function handleCreate() {
@@ -276,6 +312,8 @@ export default function MarketingPage() {
         config: {
           ...(form.target_audience && { target_audience: form.target_audience }),
           ...(form.product_focus && { product_focus: form.product_focus }),
+          applies_to: form.applies_to,
+          ...(form.applies_to === "specific" && { product_ids: form.product_ids }),
         },
       });
       toast.success("Campaign created");
@@ -299,6 +337,8 @@ export default function MarketingPage() {
         config: {
           ...(form.target_audience && { target_audience: form.target_audience }),
           ...(form.product_focus && { product_focus: form.product_focus }),
+          applies_to: form.applies_to,
+          ...(form.applies_to === "specific" && { product_ids: form.product_ids }),
         },
       });
       toast.success("Campaign updated");
@@ -469,7 +509,7 @@ export default function MarketingPage() {
             )}
             Generate Suggestions
           </Button>
-          <Button size="sm" onClick={() => { resetForm(); setShowCreate(true); }}>
+          <Button size="sm" onClick={() => { resetForm(); setShowCreate(true); loadProducts(); }}>
             <Plus className="mr-2 h-4 w-4" /> New Campaign
           </Button>
         </div>
@@ -761,6 +801,13 @@ export default function MarketingPage() {
                                   {String(c.config.product_focus)}
                                 </p>
                               )}
+                              <p className="text-muted-foreground flex items-center gap-1.5">
+                                <Package className="h-3 w-3 shrink-0" />
+                                <span className="font-medium text-foreground">Scope:</span>{" "}
+                                {Array.isArray(c.config.product_ids) && (c.config.product_ids as string[]).length > 0
+                                  ? `${(c.config.product_ids as string[]).length} specific product${(c.config.product_ids as string[]).length > 1 ? "s" : ""}`
+                                  : "All products"}
+                              </p>
                               <p className="text-muted-foreground">
                                 <span className="font-medium text-foreground">Tracking link:</span>{" "}
                                 <a
@@ -900,6 +947,77 @@ export default function MarketingPage() {
                 value={form.product_focus}
                 onChange={(e) => setForm((f) => ({ ...f, product_focus: e.target.value }))}
               />
+            </div>
+
+            {/* ── Product Scope ─────────────────────────────────── */}
+            <div className="space-y-2 rounded-md border border-border p-3 bg-muted/30">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Applies to</label>
+              <div className="flex gap-3">
+                {(["all", "specific"] as const).map((v) => (
+                  <label key={v} className="flex items-center gap-1.5 cursor-pointer text-sm">
+                    <input
+                      type="radio"
+                      name="applies_to"
+                      value={v}
+                      checked={form.applies_to === v}
+                      onChange={() => setForm((f) => ({ ...f, applies_to: v, product_ids: v === "all" ? [] : f.product_ids }))}
+                      className="accent-primary"
+                    />
+                    {v === "all" ? "All products" : "Specific products"}
+                  </label>
+                ))}
+              </div>
+
+              {form.applies_to === "specific" && (
+                <div className="space-y-2">
+                  <Input
+                    placeholder="Search products..."
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    className="h-8 text-xs"
+                  />
+                  {productsLoading ? (
+                    <div className="flex justify-center py-2"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
+                  ) : (
+                    <div className="max-h-40 overflow-y-auto space-y-0.5">
+                      {filteredProducts.length === 0 && (
+                        <p className="text-xs text-muted-foreground text-center py-2">No products found</p>
+                      )}
+                      {filteredProducts.map((p) => {
+                        const checked = form.product_ids.includes(p.id);
+                        return (
+                          <label
+                            key={p.id}
+                            className={`flex items-center gap-2 px-2 py-1 rounded cursor-pointer text-xs hover:bg-background transition-colors ${
+                              checked ? "bg-primary/10 text-primary font-medium" : ""
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              className="accent-primary"
+                              checked={checked}
+                              onChange={() =>
+                                setForm((f) => ({
+                                  ...f,
+                                  product_ids: checked
+                                    ? f.product_ids.filter((id) => id !== p.id)
+                                    : [...f.product_ids, p.id],
+                                }))
+                              }
+                            />
+                            <Package className="h-3 w-3 shrink-0" />
+                            <span className="truncate">{p.name}</span>
+                            {p.sku && <span className="text-muted-foreground shrink-0">({p.sku})</span>}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {form.product_ids.length > 0 && (
+                    <p className="text-xs text-primary font-medium">{form.product_ids.length} product{form.product_ids.length > 1 ? "s" : ""} selected</p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
           <DialogFooter>

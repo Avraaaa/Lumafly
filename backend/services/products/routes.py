@@ -92,7 +92,7 @@ async def create_category(
         return new_cat
     except IntegrityError as e:
         await db.rollback()
-        if "uq_categories_shop_slug" in str(e):
+        if "uq_categories_shop_slug" in str(e) or "categories_shop_id_slug_key" in str(e):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Slug already exists for this shop")
         raise
 
@@ -127,7 +127,7 @@ async def update_category(
         return cat
     except IntegrityError as e:
         await db.rollback()
-        if "uq_categories_shop_slug" in str(e):
+        if "uq_categories_shop_slug" in str(e) or "categories_shop_id_slug_key" in str(e):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Slug already exists for this shop")
         raise
 
@@ -240,7 +240,7 @@ async def import_products(
             rows_inserted += 1
         except IntegrityError as e:
             rows_rejected += 1
-            if "uq_products_shop_sku" in str(e):
+            if "uq_products_shop_sku" in str(e) or "products_shop_id_sku_key" in str(e):
                 errors[str(row_num)] = ["SKU already exists for this shop"]
             else:
                 errors[str(row_num)] = ["Database constraint error"]
@@ -330,7 +330,7 @@ async def create_product(
         return new_prod
     except IntegrityError as e:
         await db.rollback()
-        if "uq_products_shop_sku" in str(e):
+        if "uq_products_shop_sku" in str(e) or "products_shop_id_sku_key" in str(e):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="SKU already exists for this shop")
         raise
 
@@ -381,7 +381,7 @@ async def update_product(
         return prod
     except IntegrityError as e:
         await db.rollback()
-        if "uq_products_shop_sku" in str(e):
+        if "uq_products_shop_sku" in str(e) or "products_shop_id_sku_key" in str(e):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="SKU already exists for this shop")
         raise
 

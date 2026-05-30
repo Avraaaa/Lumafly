@@ -184,6 +184,22 @@ export default function ApprovalsPage() {
     });
   }
 
+  async function handleRejectAll() {
+    const pendingItems = items.filter(i => i.status === "pending");
+    if (pendingItems.length === 0) return;
+    
+    setProcessing("all");
+    try {
+      await Promise.allSettled(pendingItems.map(i => rejectItem(i.id, "Bulk rejected")));
+      toast.success(`Rejected ${pendingItems.length} items`);
+      setRevision((v) => v + 1);
+    } catch (err: unknown) {
+      toast.error("Failed to reject items");
+    } finally {
+      setProcessing(null);
+    }
+  }
+
   async function handleCreate() {
     let details: Record<string, unknown>;
     try {
@@ -255,7 +271,8 @@ export default function ApprovalsPage() {
       )}
 
       {/* Filter tabs */}
-      <div className="flex gap-2 text-sm">
+      <div className="flex items-center justify-between">
+        <div className="flex gap-2 text-sm">
         {["pending", "approved", "rejected"].map((s) => (
           <button
             key={s}
@@ -269,6 +286,23 @@ export default function ApprovalsPage() {
             {s}
           </button>
         ))}
+      </div>
+        {statusFilter === "pending" && items.filter(i => i.status === "pending").length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRejectAll}
+            disabled={processing !== null}
+            className="text-destructive hover:text-destructive hover:bg-destructive/10"
+          >
+            {processing === "all" ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <XCircle className="mr-2 h-4 w-4" />
+            )}
+            Reject All
+          </Button>
+        )}
       </div>
 
       <div className="rounded-md border">

@@ -10,6 +10,8 @@ import {
   RefreshCw,
   CheckCircle,
   Trash2,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,10 +28,12 @@ import {
   getInventorySuggestions,
   generateInventorySuggestions,
   clearInventorySuggestions,
+  getProductPerformance,
   type InventoryStatus,
   type LowStockProduct,
   type ExpiringProduct,
   type InventorySuggestion,
+  type ProductPerformance,
 } from "@/lib/api/client";
 
 const PRIORITY_COLORS: Record<string, string> = {
@@ -39,27 +43,29 @@ const PRIORITY_COLORS: Record<string, string> = {
   low: "text-gray-500 bg-gray-50 border-gray-200",
 };
 
-type LowStockSortKey = "product" | "sku" | "stock" | "sales" | "price";
-type ExpiringSortKey = "product" | "sku" | "expires" | "daysLeft" | "stock";
+type LowStockSortKey = "product" | "sku" | "stock" | "sales" | "price" | "views";
+type ExpiringSortKey = "product" | "sku" | "expires" | "daysLeft" | "stock" | "views";
 
-function getLowStockSortValue(product: LowStockProduct, key: LowStockSortKey): SortValue {
+function getLowStockSortValue(product: LowStockProduct, key: LowStockSortKey, viewsMap: Record<string, number>): SortValue {
   const values: Record<LowStockSortKey, SortValue> = {
     product: product.name,
     sku: product.sku,
     stock: product.stock_qty,
     sales: product.sales_count,
     price: Number(product.price),
+    views: viewsMap[product.id] ?? 0,
   };
   return values[key];
 }
 
-function getExpiringSortValue(product: ExpiringProduct, key: ExpiringSortKey): SortValue {
+function getExpiringSortValue(product: ExpiringProduct, key: ExpiringSortKey, viewsMap: Record<string, number>): SortValue {
   const values: Record<ExpiringSortKey, SortValue> = {
     product: product.name,
     sku: product.sku,
     expires: new Date(product.expiry_date),
     daysLeft: product.days_until_expiry,
     stock: product.stock_qty,
+    views: viewsMap[product.id] ?? 0,
   };
   return values[key];
 }
@@ -122,7 +128,12 @@ export default function InventoryPage() {
   const [suggestions, setSuggestions] = useState<InventorySuggestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [genMsg, setGenMsg] = useState<string | null>(null);
+  const [viewsMap, setViewsMap] = useState<Record<string, number>>({});
   const [isPending, startTransition] = useTransition();
+
+  const [isLowStockExpanded, setIsLowStockExpanded] = useState(false);
+  const [isExpiringExpanded, setIsExpiringExpanded] = useState(false);
+
   const [lowStockSort, setLowStockSort] = useState<SortState<LowStockSortKey>>({
     key: "stock",
     direction: "asc",
@@ -133,12 +144,12 @@ export default function InventoryPage() {
   });
 
   const sortedLowStock = useMemo(
-    () => sortItems(lowStock, lowStockSort, getLowStockSortValue),
-    [lowStock, lowStockSort],
+    () => sortItems(lowStock, lowStockSort, (p, k) => getLowStockSortValue(p, k, viewsMap)),
+    [lowStock, lowStockSort, viewsMap],
   );
   const sortedExpiring = useMemo(
-    () => sortItems(expiring, expiringSort, getExpiringSortValue),
-    [expiring, expiringSort],
+    () => sortItems(expiring, expiringSort, (p, k) => getExpiringSortValue(p, k, viewsMap)),
+    [expiring, expiringSort, viewsMap],
   );
 
   function load() {
@@ -148,12 +159,18 @@ export default function InventoryPage() {
       getLowStockProducts(),
       getExpiringProducts(),
       getInventorySuggestions(),
+      getProductPerformance(50).catch(() => ({ items: [] })),
     ])
-      .then(([s, ls, exp, sug]) => {
+      .then(([s, ls, exp, sug, perf]) => {
         setStatus(s);
         setLowStock(ls.items);
         setExpiring(exp.items);
         setSuggestions(sug.items);
+        const vMap: Record<string, number> = {};
+        for (const p of perf.items) {
+          vMap[p.product_id] = p.views_30d;
+        }
+        setViewsMap(vMap);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -326,15 +343,29 @@ export default function InventoryPage() {
 
       {/* Low Stock Table */}
       <section className="space-y-3">
-        <SectionHeader title="Low Stock Products" count={lowStock.length} />
+        <div className="flex items-center justify-between">
+          <SectionHeader title="Low Stock Products" count={lowStock.length} />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIsLowStockExpanded(!isLowStockExpanded)}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            {isLowStockExpanded ? (
+              <><ChevronUp className="mr-2 h-4 w-4" /> Collapse</>
+            ) : (
+              <><ChevronDown className="mr-2 h-4 w-4" /> Expand</>
+            )}
+          </Button>
+        </div>
         {lowStock.length === 0 ? (
           <p className="text-sm text-muted-foreground py-6 text-center border border-dashed rounded-lg">
             All products are well-stocked.
           </p>
         ) : (
-          <div className="rounded-lg border border-border overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-muted-foreground">
+          <div className={`rounded-lg border border-border ${isLowStockExpanded ? "overflow-hidden" : "max-h-[300px] overflow-y-auto"}`}>
+            <table className="w-full text-sm relative">
+              <thead className="bg-muted/95 backdrop-blur text-muted-foreground sticky top-0 z-10 shadow-[0_1px_0_0_hsl(var(--border))]">
                 <tr>
                   <th className="text-left px-4 py-2.5 font-medium">
                     <SortButton
@@ -379,34 +410,39 @@ export default function InventoryPage() {
                       align="right"
                     />
                   </th>
+                  <th className="text-right px-4 py-2.5 font-medium hidden lg:table-cell">
+                    <SortButton
+                      label="Views (30d)"
+                      sortKey="views"
+                      sort={lowStockSort}
+                      onSort={(key) => setLowStockSort((current) => nextSort(current, key))}
+                      align="right"
+                    />
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {sortedLowStock.map((p) => (
-                  <tr key={p.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-4 py-3">
-                      <span className="font-medium">{p.name}</span>
-                      {p.category && (
-                        <span className="ml-2 text-xs text-muted-foreground">{p.category}</span>
-                      )}
+                {sortedLowStock.map((product) => (
+                  <tr key={product.id} className="hover:bg-muted/50 transition-colors">
+                    <td className="px-4 py-3 min-w-[200px]">
+                      <a href={`/admin/products/${product.id}`} className="font-medium hover:underline flex items-center gap-2">
+                        {product.name}
+                      </a>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground hidden sm:table-cell">
-                      {p.sku ?? "—"}
+                    <td className="px-4 py-3 hidden sm:table-cell text-muted-foreground whitespace-nowrap">
+                      {product.sku || "-"}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <span
-                        className={`font-semibold ${
-                          p.is_out_of_stock ? "text-red-600" : "text-orange-500"
-                        }`}
-                      >
-                        {p.is_out_of_stock ? "Out of stock" : p.stock_qty}
-                      </span>
+                      <span className="font-semibold text-orange-600">{product.stock_qty}</span>
                     </td>
-                    <td className="px-4 py-3 text-right text-muted-foreground hidden md:table-cell">
-                      {p.sales_count}
+                    <td className="px-4 py-3 text-right hidden md:table-cell whitespace-nowrap">
+                      {product.sales_count}
                     </td>
-                    <td className="px-4 py-3 text-right text-muted-foreground">
-                      ৳{Number(p.price).toLocaleString()}
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      ৳ {product.price}
+                    </td>
+                    <td className="px-4 py-3 text-right hidden lg:table-cell whitespace-nowrap text-muted-foreground">
+                      {viewsMap[product.id] ?? 0}
                     </td>
                   </tr>
                 ))}
@@ -418,15 +454,29 @@ export default function InventoryPage() {
 
       {/* Expiring Products Table */}
       <section className="space-y-3">
-        <SectionHeader title="Expiring Soon" count={expiring.length} />
+        <div className="flex items-center justify-between">
+          <SectionHeader title="Expiring Soon" count={expiring.length} />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIsExpiringExpanded(!isExpiringExpanded)}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            {isExpiringExpanded ? (
+              <><ChevronUp className="mr-2 h-4 w-4" /> Collapse</>
+            ) : (
+              <><ChevronDown className="mr-2 h-4 w-4" /> Expand</>
+            )}
+          </Button>
+        </div>
         {expiring.length === 0 ? (
           <p className="text-sm text-muted-foreground py-6 text-center border border-dashed rounded-lg">
             No products expiring within the next 30 days.
           </p>
         ) : (
-          <div className="rounded-lg border border-border overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-muted-foreground">
+          <div className={`rounded-lg border border-border ${isExpiringExpanded ? "overflow-hidden" : "max-h-[300px] overflow-y-auto"}`}>
+            <table className="w-full text-sm relative">
+              <thead className="bg-muted/95 backdrop-blur text-muted-foreground sticky top-0 z-10 shadow-[0_1px_0_0_hsl(var(--border))]">
                 <tr>
                   <th className="text-left px-4 py-2.5 font-medium">
                     <SortButton
@@ -471,40 +521,50 @@ export default function InventoryPage() {
                       align="right"
                     />
                   </th>
+                  <th className="text-right px-4 py-2.5 font-medium hidden lg:table-cell">
+                    <SortButton
+                      label="Views (30d)"
+                      sortKey="views"
+                      sort={expiringSort}
+                      onSort={(key) => setExpiringSort((current) => nextSort(current, key))}
+                      align="right"
+                    />
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {sortedExpiring.map((p) => (
-                  <tr key={p.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-4 py-3 font-medium">{p.name}</td>
-                    <td className="px-4 py-3 text-muted-foreground hidden sm:table-cell">
-                      {p.sku ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-right text-muted-foreground">
-                      {new Date(p.expiry_date).toLocaleDateString("en-GB", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <span
-                        className={`font-semibold ${
-                          p.days_until_expiry <= 7
-                            ? "text-red-600"
-                            : p.days_until_expiry <= 14
-                              ? "text-orange-500"
-                              : "text-yellow-600"
-                        }`}
-                      >
-                        {p.days_until_expiry}d
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right text-muted-foreground hidden md:table-cell">
-                      {p.stock_qty}
-                    </td>
-                  </tr>
-                ))}
+                {sortedExpiring.map((product) => {
+                  const daysLeft = product.days_until_expiry;
+                  const isCritical = daysLeft <= 14;
+                  return (
+                    <tr key={product.id} className="hover:bg-muted/50 transition-colors">
+                      <td className="px-4 py-3 min-w-[200px]">
+                        <a href={`/admin/products/${product.id}`} className="font-medium hover:underline flex items-center gap-2">
+                          {product.name}
+                        </a>
+                      </td>
+                      <td className="px-4 py-3 hidden sm:table-cell text-muted-foreground whitespace-nowrap">
+                        {product.sku || "-"}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap hidden md:table-cell">
+                        {new Date(product.expiry_date).toLocaleDateString()}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
+                          isCritical ? "bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20" : "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/20"
+                        }`}>
+                          {daysLeft} days
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right text-muted-foreground">
+                        {product.stock_qty}
+                      </td>
+                      <td className="px-4 py-3 text-right hidden lg:table-cell whitespace-nowrap text-muted-foreground">
+                        {viewsMap[product.id] ?? 0}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

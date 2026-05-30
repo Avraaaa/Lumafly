@@ -7,19 +7,24 @@ import { getProduct } from "@/lib/api/client";
 import { Product } from "@/lib/types";
 import { toast } from "sonner";
 
+function getRouteId(id: string | string[] | undefined): string | undefined {
+  return Array.isArray(id) ? id[0] : id;
+}
+
 export default function EditProductPage() {
   const params = useParams();
+  const productId = getRouteId(params.id);
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (params.id) {
-      getProduct(params.id as string)
+    if (productId) {
+      getProduct(productId)
         .then(setProduct)
         .catch(() => toast.error("Failed to load product"))
         .finally(() => setLoading(false));
     }
-  }, [params.id]);
+  }, [productId]);
 
   if (loading) return <div>Loading...</div>;
   if (!product) return <div>Product not found.</div>;
