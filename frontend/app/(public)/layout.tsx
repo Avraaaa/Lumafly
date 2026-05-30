@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { ChatWidget } from "@/components/chat/ChatWidget";
+
+const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
 
 export default function PublicLayout({
   children,
@@ -37,6 +40,8 @@ export default function PublicLayout({
       </header>
 
       <main className="flex-1">{children}</main>
+
+      {SHOP_ID && <ChatWidget shopId={SHOP_ID} />}
 
       <footer className="border-t border-border mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row justify-between items-center gap-2 text-sm text-muted-foreground">

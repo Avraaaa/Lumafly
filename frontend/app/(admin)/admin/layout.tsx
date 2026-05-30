@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { NotificationBell } from "@/components/admin/NotificationBell";
 
 /**
  * Admin layout — server component that enforces authentication.
@@ -33,6 +34,11 @@ export default async function AdminLayout({
         </div>
         <nav className="flex-1 px-3 py-4 space-y-1 text-sm overflow-y-auto">
           <NavLink href="/admin/dashboard">Dashboard</NavLink>
+          <NavLink href="/admin/products">Products</NavLink>
+          <NavLink href="/admin/categories">Categories</NavLink>
+          <NavLink href="/admin/assistant">AI Assistant</NavLink>
+          <NavLink href="/admin/conversations">Conversations</NavLink>
+          <NavLink href="/admin/approvals">Approvals</NavLink>
         </nav>
         <div className="border-t border-sidebar-border px-4 py-3 text-xs text-sidebar-foreground/60 truncate">
           {user.email}
@@ -41,10 +47,11 @@ export default async function AdminLayout({
 
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-auto">
-        <header className="h-16 shrink-0 border-b border-border flex items-center px-6 bg-background">
+        <header className="h-16 shrink-0 border-b border-border flex items-center justify-between px-6 bg-background">
           <h1 className="text-sm font-medium text-muted-foreground">
             CloudCamp &rsaquo; Admin
           </h1>
+          <NotificationBell />
         </header>
         <main className="flex-1 p-6">{children}</main>
       </div>
