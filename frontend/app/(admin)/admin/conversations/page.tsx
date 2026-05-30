@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Bot, User, ShieldCheck, Loader2, ChevronLeft } from "lucide-react";
+import { Bot, User, ShieldCheck, Loader2, ChevronLeft, Tag, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -18,13 +18,22 @@ import {
   type SortState,
   type SortValue,
 } from "@/components/admin/sortable-table";
-import { listAdminConversations, getAdminConversation } from "@/lib/api/client";
+import {
+  listAdminConversations,
+  getAdminConversation,
+  resolveConversation,
+} from "@/lib/api/client";
 import { toast } from "sonner";
 
 interface ConversationSummary {
   id: string;
   session_id: string;
   status: string;
+  derived_status: string;
+  category: string | null;
+  keywords: string[];
+  message_count: number;
+  last_message_at: string | null;
   created_at: string;
 }
 
@@ -39,7 +48,7 @@ interface ConversationDetail extends ConversationSummary {
   messages: ChatMessage[];
 }
 
-type ConversationSortKey = "session" | "status" | "started";
+type ConversationSortKey = "session" | "status" | "category" | "messages" | "started";
 
 function getConversationSortValue(
   conversation: ConversationSummary,
@@ -47,33 +56,59 @@ function getConversationSortValue(
 ): SortValue {
   const values: Record<ConversationSortKey, SortValue> = {
     session: conversation.session_id || conversation.id,
-    status: conversation.status,
+    status: conversation.derived_status,
+    category: conversation.category || "zzz",
+    messages: conversation.message_count,
     started: new Date(conversation.created_at),
   };
   return values[key];
 }
 
-function statusBadge(status: string) {
-  const map: Record<string, string> = {
-    active: "bg-green-50 text-green-700 ring-green-600/20",
-    resolved: "bg-gray-50 text-gray-600 ring-gray-500/10",
-    escalated: "bg-orange-50 text-orange-700 ring-orange-600/20",
-  };
+const STATUS_STYLES: Record<string, string> = {
+  active: "bg-green-50 text-green-700 ring-green-600/20",
+  resolved: "bg-gray-50 text-gray-600 ring-gray-500/10",
+  escalated: "bg-orange-50 text-orange-700 ring-orange-600/20",
+  stale: "bg-yellow-50 text-yellow-700 ring-yellow-600/20",
+};
+
+function statusBadge(derivedStatus: string) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-        map[status] ?? "bg-gray-50 text-gray-600 ring-gray-500/10"
+      className={`inline-flex items-center rounded-full px-2.5 py-1 text-sm font-medium ring-1 ring-inset ${
+        STATUS_STYLES[derivedStatus] ?? "bg-gray-50 text-gray-600 ring-gray-500/10"
       }`}
     >
-      {status}
+      {derivedStatus}
+    </span>
+  );
+}
+
+const CATEGORY_STYLES: Record<string, string> = {
+  product_inquiry: "bg-blue-50 text-blue-700",
+  price_inquiry: "bg-purple-50 text-purple-700",
+  stock_availability: "bg-teal-50 text-teal-700",
+  order_support: "bg-indigo-50 text-indigo-700",
+  complaint: "bg-red-50 text-red-700",
+  recommendation_request: "bg-pink-50 text-pink-700",
+  general_question: "bg-gray-50 text-gray-600",
+};
+
+function categoryBadge(category: string | null) {
+  if (!category) return null;
+  const label = category.replace(/_/g, " ");
+  const cls = CATEGORY_STYLES[category] ?? "bg-gray-50 text-gray-600";
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ${cls}`}>
+      <Tag className="h-3 w-3" />
+      {label}
     </span>
   );
 }
 
 function roleIcon(role: string) {
-  if (role === "customer") return <User className="h-3.5 w-3.5" />;
-  if (role === "admin") return <ShieldCheck className="h-3.5 w-3.5" />;
-  return <Bot className="h-3.5 w-3.5" />;
+  if (role === "customer") return <User className="h-4 w-4" />;
+  if (role === "admin") return <ShieldCheck className="h-4 w-4" />;
+  return <Bot className="h-4 w-4" />;
 }
 
 export default function ConversationsPage() {
@@ -81,6 +116,7 @@ export default function ConversationsPage() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<ConversationDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const [sort, setSort] = useState<SortState<ConversationSortKey>>({
     key: "started",
     direction: "desc",
@@ -91,19 +127,33 @@ export default function ConversationsPage() {
     [conversations, sort],
   );
 
+  async function loadConversations() {
+    setLoading(true);
+    try {
+      const data = await listAdminConversations();
+      setConversations(data.items);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to load conversations");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   useEffect(() => {
-    async function loadConversations() {
+    let cancelled = false;
+    async function load() {
       setLoading(true);
       try {
         const data = await listAdminConversations();
-        setConversations(data.items);
+        if (!cancelled) setConversations(data.items);
       } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Failed to load conversations");
+        if (!cancelled) toast.error(err instanceof Error ? err.message : "Failed to load conversations");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
-    loadConversations();
+    load();
+    return () => { cancelled = true; };
   }, []);
 
   async function openConversation(id: string) {
@@ -118,25 +168,73 @@ export default function ConversationsPage() {
     }
   }
 
+  async function handleResolve(id: string) {
+    setResolving(true);
+    try {
+      await resolveConversation(id);
+      toast.success("Conversation marked as resolved");
+      // Update selected if it's the current one
+      if (selected?.id === id) {
+        setSelected((prev) => prev ? { ...prev, status: "resolved", derived_status: "resolved" } : null);
+      }
+      // Refresh list
+      await loadConversations();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to resolve conversation");
+    } finally {
+      setResolving(false);
+    }
+  }
+
+  // ---------- Detail view ----------
   if (selected) {
+    const canResolve = !["resolved", "escalated"].includes(selected.derived_status);
     return (
       <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
-            <ChevronLeft className="h-4 w-4 mr-1" /> Back
-          </Button>
-          <div>
-            <h2 className="text-xl font-semibold">Conversation</h2>
-            <p className="text-xs text-muted-foreground">
-              {new Date(selected.created_at).toLocaleString()} &bull;{" "}
-              {statusBadge(selected.status)}
-            </p>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
+              <ChevronLeft className="h-4 w-4 mr-1" /> Back
+            </Button>
+            <div>
+              <h2 className="text-xl font-semibold">Conversation</h2>
+              <p className="text-sm text-muted-foreground">
+                {new Date(selected.created_at).toLocaleString()} &bull;{" "}
+                {statusBadge(selected.derived_status)}{" "}
+                {categoryBadge(selected.category)}
+              </p>
+            </div>
           </div>
+          {canResolve && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleResolve(selected.id)}
+              disabled={resolving}
+            >
+              <CheckCircle className="h-4 w-4 mr-1" />
+              {resolving ? "Resolving…" : "Resolve"}
+            </Button>
+          )}
         </div>
 
-        <div className="rounded-lg border border-border bg-muted/20 p-4 space-y-3 max-h-[calc(100vh-14rem)] overflow-y-auto">
+        {/* Keywords */}
+        {selected.keywords.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {selected.keywords.map((kw) => (
+              <span
+                key={kw}
+                className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+              >
+                {kw}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="rounded-lg border border-border bg-muted/20 p-4 space-y-3 max-h-[calc(100vh-18rem)] overflow-y-auto">
           {selected.messages.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center py-8">No messages yet.</p>
+            <p className="text-base text-muted-foreground text-center py-8">No messages yet.</p>
           )}
           {selected.messages.map((msg) => (
             <div
@@ -144,12 +242,12 @@ export default function ConversationsPage() {
               className={`flex gap-2 ${msg.role === "customer" ? "justify-end" : "justify-start"}`}
             >
               {msg.role !== "customer" && (
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
                   {roleIcon(msg.role)}
                 </div>
               )}
               <div
-                className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${
+                className={`max-w-[75%] rounded-2xl px-4 py-3 text-base leading-relaxed ${
                   msg.role === "customer"
                     ? "bg-primary text-primary-foreground rounded-tr-sm"
                     : msg.role === "admin"
@@ -158,12 +256,12 @@ export default function ConversationsPage() {
                 }`}
               >
                 <p className="whitespace-pre-wrap">{msg.content}</p>
-                <p className="mt-0.5 text-xs opacity-50">
+                <p className="mt-0.5 text-sm opacity-50">
                   {new Date(msg.created_at).toLocaleTimeString()}
                 </p>
               </div>
               {msg.role === "customer" && (
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
                   {roleIcon(msg.role)}
                 </div>
               )}
@@ -174,6 +272,7 @@ export default function ConversationsPage() {
     );
   }
 
+  // ---------- List view ----------
   return (
     <div className="space-y-4">
       <div>
@@ -200,6 +299,18 @@ export default function ConversationsPage() {
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
+                label="Category"
+                sortKey="category"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
+                label="Msgs"
+                sortKey="messages"
+                sort={sort}
+                onSort={(key) => setSort((current) => nextSort(current, key))}
+              />
+              <SortableTableHead
                 label="Started"
                 sortKey="started"
                 sort={sort}
@@ -211,24 +322,28 @@ export default function ConversationsPage() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={4} className="h-24 text-center">
+                <TableCell colSpan={6} className="h-24 text-center">
                   <Loader2 className="h-5 w-5 animate-spin mx-auto text-muted-foreground" />
                 </TableCell>
               </TableRow>
             ) : conversations.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
                   No conversations yet. The chat widget on your public store will create them.
                 </TableCell>
               </TableRow>
             ) : (
               sortedConversations.map((c) => (
                 <TableRow key={c.id}>
-                  <TableCell className="font-mono text-xs">
+                  <TableCell className="font-mono text-sm">
                     {c.session_id?.slice(0, 8) ?? c.id.slice(0, 8)}…
                   </TableCell>
-                  <TableCell>{statusBadge(c.status)}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell>{statusBadge(c.derived_status)}</TableCell>
+                  <TableCell>{categoryBadge(c.category) ?? <span className="text-xs text-muted-foreground">—</span>}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground text-center">
+                    {c.message_count}
+                  </TableCell>
+                  <TableCell className="text-base text-muted-foreground">
                     {new Date(c.created_at).toLocaleString()}
                   </TableCell>
                   <TableCell className="text-right">

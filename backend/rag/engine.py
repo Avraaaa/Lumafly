@@ -298,6 +298,48 @@ class RAGEngine:
                 lines.append("Recent customer questions:")
                 for row in question_rows:
                     lines.append(f"  {(row['content'] or '')[:180]}")
+
+            # Conversation category breakdown
+            cat_rows = await self._db.execute(
+                text("""
+                    SELECT
+                        COALESCE(category, 'uncategorized') AS category,
+                        COUNT(*)::int AS count
+                    FROM chat_conversations
+                    WHERE shop_id = CAST(:shop_id AS uuid)
+                      AND created_at >= NOW() - INTERVAL '30 days'
+                      AND category IS NOT NULL
+                    GROUP BY category
+                    ORDER BY count DESC
+                """),
+                {"shop_id": str(shop_id)},
+            )
+            cat_data = cat_rows.mappings().all()
+            if cat_data:
+                lines.append("Customer inquiry categories (last 30 days):")
+                for row in cat_data:
+                    lines.append(f"  {row['category'].replace('_', ' ')}: {row['count']} conversations")
+
+            # Top conversation keywords
+            kw_rows = await self._db.execute(
+                text("""
+                    SELECT kw, COUNT(*)::int AS cnt
+                    FROM chat_conversations,
+                         jsonb_array_elements_text(COALESCE(keywords, '[]'::jsonb)) AS kw
+                    WHERE shop_id = CAST(:shop_id AS uuid)
+                      AND created_at >= NOW() - INTERVAL '30 days'
+                    GROUP BY kw
+                    ORDER BY cnt DESC
+                    LIMIT 8
+                """),
+                {"shop_id": str(shop_id)},
+            )
+            kw_data = kw_rows.mappings().all()
+            if kw_data:
+                lines.append("Top customer keywords (from chat):")
+                for row in kw_data:
+                    lines.append(f"  {row['kw']} ({row['cnt']}x)")
+
             return "\n".join(lines) if len(lines) > 1 else ""
         except Exception as e:
             logger.warning("Failed to fetch intelligence context: %s", e)

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.deps import get_db, require_role
 from backend.models.shop import User
 from backend.services.pricing.service import (
+    clear_pricing_suggestions,
     generate_pricing_suggestions,
     get_competitor_comparisons,
     get_pricing_analysis,
@@ -80,6 +81,15 @@ async def generate_price_suggestions(
 ):
     """Generate rule-based pricing suggestions from competitor variance."""
     return await generate_pricing_suggestions(db, require_shop_context(user))
+
+
+@router.delete("/suggestions", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_price_suggestions(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff")),
+):
+    """Clear all pending pricing suggestions from the approval queue."""
+    await clear_pricing_suggestions(db, require_shop_context(user))
 
 
 @router.post("/simulate")

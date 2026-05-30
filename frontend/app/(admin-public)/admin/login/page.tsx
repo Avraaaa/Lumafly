@@ -37,8 +37,8 @@ function AdminLoginForm() {
       try {
         const identity = await fetchWithAuth<WhoAmIResponse>("/auth/whoami");
         if (identity.type === "admin") {
-          router.push(next.startsWith("/admin") ? next : "/admin/dashboard");
-          router.refresh();
+          const dest = next.startsWith("/admin") ? next : "/admin/dashboard";
+          window.location.href = dest;
         } else {
           await supabase.auth.signOut();
           setError("This account does not have admin access. Sign in at the customer login page.");
@@ -51,7 +51,7 @@ function AdminLoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-background">
+    <div className="admin-theme min-h-screen flex items-center justify-center px-4 py-12 bg-background">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
           <h1 className="text-2xl font-bold tracking-tight">Admin Login</h1>

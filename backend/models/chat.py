@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -12,9 +12,10 @@ from backend.models.base import Base, UUIDPrimaryKey, TimestampMixin
 class ChatConversation(Base, UUIDPrimaryKey, TimestampMixin):
     __tablename__ = "chat_conversations"
     __table_args__ = (
-        CheckConstraint("status IN ('active', 'resolved', 'escalated')", name="ck_chat_conversations_status"),
+        CheckConstraint("status IN ('active', 'resolved', 'escalated', 'stale')", name="ck_chat_conversations_status"),
         CheckConstraint("satisfaction_rating BETWEEN 1 AND 5", name="ck_chat_conversations_satisfaction_rating"),
         Index("idx_chat_conversations_shop", "shop_id", "status"),
+        Index("idx_chat_conversations_category", "shop_id", "category"),
     )
 
     shop_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("shops.id", ondelete="CASCADE"), nullable=False)
@@ -25,6 +26,9 @@ class ChatConversation(Base, UUIDPrimaryKey, TimestampMixin):
     escalation_reason: Mapped[Optional[str]] = mapped_column(Text)
     satisfaction_rating: Mapped[Optional[int]] = mapped_column(Integer)
     closed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    category: Mapped[Optional[str]] = mapped_column(String(50))
+    keywords: Mapped[Optional[list]] = mapped_column(JSONB)
+    message_count: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
 
     messages: Mapped[list["ChatMessage"]] = relationship(back_populates="conversation", cascade="all, delete-orphan")
 

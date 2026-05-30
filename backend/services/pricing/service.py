@@ -488,9 +488,11 @@ async def generate_pricing_suggestions(
     pending_product_ids = await get_pending_pricing_product_ids(db, shop_id)
     latest_variance_ids = await get_latest_variance_ids(db, shop_id)
     created = 0
+    skipped = 0
 
     for summary in summaries:
         if summary.product_id in pending_product_ids:
+            skipped += 1
             continue
         suggestion = build_pricing_suggestion(summary)
         if suggestion is None:
@@ -523,7 +525,25 @@ async def generate_pricing_suggestions(
         created += 1
 
     await db.flush()
-    return {"created": created, "message": f"{created} pricing suggestion(s) added to approval queue."}
+    msg = f"{created} pricing suggestion(s) added to approval queue."
+    if skipped:
+        msg += f" {skipped} duplicate(s) ignored."
+    return {"created": created, "message": msg}
+
+
+async def clear_pricing_suggestions(db: AsyncSession, shop_id: UUID) -> None:
+    """Delete all pending pricing suggestions for the shop."""
+    from sqlalchemy import text as _text
+    await db.execute(
+        _text("""
+            DELETE FROM approval_queue
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND module = 'pricing'
+              AND status = 'pending'
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    await db.flush()
 
 
 async def get_pending_pricing_product_ids(db: AsyncSession, shop_id: UUID) -> set[UUID]:

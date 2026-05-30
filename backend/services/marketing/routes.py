@@ -18,6 +18,7 @@ from backend.services.marketing.service import (
     delete_campaign,
     generate_copy,
     generate_suggestions,
+    clear_suggestions,
     get_campaign,
     get_campaign_performance,
     get_marketing_summary,
@@ -191,6 +192,16 @@ async def suggest_campaigns(
     shop_id = _require_shop(user)
     result = await generate_suggestions(db, shop_id, user.id)
     return result
+
+
+@router.delete("/suggest", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_all_suggestions(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff")),
+):
+    """Clear all pending campaign suggestions from the approval queue."""
+    shop_id = _require_shop(user)
+    await clear_suggestions(db, shop_id)
 
 
 @router.post("/campaigns/{campaign_id}/copy")

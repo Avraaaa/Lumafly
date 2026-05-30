@@ -46,6 +46,7 @@ import {
   updateCampaignStatus,
   deleteCampaign,
   generateSuggestions,
+  clearSuggestions,
   generateCampaignCopy,
   getMarketingSummary,
 } from "@/lib/api/marketing";
@@ -349,6 +350,18 @@ export default function MarketingPage() {
     });
   }
 
+  function handleClearSuggestions() {
+    startTransition(async () => {
+      try {
+        await clearSuggestions();
+        toast.success("Suggestions cleared");
+        setRevision((v) => v + 1);
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Failed to clear suggestions");
+      }
+    });
+  }
+
   async function handleGenerateCopy(campaign: Campaign) {
     setCopyTarget(campaign);
     setCopyResult(null);
@@ -431,6 +444,18 @@ export default function MarketingPage() {
           </p>
         </div>
         <div className="flex gap-2">
+          {suggestions.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleClearSuggestions}
+              disabled={isPending}
+              className="text-destructive hover:text-destructive hover:bg-destructive/10"
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Clear Suggestions
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"

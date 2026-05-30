@@ -149,6 +149,32 @@
     --ring: #000666;
   }
 
+  .admin-theme {
+    /* Storefront branding */
+    --primary: #000666;
+    --primary-foreground: #ffffff;
+    --accent: #fc820c;
+    --accent-foreground: #ffffff;
+    --ring: #000666;
+    --border: #eceef0;
+
+    /* Backgrounds mapped to storefront surface */
+    --background: #f8f9fb;
+    --foreground: #191c1e;
+    --card: #ffffff;
+    --card-foreground: #191c1e;
+
+    /* Themed sidebar */
+    --sidebar: #000666;
+    --sidebar-foreground: #ffffff;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #000666;
+    --sidebar-accent: #fc820c;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: rgba(255, 255, 255, 0.1);
+    --sidebar-ring: #fc820c;
+  }
+
   .max-w-container {
     max-width: 1280px;
   }
@@ -170,4 +196,35 @@
       0 8px 32px rgba(26, 35, 126, 0.14),
       0 4px 12px rgba(26, 35, 126, 0.08);
   }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #9ca3af;
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #6b7280;
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: #6b7280;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: #9ca3af;
 }

@@ -1,16 +1,22 @@
 import uuid
+from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.deps import get_db, require_role
 from backend.models.chat import ChatConversation, ChatMessage
 from backend.models.shop import Shop, User
 from backend.rag.engine import EmbeddingUnavailableError, RAGEngine
+from backend.services.chat.conversation_intel import (
+    categorize,
+    derive_status,
+    extract_keywords,
+)
 
 router = APIRouter(tags=["chat"])
 
@@ -41,6 +47,87 @@ class SendMessageResponse(BaseModel):
     user_message: MessageOut
     ai_message: MessageOut
 
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _fmt_msg(msg: ChatMessage) -> MessageOut:
+    return MessageOut(
+        id=msg.id,
+        role=msg.role,
+        content=msg.content,
+        created_at=msg.created_at.isoformat(),
+    )
+
+
+async def _get_last_message_at(db: AsyncSession, conversation_id: UUID) -> datetime | None:
+    """Return the created_at of the most recent message in a conversation."""
+    result = await db.execute(
+        select(func.max(ChatMessage.created_at)).where(
+            ChatMessage.conversation_id == conversation_id
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def _refresh_intel(db: AsyncSession, conversation: ChatConversation) -> None:
+    """Re-categorize and re-extract keywords from all customer messages.
+
+    Runs in-transaction. Errors are swallowed to never block message delivery.
+    """
+    try:
+        msgs_result = await db.execute(
+            select(ChatMessage.content)
+            .where(
+                ChatMessage.conversation_id == conversation.id,
+                ChatMessage.role == "customer",
+            )
+            .order_by(ChatMessage.created_at)
+        )
+        customer_texts = [row[0] for row in msgs_result.all()]
+        conversation.category = categorize(customer_texts)
+        conversation.keywords = extract_keywords(customer_texts)
+        conversation.message_count = (
+            await db.scalar(
+                select(func.count(ChatMessage.id)).where(
+                    ChatMessage.conversation_id == conversation.id
+                )
+            )
+        ) or 0
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning("Intel refresh failed: %s", exc)
+
+
+def _conversation_to_dict(
+    c: ChatConversation,
+    last_message_at: datetime | None,
+) -> dict:
+    lma = last_message_at
+    if lma and lma.tzinfo is None:
+        lma = lma.replace(tzinfo=timezone.utc)
+    ca = c.created_at
+    if ca and ca.tzinfo is None:
+        ca = ca.replace(tzinfo=timezone.utc)
+
+    return {
+        "id": str(c.id),
+        "shop_id": str(c.shop_id),
+        "session_id": c.session_id,
+        "status": c.status,
+        "derived_status": derive_status(c.status, lma, ca),
+        "category": c.category,
+        "keywords": c.keywords or [],
+        "message_count": c.message_count,
+        "last_message_at": lma.isoformat() if lma else None,
+        "created_at": ca.isoformat() if ca else c.created_at.isoformat(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Public endpoints (no auth)
+# ---------------------------------------------------------------------------
 
 @router.post("/start", response_model=StartChatResponse)
 async def start_chat_session(
@@ -75,8 +162,11 @@ async def send_message(
     conversation = result.scalar_one_or_none()
     if conversation is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
-    if conversation.status != "active":
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Conversation is no longer active")
+    if conversation.status not in ("active", "stale"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Conversation is no longer active",
+        )
 
     # Persist customer message first
     customer_msg = ChatMessage(
@@ -108,18 +198,18 @@ async def send_message(
     db.add(ai_msg)
     await db.flush()
 
-    def _fmt(msg: ChatMessage) -> MessageOut:
-        return MessageOut(
-            id=msg.id,
-            role=msg.role,
-            content=msg.content,
-            created_at=msg.created_at.isoformat(),
-        )
+    # Refresh intelligence fields (category + keywords + message_count)
+    # Runs after messages are flushed so they're included in the analysis.
+    await _refresh_intel(db, conversation)
+
+    # Reactivate stale conversation when customer sends a new message
+    if conversation.status == "stale":
+        conversation.status = "active"
 
     return SendMessageResponse(
         conversation_id=conversation_id,
-        user_message=_fmt(customer_msg),
-        ai_message=_fmt(ai_msg),
+        user_message=_fmt_msg(customer_msg),
+        ai_message=_fmt_msg(ai_msg),
     )
 
 
@@ -177,34 +267,66 @@ async def escalate_conversation(
     return {"status": "escalated", "conversation_id": str(conversation_id)}
 
 
+# ---------------------------------------------------------------------------
+# Admin endpoints (require auth)
+# ---------------------------------------------------------------------------
+
 @router.get("/admin/conversations")
 async def list_admin_conversations(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_role("owner", "staff")),
 ):
-    """List all conversations for the caller's shop (admin)."""
+    """List all conversations for the caller's shop with intelligence enrichment (admin)."""
     if not user.shop_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
 
-    result = await db.execute(
-        select(ChatConversation)
-        .where(ChatConversation.shop_id == user.shop_id)
-        .order_by(ChatConversation.created_at.desc())
+    # Fetch conversations with last_message_at in one query
+    rows = await db.execute(
+        text("""
+            SELECT
+                c.id::text,
+                c.shop_id::text,
+                c.session_id,
+                c.status,
+                c.category,
+                c.keywords,
+                c.message_count,
+                c.created_at,
+                c.closed_at,
+                MAX(m.created_at) AS last_message_at
+            FROM chat_conversations c
+            LEFT JOIN chat_messages m ON m.conversation_id = c.id
+            WHERE c.shop_id = CAST(:shop_id AS uuid)
+            GROUP BY c.id, c.shop_id, c.session_id, c.status, c.category,
+                     c.keywords, c.message_count, c.created_at, c.closed_at
+            ORDER BY c.created_at DESC
+        """),
+        {"shop_id": str(user.shop_id)},
     )
-    conversations = result.scalars().all()
 
-    return {
-        "items": [
-            {
-                "id": str(c.id),
-                "shop_id": str(c.shop_id),
-                "session_id": c.session_id,
-                "status": c.status,
-                "created_at": c.created_at.isoformat(),
-            }
-            for c in conversations
-        ]
-    }
+    items = []
+    for row in rows.mappings().all():
+        created_at = row["created_at"]
+        if created_at and hasattr(created_at, "tzinfo") and created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        lma = row["last_message_at"]
+        if lma and hasattr(lma, "tzinfo") and lma.tzinfo is None:
+            lma = lma.replace(tzinfo=timezone.utc)
+
+        items.append({
+            "id": row["id"],
+            "shop_id": row["shop_id"],
+            "session_id": row["session_id"],
+            "status": row["status"],
+            "derived_status": derive_status(row["status"], lma, created_at),
+            "category": row["category"],
+            "keywords": row["keywords"] or [],
+            "message_count": row["message_count"],
+            "last_message_at": lma.isoformat() if lma else None,
+            "created_at": created_at.isoformat() if created_at else None,
+        })
+
+    return {"items": items}
 
 
 @router.get("/admin/conversations/{conversation_id}")
@@ -213,7 +335,7 @@ async def get_admin_conversation(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_role("owner", "staff")),
 ):
-    """Get a specific conversation with its messages (admin)."""
+    """Get a specific conversation with messages and intelligence data (admin)."""
     result = await db.execute(
         select(ChatConversation).where(ChatConversation.id == conversation_id)
     )
@@ -230,12 +352,24 @@ async def get_admin_conversation(
     )
     messages = msgs_result.scalars().all()
 
+    lma = await _get_last_message_at(db, conversation_id)
+    if lma and lma.tzinfo is None:
+        lma = lma.replace(tzinfo=timezone.utc)
+    ca = conversation.created_at
+    if ca and ca.tzinfo is None:
+        ca = ca.replace(tzinfo=timezone.utc)
+
     return {
         "id": str(conversation.id),
         "shop_id": str(conversation.shop_id),
         "session_id": conversation.session_id,
         "status": conversation.status,
-        "created_at": conversation.created_at.isoformat(),
+        "derived_status": derive_status(conversation.status, lma, ca),
+        "category": conversation.category,
+        "keywords": conversation.keywords or [],
+        "message_count": conversation.message_count,
+        "last_message_at": lma.isoformat() if lma else None,
+        "created_at": ca.isoformat() if ca else conversation.created_at.isoformat(),
         "messages": [
             {
                 "id": str(m.id),
@@ -246,6 +380,27 @@ async def get_admin_conversation(
             for m in messages
         ],
     }
+
+
+@router.post("/admin/{conversation_id}/resolve")
+async def resolve_conversation(
+    conversation_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff")),
+):
+    """Mark a conversation as resolved (admin)."""
+    result = await db.execute(
+        select(ChatConversation).where(ChatConversation.id == conversation_id)
+    )
+    conversation = result.scalar_one_or_none()
+    if conversation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    if user.shop_id and conversation.shop_id != user.shop_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot modify conversations from other shops")
+    conversation.status = "resolved"
+    conversation.closed_at = datetime.now(timezone.utc)
+    await db.flush()
+    return {"status": "resolved", "conversation_id": str(conversation_id)}
 
 
 @router.post("/admin/{conversation_id}/reply")
@@ -277,4 +432,78 @@ async def admin_reply(
         "role": msg.role,
         "content": msg.content,
         "created_at": msg.created_at.isoformat(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Admin intelligence summary endpoint
+# ---------------------------------------------------------------------------
+
+@router.get("/admin/intelligence")
+async def get_conversation_intelligence(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff")),
+):
+    """Return aggregated conversation intelligence for the shop (admin only).
+
+    Includes: category breakdown, top keywords, recent demand signals.
+    Safe to expose to admin/owner — no raw customer message content included.
+    """
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+
+    shop_id = str(user.shop_id)
+
+    # Category distribution
+    cat_rows = await db.execute(
+        text("""
+            SELECT
+                COALESCE(category, 'uncategorized') AS category,
+                COUNT(*)::int AS count
+            FROM chat_conversations
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND created_at >= NOW() - INTERVAL '30 days'
+            GROUP BY category
+            ORDER BY count DESC
+        """),
+        {"shop_id": shop_id},
+    )
+    category_breakdown = {row["category"]: row["count"] for row in cat_rows.mappings().all()}
+
+    # Top keywords across all conversations (last 30 days)
+    kw_rows = await db.execute(
+        text("""
+            SELECT kw
+            FROM chat_conversations,
+                 jsonb_array_elements_text(COALESCE(keywords, '[]'::jsonb)) AS kw
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND created_at >= NOW() - INTERVAL '30 days'
+        """),
+        {"shop_id": shop_id},
+    )
+    from collections import Counter
+    kw_counts = Counter(row["kw"] for row in kw_rows.mappings().all())
+    top_keywords = [{"keyword": kw, "count": cnt} for kw, cnt in kw_counts.most_common(15)]
+
+    # Conversation volume
+    volume_row = await db.execute(
+        text("""
+            SELECT
+                COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE status = 'active')::int AS active,
+                COUNT(*) FILTER (WHERE status = 'resolved')::int AS resolved,
+                COUNT(*) FILTER (WHERE status = 'escalated')::int AS escalated
+            FROM chat_conversations
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND created_at >= NOW() - INTERVAL '30 days'
+        """),
+        {"shop_id": shop_id},
+    )
+    volume = dict(volume_row.mappings().one())
+
+    return {
+        "period": "last_30_days",
+        "volume": volume,
+        "category_breakdown": category_breakdown,
+        "top_keywords": top_keywords,
     }

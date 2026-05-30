@@ -163,8 +163,24 @@ async def generate_reorder_suggestions(
     raw = await _call_groq(prompt)
 
     suggestions = _parse_suggestions(raw, low_stock, expiring)
+
+    # Deduplicate against existing pending suggestions
+    existing_rows = await db.execute(
+        text("""
+            SELECT summary
+            FROM approval_queue
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND module = 'inventory'
+              AND status = 'pending'
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    existing_summaries = {r[0] for r in existing_rows.all()}
+
     created = 0
     for s in suggestions:
+        if s["summary"] in existing_summaries:
+            continue
         item = ApprovalQueue(
             shop_id=shop_id,
             module="inventory",
@@ -180,7 +196,25 @@ async def generate_reorder_suggestions(
     if created:
         await db.flush()
 
-    return {"created": created, "message": f"{created} suggestion(s) added to approval queue."}
+    skipped = len(suggestions) - created
+    msg = f"{created} suggestion(s) added to approval queue."
+    if skipped:
+        msg += f" {skipped} duplicate(s) ignored."
+    return {"created": created, "message": msg}
+
+
+async def clear_inventory_suggestions(db: AsyncSession, shop_id: UUID) -> None:
+    """Delete all pending inventory suggestions for the shop."""
+    await db.execute(
+        text("""
+            DELETE FROM approval_queue
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND module = 'inventory'
+              AND status = 'pending'
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    await db.flush()
 
 
 def _build_suggestion_prompt(low_stock: list[dict], expiring: list[dict]) -> str:

@@ -9,6 +9,7 @@ import {
   Loader2,
   RefreshCw,
   Scale,
+  Trash2,
   Upload,
   Wand2,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import {
 import { formatMoney } from "@/components/admin/store-format";
 import {
   ApiError,
+  clearPricingSuggestions,
   generatePricingSuggestions,
   getCompetitorPrices,
   getPricingAnalysis,
@@ -236,6 +238,20 @@ export default function PricingPage() {
     });
   }
 
+  function handleClearSuggestions() {
+    startTransition(async () => {
+      setMessage(null);
+      setError(null);
+      try {
+        await clearPricingSuggestions();
+        setSuggestions([]);
+        setMessage("All pricing suggestions cleared.");
+      } catch (err: unknown) {
+        setError(getPricingErrorMessage(err));
+      }
+    });
+  }
+
   function handleSimulate() {
     if (!selectedProduct) return;
     const parsedPrice = Number.parseFloat(proposedPrice);
@@ -272,6 +288,18 @@ export default function PricingPage() {
             {isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}
             Load Demo Data
           </Button>
+          {suggestions.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleClearSuggestions}
+              disabled={isPending || loading}
+              className="text-destructive hover:text-destructive hover:bg-destructive/10"
+            >
+              <Trash2 className="mr-1 h-4 w-4" />
+              Clear Suggestions
+            </Button>
+          )}
           <Button size="sm" onClick={handleGenerateSuggestions} disabled={isPending || loading}>
             {isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Wand2 className="mr-1 h-4 w-4" />}
             Generate Suggestions

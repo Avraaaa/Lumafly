@@ -75,32 +75,33 @@ function getDisplayCategories(categories: CatalogCategory[]): DisplayCategory[] 
 
 export function StoreHero() {
   return (
-    <section className="relative flex min-h-[580px] items-center overflow-hidden">
+    <section className="relative isolate flex min-h-[580px] items-center overflow-hidden">
       <div className="absolute inset-0 -z-10">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1600"
-          alt="CloudCamp storefront collection"
-          className="h-full w-full object-cover object-top"
+          src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1600"
+          alt="Luxe Retail storefront interior"
+          className="h-full w-full object-cover object-center blur-[2px] scale-105"
         />
-        <div className="absolute inset-0 bg-white/60" />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-900/85 via-slate-900/70 to-slate-900/40 sm:via-slate-900/60" />
       </div>
 
       <div className="mx-auto w-full max-w-container px-6 py-24">
         <div className="flex max-w-lg flex-col gap-6">
-          <p className="text-xs font-semibold uppercase tracking-widest text-accent">
-            CloudCamp Storefront
+          <p className="text-xs font-semibold uppercase tracking-widest text-slate-300">
+            Welcome to Luxe Retail
           </p>
-          <h1 className="font-heading text-5xl font-bold leading-[1.15] tracking-tight text-content lg:text-6xl">
-            Elevate Your
+          <h1 className="font-heading text-5xl font-bold leading-[1.15] tracking-tight text-slate-100 lg:text-6xl">
+            Modern Elegance,
             <br />
-            Everyday
+            Curated For
             <br />
-            Essentials
+            Your Lifestyle
           </h1>
-          <p className="text-lg leading-relaxed text-content-secondary">
-            Discover a curated selection of SME products with premium browsing,
-            intelligent assistance, and checkout verified by CloudCamp.
+          <p className="text-lg leading-relaxed text-slate-300">
+            Explore our exclusive collection of premium apparel and accessories.
+            Handpicked designs that blend contemporary fashion with timeless quality,
+            bringing you the best in modern retail.
           </p>
           <div className="flex flex-wrap items-center gap-4 pt-2">
             <Link
@@ -111,7 +112,7 @@ export function StoreHero() {
             </Link>
             <Link
               href="/shop?sort=newest"
-              className="rounded-lg border border-content px-8 py-3.5 text-sm font-semibold text-content transition-all duration-200 hover:bg-white/25 active:scale-[0.98]"
+              className="rounded-lg border-2 border-white/60 bg-white/10 px-8 py-3 text-sm font-bold text-white transition-all duration-200 hover:bg-white/20 hover:border-white active:scale-[0.98]"
             >
               Explore Trends
             </Link>

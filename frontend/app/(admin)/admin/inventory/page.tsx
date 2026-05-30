@@ -9,6 +9,7 @@ import {
   Loader2,
   RefreshCw,
   CheckCircle,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,7 @@ import {
   getExpiringProducts,
   getInventorySuggestions,
   generateInventorySuggestions,
+  clearInventorySuggestions,
   type InventoryStatus,
   type LowStockProduct,
   type ExpiringProduct,
@@ -175,6 +177,19 @@ export default function InventoryPage() {
     });
   }
 
+  function handleClear() {
+    startTransition(async () => {
+      setGenMsg(null);
+      try {
+        await clearInventorySuggestions();
+        setSuggestions([]);
+        setGenMsg("All suggestions cleared.");
+      } catch {
+        setGenMsg("Failed to clear suggestions. Try again.");
+      }
+    });
+  }
+
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
@@ -189,6 +204,18 @@ export default function InventoryPage() {
             <RefreshCw className="h-4 w-4 mr-1" />
             Refresh
           </Button>
+          {suggestions.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleClear}
+              disabled={isPending || loading}
+              className="text-destructive hover:text-destructive hover:bg-destructive/10"
+            >
+              <Trash2 className="h-4 w-4 mr-1" />
+              Clear Suggestions
+            </Button>
+          )}
           <Button size="sm" onClick={handleGenerate} disabled={isPending || loading}>
             {isPending ? (
               <Loader2 className="h-4 w-4 mr-1 animate-spin" />

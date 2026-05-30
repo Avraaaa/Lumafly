@@ -13,6 +13,7 @@ from backend.services.inventory.service import (
     LOW_STOCK_THRESHOLD,
     EXPIRY_WARNING_DAYS,
     adjust_stock,
+    clear_inventory_suggestions,
     generate_reorder_suggestions,
     get_expiring_products,
     get_low_stock_products,
@@ -108,6 +109,17 @@ async def trigger_generate_suggestions(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
     result = await generate_reorder_suggestions(db, user.shop_id, user.id)
     return result
+
+
+@router.delete("/suggestions", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_suggestions_route(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff")),
+):
+    """Clear all pending inventory suggestions from the approval queue."""
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+    await clear_inventory_suggestions(db, user.shop_id)
 
 
 @router.post("/adjust")

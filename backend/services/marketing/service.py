@@ -381,8 +381,23 @@ async def generate_suggestions(db: AsyncSession, shop_id: UUID, user_id: UUID) -
     raw = await _call_groq(prompt)
     suggestions = _parse_suggestions(raw, products, intelligence)
 
+    existing_rows = await db.execute(
+        text("""
+            SELECT summary 
+            FROM approval_queue 
+            WHERE shop_id = CAST(:shop_id AS uuid) 
+              AND module = 'marketing' 
+              AND action_type = 'campaign_suggestion' 
+              AND status = 'pending'
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    existing_names = {r["summary"] for r in existing_rows.mappings().all()}
+
     created = 0
     for s in suggestions:
+        if s["name"] in existing_names:
+            continue
         item = ApprovalQueue(
             shop_id=shop_id,
             module="marketing",
@@ -398,7 +413,22 @@ async def generate_suggestions(db: AsyncSession, shop_id: UUID, user_id: UUID) -
     if created:
         await db.flush()
 
-    return {"created": created, "message": f"{created} campaign suggestion(s) added to approval queue."}
+    return {"created": created, "message": f"{created} campaign suggestion(s) added to approval queue. {len(suggestions) - created} duplicates ignored."}
+
+
+async def clear_suggestions(db: AsyncSession, shop_id: UUID) -> None:
+    """Clear all pending marketing campaign suggestions from the approval queue."""
+    await db.execute(
+        text("""
+            DELETE FROM approval_queue 
+            WHERE shop_id = CAST(:shop_id AS uuid) 
+              AND module = 'marketing' 
+              AND action_type = 'campaign_suggestion' 
+              AND status = 'pending'
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    await db.flush()
 
 
 async def get_marketing_intelligence_context(db: AsyncSession, shop_id: UUID) -> dict[str, Any]:
@@ -505,6 +535,36 @@ async def get_marketing_intelligence_context(db: AsyncSession, shop_id: UUID) ->
         {"shop_id": str(shop_id)},
     )
 
+    # Category breakdown from conversation intelligence
+    cat_rows = await db.execute(
+        text("""
+            SELECT
+                COALESCE(category, 'uncategorized') AS category,
+                COUNT(*)::int AS count
+            FROM chat_conversations
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND created_at >= NOW() - INTERVAL '30 days'
+            GROUP BY category
+            ORDER BY count DESC
+        """),
+        {"shop_id": str(shop_id)},
+    )
+
+    # Top keywords from conversation intelligence
+    kw_rows = await db.execute(
+        text("""
+            SELECT kw, COUNT(*)::int AS cnt
+            FROM chat_conversations,
+                 jsonb_array_elements_text(COALESCE(keywords, '[]'::jsonb)) AS kw
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND created_at >= NOW() - INTERVAL '30 days'
+            GROUP BY kw
+            ORDER BY cnt DESC
+            LIMIT 10
+        """),
+        {"shop_id": str(shop_id)},
+    )
+
     return {
         "top_viewed_products": [dict(row) for row in top_views.mappings().all()],
         "recent_search_terms": [dict(row) for row in search_terms.mappings().all()],
@@ -512,6 +572,12 @@ async def get_marketing_intelligence_context(db: AsyncSession, shop_id: UUID) ->
         "low_stock_products": [dict(row) for row in low_stock.mappings().all()],
         "recent_customer_questions": [
             {"question": str(row["content"])[:180]} for row in questions.mappings().all()
+        ],
+        "conversation_categories": {
+            row["category"]: row["count"] for row in cat_rows.mappings().all()
+        },
+        "top_conversation_keywords": [
+            {"keyword": row["kw"], "count": row["cnt"]} for row in kw_rows.mappings().all()
         ],
     }
 
@@ -591,6 +657,17 @@ def _build_suggestion_prompt(
         lines.append("\n=== RECENT CUSTOMER QUESTIONS ===")
         for item in questions[:6]:
             lines.append(f"- {item['question']}")
+    # Conversation intelligence signals
+    conv_categories = intelligence.get("conversation_categories") or {}
+    if conv_categories:
+        lines.append("\n=== CUSTOMER INQUIRY CATEGORIES (last 30 days) ===")
+        for cat, cnt in list(conv_categories.items())[:6]:
+            lines.append(f"- {cat.replace('_', ' ')}: {cnt} conversations")
+    conv_keywords = intelligence.get("top_conversation_keywords") or []
+    if conv_keywords:
+        lines.append("\n=== TOP CUSTOMER KEYWORDS (from chat) ===")
+        for kw_item in conv_keywords[:8]:
+            lines.append(f"- {kw_item['keyword']} (mentioned {kw_item['count']}x)")
     low_conversion = intelligence.get("low_conversion_products") or []
     if low_conversion:
         lines.append("\n=== HIGH INTEREST, LOW CONVERSION PRODUCTS ===")
