@@ -7,7 +7,13 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
+const _rawApiBase =
+  process.env.NEXT_PUBLIC_API_URL ||
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  "http://127.0.0.1:8000/api";
+const API_BASE_URL = _rawApiBase.replace(/\/$/, "").endsWith("/api")
+  ? _rawApiBase.replace(/\/$/, "")
+  : `${_rawApiBase.replace(/\/$/, "")}/api`;
 
 export default function RegisterPage() {
   const router = useRouter();
