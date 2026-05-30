@@ -28,16 +28,16 @@ class Settings(BaseSettings):
     rag_rate_limit: int = 20
 
     generation_models: list[str] = [
-        "gemini-2.5-flash-lite-preview",
+        "gemini-3.1-flash-lite",
         "gemini-2.5-flash-lite",
-        "gemini-2.0-flash",
-        "gemini-1.5-flash",
         "gemini-2.5-flash",
-        "gemini-2.0-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3-flash-preview",
+        "gemini-flash-lite-latest",
     ]
     embedding_models: list[str] = [
-        "gemini-embedding-exp-03-07",
-        "text-embedding-004",
+        "gemini-embedding-2",
+        "gemini-embedding-001",
     ]
 
     model_config = {"env_file": BACKEND_DIR / ".env", "env_file_encoding": "utf-8"}
