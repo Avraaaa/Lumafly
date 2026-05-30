@@ -1,0 +1,61 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import Optional
+
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from backend.models.base import Base, UUIDPrimaryKey, TimestampMixin
+
+
+class Platform(Base):
+    __tablename__ = "platforms"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    base_url: Mapped[Optional[str]] = mapped_column(String(500))
+    scrape_config: Mapped[Optional[dict]] = mapped_column(JSONB)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true", nullable=False)
+
+
+class CompetitorProduct(Base, UUIDPrimaryKey, TimestampMixin):
+    __tablename__ = "competitor_products"
+    __table_args__ = (Index("idx_competitor_products_product", "product_id"),)
+
+    product_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"))
+    platform_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("platforms.id"))
+    external_url: Mapped[str] = mapped_column(String(1000), nullable=False)
+    external_name: Mapped[Optional[str]] = mapped_column(String(500))
+    external_seller: Mapped[Optional[str]] = mapped_column(String(255))
+    match_confidence: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 4))
+    is_verified: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+
+
+class PriceSnapshot(Base, UUIDPrimaryKey):
+    __tablename__ = "price_snapshots"
+    __table_args__ = (
+        Index("idx_price_snapshots_competitor", "competitor_product_id"),
+        Index("idx_price_snapshots_time", text("scraped_at DESC")),
+    )
+
+    competitor_product_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("competitor_products.id", ondelete="CASCADE"), nullable=False)
+    price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    original_price: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    in_stock: Mapped[bool] = mapped_column(Boolean, server_default="true", nullable=False)
+    scraped_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("NOW()"), nullable=False)
+
+
+class ScrapeJob(Base, UUIDPrimaryKey, TimestampMixin):
+    __tablename__ = "scrape_jobs"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'running', 'completed', 'failed')", name="ck_scrape_jobs_status"),
+    )
+
+    platform_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("platforms.id"))
+    status: Mapped[str] = mapped_column(String(20), server_default="pending", nullable=False)
+    products_scraped: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
+    errors: Mapped[Optional[dict]] = mapped_column(JSONB)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))

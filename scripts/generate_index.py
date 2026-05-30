@@ -40,7 +40,7 @@ def extract_functions(filepath):
 
 def main():
     if not os.path.exists(BACKEND_DIR):
-        print(f"⚠ {BACKEND_DIR}/ not found. Run this after creating backend code.")
+        print(f"WARNING: {BACKEND_DIR}/ not found. Run this after creating backend code.")
         return
 
     print(f"Scanning {BACKEND_DIR} for Python files...")
@@ -55,7 +55,10 @@ def main():
     }
 
     count = 0
-    for root, _, files in os.walk(BACKEND_DIR):
+    skipped_dirs = {".venv", "__pycache__", ".pytest_cache"}
+
+    for root, dirs, files in os.walk(BACKEND_DIR):
+        dirs[:] = [directory for directory in dirs if directory not in skipped_dirs]
         for file in files:
             if file.endswith(".py"):
                 filepath = os.path.join(root, file)
@@ -68,7 +71,7 @@ def main():
     with open(INDEX_FILE, "w", encoding="utf-8") as f:
         json.dump(project_index, f, indent=2)
 
-    print(f"✅ Indexed {count} functions → {INDEX_FILE}")
+    print(f"Indexed {count} functions -> {INDEX_FILE}")
 
 if __name__ == "__main__":
     main()

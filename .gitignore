@@ -216,3 +216,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local editor and agent tooling
+.claude/
+.agents/
+.cursor/
+.vscode/
+skills-lock.json
+claude.md
