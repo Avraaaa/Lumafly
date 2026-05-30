@@ -3,6 +3,7 @@
 import { Suspense, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { fetchWithAuth } from "@/lib/api/client";
@@ -10,9 +11,9 @@ import type { WhoAmIResponse } from "@/lib/types";
 
 function LoginForm() {
   const router = useRouter();
+  const t = useTranslations("auth");
   const searchParams = useSearchParams();
   const rawNext = searchParams.get("next") ?? "/account";
-  // Prevent open-redirect: only allow relative paths, never /admin/*
   const next =
     rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/admin")
       ? rawNext
@@ -59,16 +60,14 @@ function LoginForm() {
     <div className="min-h-full flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">Sign in to your account</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Welcome back to CloudCamp
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight">{t("signInTitle")}</h1>
+          <p className="text-sm text-muted-foreground mt-1">{t("signInSubtitle")}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1">
             <label htmlFor="email" className="text-sm font-medium">
-              Email
+              {t("email")}
             </label>
             <input
               id="email"
@@ -78,13 +77,13 @@ function LoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              placeholder="you@example.com"
+              placeholder={t("emailPlaceholder")}
             />
           </div>
 
           <div className="space-y-1">
             <label htmlFor="password" className="text-sm font-medium">
-              Password
+              {t("password")}
             </label>
             <input
               id="password"
@@ -94,7 +93,7 @@ function LoginForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              placeholder="••••••••"
+              placeholder={t("passwordPlaceholder")}
             />
           </div>
 
@@ -105,21 +104,21 @@ function LoginForm() {
           )}
 
           <Button type="submit" className="w-full" disabled={isPending}>
-            {isPending ? "Signing in…" : "Sign in"}
+            {isPending ? t("signingIn") : t("signInButton")}
           </Button>
         </form>
 
         <p className="text-center text-sm text-muted-foreground">
-          New customer?{" "}
+          {t("newCustomer")}{" "}
           <Link href="/register" className="underline underline-offset-2 hover:text-foreground">
-            Create an account
+            {t("createAccount")}
           </Link>
         </p>
 
         <p className="text-center text-xs text-muted-foreground">
-          Admin?{" "}
+          {t("adminLink")}{" "}
           <Link href="/admin/login" className="underline underline-offset-2 hover:text-foreground">
-            Sign in here
+            {t("adminSignIn")}
           </Link>
         </p>
       </div>

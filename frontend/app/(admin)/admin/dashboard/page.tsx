@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Package, MessageSquare, Clock, Eye, Search, Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { getDashboardSummary } from "@/lib/api/client";
 
 interface DashboardStats {
@@ -42,6 +43,8 @@ function KpiCard({ label, value, sub, icon, loading }: KpiCardProps) {
 }
 
 export default function DashboardPage() {
+  const t = useTranslations("dashboard");
+  const tAdmin = useTranslations("admin");
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -57,43 +60,41 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold tracking-tight">Dashboard</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Your shop at a glance
-        </p>
+        <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
+        <p className="text-sm text-muted-foreground mt-1">{t("subtitle")}</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <KpiCard
-          label="Active Products"
+          label={t("kpi.totalProducts")}
           value={stats?.total_products ?? "—"}
           icon={<Package className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
-          label="Product Views (7d)"
+          label={t("kpi.productViews7d")}
           value={stats?.product_views_7d ?? "—"}
-          sub={stats ? `${stats.product_views_30d} in last 30 days` : undefined}
+          sub={stats ? t("kpi.productViews30dSub", { count: stats.product_views_30d }) : undefined}
           icon={<Eye className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
-          label="Searches (7d)"
+          label={t("kpi.searches7d")}
           value={stats?.searches_7d ?? "—"}
           icon={<Search className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
-          label="Escalated Chats"
+          label={t("kpi.escalatedConversations")}
           value={stats?.escalated_conversations ?? "—"}
-          sub="Need human attention"
+          sub={t("kpi.escalatedSub")}
           icon={<MessageSquare className="h-4 w-4" />}
           loading={loading}
         />
         <KpiCard
-          label="Pending Approvals"
+          label={t("kpi.pendingApprovals")}
           value={stats?.pending_approvals ?? "—"}
-          sub="Awaiting your review"
+          sub={t("kpi.pendingSub")}
           icon={<Clock className="h-4 w-4" />}
           loading={loading}
         />
@@ -101,13 +102,14 @@ export default function DashboardPage() {
 
       {!loading && stats?.total_products === 0 && (
         <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+          {/* TODO: translate with interpolated links — using hardcoded English for now */}
           No products yet. Go to{" "}
           <Link href="/admin/products" className="underline hover:text-foreground">
-            Products
+            {tAdmin("nav.products")}
           </Link>{" "}
           to add your first product, then use{" "}
           <Link href="/admin/assistant" className="underline hover:text-foreground">
-            AI Assistant
+            {tAdmin("nav.assistant")}
           </Link>{" "}
           to index and query them.
         </div>

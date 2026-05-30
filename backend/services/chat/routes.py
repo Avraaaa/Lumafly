@@ -33,6 +33,7 @@ class StartChatResponse(BaseModel):
 
 class SendMessageRequest(BaseModel):
     content: str
+    language: str = "en"
 
 
 class MessageOut(BaseModel):
@@ -184,6 +185,7 @@ async def send_message(
             body.content,
             shop_id=conversation.shop_id,
             customer_mode=True,
+            language=body.language,
         )
         ai_content = rag_result["answer"]
     except EmbeddingUnavailableError:

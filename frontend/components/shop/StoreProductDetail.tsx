@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { RefreshCw, ShieldCheck, ShoppingCart, Star, Truck } from "lucide-react";
+import { useTranslations, useLocale } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/components/shop/CartProvider";
 import { initCampaignAttribution } from "@/lib/campaign-attribution";
+import { localizedText } from "@/lib/locale-utils";
 import type { CatalogProduct } from "@/app/(public)/catalog-data";
 import { formatPrice, getPublicImageUrl } from "@/app/(public)/catalog-data";
 
@@ -54,6 +56,8 @@ export function StoreProductDetail({
   campaignId?: string | null;
 }) {
   const router = useRouter();
+  const t = useTranslations("product");
+  const locale = useLocale();
   const { addItem } = useCart();
   const images = getImages(product);
   const [activeImage, setActiveImage] = useState(0);
@@ -64,6 +68,11 @@ export function StoreProductDetail({
     ? Math.round((1 - product.price / product.previous_price) * 100)
     : null;
   const selectedImage = images[activeImage];
+
+  // Locale-aware description: show Bangla when available and locale=bn
+  const description =
+    localizedText(product.description, product.description_bn, locale) ??
+    t("detailsComingSoon");
 
   useEffect(() => {
     if (campaignId && SHOP_ID) {
@@ -114,7 +123,7 @@ export function StoreProductDetail({
 
           <div className="absolute left-4 top-4 flex flex-col gap-2">
             {discount && <StoreBadge variant="primary">-{discount}%</StoreBadge>}
-            {!inStock && <StoreBadge variant="default">Out of stock</StoreBadge>}
+            {!inStock && <StoreBadge variant="default">{t("outOfStock")}</StoreBadge>}
           </div>
 
         </div>
@@ -152,7 +161,7 @@ export function StoreProductDetail({
               {product.category_name}
             </span>
           )}
-          {product.previous_price && <StoreBadge>Limited Offer</StoreBadge>}
+          {product.previous_price && <StoreBadge>{t("limitedOffer")}</StoreBadge>}
         </div>
 
         <h1 className="font-heading text-3xl font-bold leading-tight tracking-tight text-content lg:text-4xl">
@@ -170,14 +179,14 @@ export function StoreProductDetail({
             ))}
           </div>
           <span className="text-sm font-semibold text-content">5.0</span>
-          <span className="text-sm text-content-muted">(new arrival)</span>
+          <span className="text-sm text-content-muted">{t("newArrival")}</span>
           <span
             className={cn(
               "ml-2 text-xs font-semibold",
               inStock ? "text-green-600" : "text-red-500",
             )}
           >
-            {inStock ? `${product.stock_qty} In Stock` : "Out of Stock"}
+            {inStock ? `${product.stock_qty} ${t("inStock")}` : t("outOfStock")}
           </span>
         </div>
 
@@ -224,7 +233,7 @@ export function StoreProductDetail({
             className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-8 text-[15px] font-semibold text-white shadow-raised transition-all duration-200 hover:bg-accent-hover hover:shadow-overlay disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.98]"
           >
             <ShoppingCart size={18} />
-            Add to Cart
+            {t("addToCart")}
           </button>
         </div>
 
@@ -234,26 +243,30 @@ export function StoreProductDetail({
           onClick={buyNow}
           className="inline-flex h-12 w-full items-center justify-center rounded-lg bg-primary px-8 text-[15px] font-semibold text-white shadow-raised transition-all duration-200 hover:bg-primary/90 hover:shadow-overlay disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.98]"
         >
-          Buy Now
+          {t("buyNow")}
         </button>
 
         <p className="flex items-center gap-1.5 text-xs text-content-muted">
           <Truck size={14} className="text-accent" />
-          Delivery options are confirmed by the seller after checkout.
+          {t("deliveryNote")}
         </p>
 
         <div className="grid grid-cols-3 gap-3 border-t border-border pt-2">
           {[
-            { icon: Truck, label: "Fast Delivery", sub: "Local sellers" },
-            { icon: ShieldCheck, label: "Secure Order", sub: "API verified" },
-            { icon: RefreshCw, label: "Stock Checked", sub: "At checkout" },
-          ].map(({ icon: Icon, label, sub }) => (
-            <div key={label} className="flex flex-col items-center gap-1 text-center">
-              <Icon size={18} className="text-accent" strokeWidth={1.5} />
-              <p className="text-xs font-semibold text-content">{label}</p>
-              <p className="text-[10px] text-content-muted">{sub}</p>
-            </div>
-          ))}
+            { label: t("fastDelivery"), sub: t("fastDeliverySub") },
+            { label: t("secureOrder"), sub: t("secureOrderSub") },
+            { label: t("stockChecked"), sub: t("stockCheckedSub") },
+          ].map(({ label, sub }, i) => {
+            const icons = [Truck, ShieldCheck, RefreshCw];
+            const Icon = icons[i];
+            return (
+              <div key={label} className="flex flex-col items-center gap-1 text-center">
+                <Icon size={18} className="text-accent" strokeWidth={1.5} />
+                <p className="text-xs font-semibold text-content">{label}</p>
+                <p className="text-[10px] text-content-muted">{sub}</p>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -271,7 +284,11 @@ export function StoreProductDetail({
                   : "text-content-muted hover:text-content-secondary",
               )}
             >
-              {tab === "reviews" ? "Reviews (0)" : tab}
+              {tab === "reviews"
+                ? `${t("tabs.reviews")} (0)`
+                : tab === "description"
+                ? t("tabs.description")
+                : t("tabs.specs")}
             </button>
           ))}
         </div>
@@ -279,11 +296,11 @@ export function StoreProductDetail({
         {activeTab === "description" && (
           <div className="max-w-2xl">
             <p className="whitespace-pre-line leading-relaxed text-content-secondary">
-              {product.description || "Details coming soon."}
+              {description}
             </p>
             {product.sku && (
               <p className="mt-4 text-sm text-content-muted">
-                SKU: <span className="font-semibold text-content">{product.sku}</span>
+                {t("sku")}: <span className="font-semibold text-content">{product.sku}</span>
               </p>
             )}
             {product.tags && product.tags.length > 0 && (
@@ -303,16 +320,14 @@ export function StoreProductDetail({
 
         {activeTab === "specs" && (
           <div className="max-w-2xl text-sm text-content-muted">
-            <p>Unit: {product.unit || "Standard unit"}</p>
-            <p>Category: {product.category_name || "Uncategorized"}</p>
+            <p>{t("unit")}: {product.unit || "Standard unit"}</p>
+            <p>{t("category")}: {product.category_name || "Uncategorized"}</p>
           </div>
         )}
 
         {activeTab === "reviews" && (
           <div className="max-w-2xl">
-            <p className="text-sm text-content-muted">
-              No reviews yet. Customer review support is not part of this batch.
-            </p>
+            <p className="text-sm text-content-muted">{t("noReviews")}</p>
           </div>
         )}
       </div>

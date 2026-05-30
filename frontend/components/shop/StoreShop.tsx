@@ -5,11 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Filter, Search, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useLocale, useTranslations } from "next-intl";
 import { StoreProductCard } from "@/components/shop/StoreProductCard";
 import {
   initCampaignAttribution,
   trackStorefrontEvent,
 } from "@/lib/campaign-attribution";
+import { localizedText } from "@/lib/locale-utils";
 import type { CatalogCategory, CatalogProduct } from "@/app/(public)/catalog-data";
 
 const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
@@ -24,10 +26,11 @@ const SORT_OPTIONS = [
   { value: "best", label: "Best Sellers" },
 ];
 
-function categoryLabel(category: CatalogCategory) {
+function categoryLabel(category: CatalogCategory, locale: string) {
+  const name = localizedText(category.name, category.name_bn, locale) ?? category.name;
   return category.active_product_count > 0
-    ? `${category.name} (${category.active_product_count})`
-    : category.name;
+    ? `${name} (${category.active_product_count})`
+    : name;
 }
 
 function getPages(current: number, totalPages: number): Array<number | "..."> {
@@ -67,6 +70,7 @@ export function StoreShop({
   heading: string;
   campaignId?: string | null;
 }) {
+  const t = useTranslations("shop");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const searchParams = useSearchParams();
   const sort = searchParams.get("sort") ?? "relevance";
@@ -83,11 +87,11 @@ export function StoreShop({
     <div className="mx-auto max-w-container px-6 py-10">
       <nav className="mb-6 flex items-center gap-2 text-xs text-content-muted">
         <Link href="/" className="transition-colors hover:text-primary">
-          Home
+          {t("home")}
         </Link>
         <span>/</span>
         <Link href="/shop" className="transition-colors hover:text-primary">
-          Shop
+          {t("title")}
         </Link>
       </nav>
 
@@ -97,11 +101,8 @@ export function StoreShop({
         </h1>
         <p className="mt-1 text-sm text-content-muted">
           {total === 0
-            ? "No products found"
-            : `Showing ${(page - 1) * PAGE_SIZE + 1}-${Math.min(
-                page * PAGE_SIZE,
-                total,
-              )} of ${total} products`}
+            ? t("noProductsFound")
+            : t("showing", { visible: Math.min(PAGE_SIZE, total), total })}
         </p>
       </div>
 
@@ -130,9 +131,10 @@ export function StoreShop({
           />
           <div className="absolute bottom-0 right-0 top-0 w-72 overflow-y-auto bg-white p-6 shadow-floating">
             <div className="mb-6 flex items-center justify-between">
-              <h2 className="font-heading font-bold text-content">Filters</h2>
+              <h2 className="font-heading font-bold text-content">{t("filters")}</h2>
               <button
                 type="button"
+                aria-label={t("closeFilters")}
                 onClick={() => setMobileFiltersOpen(false)}
                 className="rounded-lg p-1.5 transition-colors hover:bg-surface-low"
               >
@@ -148,7 +150,9 @@ export function StoreShop({
 }
 
 function ShopFilters({ categories }: { categories: CatalogCategory[] }) {
+  const t = useTranslations("shop");
   const router = useRouter();
+  const locale = useLocale();
   const params = useSearchParams();
   const category = params.get("category") ?? "";
   const query = params.get("q") ?? "";
@@ -172,7 +176,7 @@ function ShopFilters({ categories }: { categories: CatalogCategory[] }) {
     <aside className="flex w-full flex-col gap-7">
       <div className="flex items-center justify-between">
         <h3 className="font-heading text-sm font-bold uppercase tracking-widest text-content">
-          Filters
+          {t("filters")}
         </h3>
         {hasFilters && (
           <button
@@ -263,7 +267,7 @@ function ShopFilters({ categories }: { categories: CatalogCategory[] }) {
                       : "text-content-secondary group-hover:text-content",
                   )}
                 >
-                  {categoryLabel(item)}
+                  {categoryLabel(item, locale)}
                 </span>
               </label>
             </li>
@@ -281,6 +285,7 @@ function ShopToolbar({
   total: number;
   onMobileFilterToggle: () => void;
 }) {
+  const t = useTranslations("shop");
   const router = useRouter();
   const params = useSearchParams();
   const sort = params.get("sort") ?? "relevance";
@@ -295,11 +300,7 @@ function ShopToolbar({
   return (
     <div className="mb-6 flex items-center justify-between">
       <p className="text-sm text-content-muted">
-        Showing{" "}
-        <span className="font-semibold text-content">
-          {Math.min(PAGE_SIZE, total)}
-        </span>{" "}
-        of <span className="font-semibold text-content">{total}</span> products
+        {t("showing", { visible: Math.min(PAGE_SIZE, total), total })}
       </p>
 
       <div className="flex items-center gap-3">
@@ -308,12 +309,12 @@ function ShopToolbar({
           onClick={onMobileFilterToggle}
           className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-content-secondary transition-colors hover:bg-surface-low md:hidden"
         >
-          <Filter size={15} /> Filters
+          <Filter size={15} /> {t("filters")}
         </button>
 
         <div className="flex items-center gap-2">
           <span className="hidden text-sm text-content-muted md:inline">
-            Sort By:
+            {t("sortBy")}
           </span>
           <select
             value={sort}
@@ -340,6 +341,7 @@ function ProductGrid({
   products: CatalogProduct[];
   campaignId?: string | null;
 }) {
+  const t = useTranslations("shop");
   if (products.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
@@ -347,10 +349,10 @@ function ProductGrid({
           <Search size={28} className="text-content-muted" strokeWidth={1.5} />
         </div>
         <h3 className="font-heading mb-1 text-lg font-semibold text-content">
-          No products found
+          {t("noProductsFound")}
         </h3>
         <p className="text-sm text-content-muted">
-          Try adjusting your filters or search terms.
+          {t("noProductsFoundHint")}
         </p>
       </div>
     );

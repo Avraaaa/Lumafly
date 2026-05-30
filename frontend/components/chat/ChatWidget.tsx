@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { MessageCircle, Send, Bot, Loader2, ChevronDown } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { startChatSession, sendChatMessage, escalateConversation } from "@/lib/api/client";
 
 interface Message {
@@ -11,9 +12,11 @@ interface Message {
 
 interface ChatWidgetProps {
   shopId: string;
+  locale?: string;
 }
 
-export function ChatWidget({ shopId }: ChatWidgetProps) {
+export function ChatWidget({ shopId, locale = "en" }: ChatWidgetProps) {
+  const t = useTranslations("chat");
   const [open, setOpen] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -37,10 +40,10 @@ export function ChatWidget({ shopId }: ChatWidgetProps) {
       setConversationId(res.conversation_id);
       setSessionId(res.session_id);
       setMessages([
-        { role: "ai", content: "Hi! How can I help you today? Ask me anything about our products." },
+        { role: "ai", content: t("welcomeMessage") },
       ]);
     } catch {
-      setMessages([{ role: "ai", content: "Sorry, chat is unavailable right now." }]);
+      setMessages([{ role: "ai", content: t("unavailableMessage") }]);
     } finally {
       setStarting(false);
     }
@@ -56,12 +59,12 @@ export function ChatWidget({ shopId }: ChatWidgetProps) {
     setLoading(true);
 
     try {
-      const res = await sendChatMessage(conversationId, text);
+      const res = await sendChatMessage(conversationId, text, locale);
       setMessages((prev) => [...prev, { role: "ai", content: res.ai_message.content }]);
     } catch {
       setMessages((prev) => [
         ...prev,
-        { role: "ai", content: "Sorry, I couldn't process that. Please try again." },
+        { role: "ai", content: t("errorMessage") },
       ]);
     } finally {
       setLoading(false);
@@ -75,7 +78,7 @@ export function ChatWidget({ shopId }: ChatWidgetProps) {
       setEscalated(true);
       setMessages((prev) => [
         ...prev,
-        { role: "ai", content: "Your conversation has been flagged for human review. We'll get back to you soon!" },
+        { role: "ai", content: t("escalated") },
       ]);
     } catch {
       // silently fail — not critical
@@ -89,7 +92,7 @@ export function ChatWidget({ shopId }: ChatWidgetProps) {
         <button
           onClick={openChat}
           className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:bg-primary/90 transition-colors"
-          aria-label="Open chat"
+          aria-label={t("openAriaLabel")}
         >
           <MessageCircle className="h-6 w-6" />
         </button>
@@ -103,7 +106,7 @@ export function ChatWidget({ shopId }: ChatWidgetProps) {
           <div className="flex items-center justify-between px-4 py-3 bg-primary text-primary-foreground">
             <div className="flex items-center gap-2">
               <Bot className="h-5 w-5" />
-              <span className="font-semibold text-sm">Shop Assistant</span>
+              <span className="font-semibold text-sm">{t("title")}</span>
             </div>
             <div className="flex items-center gap-1">
               {!escalated && conversationId && (
@@ -111,10 +114,10 @@ export function ChatWidget({ shopId }: ChatWidgetProps) {
                   onClick={handleEscalate}
                   className="text-xs opacity-70 hover:opacity-100 px-2 py-0.5 rounded border border-primary-foreground/30 mr-1"
                 >
-                  Talk to human
+                  {t("escalate")}
                 </button>
               )}
-              <button onClick={() => setOpen(false)} aria-label="Close chat">
+              <button onClick={() => setOpen(false)} aria-label={t("closeAriaLabel")}>
                 <ChevronDown className="h-5 w-5 opacity-80 hover:opacity-100" />
               </button>
             </div>
@@ -159,7 +162,7 @@ export function ChatWidget({ shopId }: ChatWidgetProps) {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about our products..."
+              placeholder={t("inputPlaceholder")}
               disabled={loading || starting || escalated}
               className="flex-1 text-sm bg-muted rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50"
             />

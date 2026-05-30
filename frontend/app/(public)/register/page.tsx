@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 
@@ -10,6 +11,7 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/a
 
 export default function RegisterPage() {
   const router = useRouter();
+  const t = useTranslations("auth");
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -65,16 +67,14 @@ export default function RegisterPage() {
     <div className="min-h-full flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">Create your account</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Shop smarter with CloudCamp
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight">{t("registerTitle")}</h1>
+          <p className="text-sm text-muted-foreground mt-1">{t("registerSubtitle")}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1">
             <label htmlFor="name" className="text-sm font-medium">
-              Full name
+              {t("name")}
             </label>
             <input
               id="name"
@@ -83,13 +83,13 @@ export default function RegisterPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              placeholder="Your name"
+              placeholder={t("namePlaceholder")}
             />
           </div>
 
           <div className="space-y-1">
             <label htmlFor="email" className="text-sm font-medium">
-              Email <span className="text-destructive">*</span>
+              {t("email")} <span className="text-destructive">*</span>
             </label>
             <input
               id="email"
@@ -99,13 +99,13 @@ export default function RegisterPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              placeholder="you@example.com"
+              placeholder={t("emailPlaceholder")}
             />
           </div>
 
           <div className="space-y-1">
             <label htmlFor="phone" className="text-sm font-medium">
-              Phone
+              {t("phone")}
             </label>
             <input
               id="phone"
@@ -114,13 +114,13 @@ export default function RegisterPage() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              placeholder="+880..."
+              placeholder={t("phonePlaceholder")}
             />
           </div>
 
           <div className="space-y-1">
             <label htmlFor="password" className="text-sm font-medium">
-              Password <span className="text-destructive">*</span>
+              {t("password")} <span className="text-destructive">*</span>
             </label>
             <input
               id="password"
@@ -131,7 +131,7 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              placeholder="Min. 8 characters"
+              placeholder={t("passwordPlaceholder")}
             />
           </div>
 
@@ -142,21 +142,21 @@ export default function RegisterPage() {
           )}
 
           <Button type="submit" className="w-full" disabled={isPending}>
-            {isPending ? "Creating account…" : "Create account"}
+            {isPending ? t("registering") : t("registerButton")}
           </Button>
         </form>
 
         <p className="text-center text-sm text-muted-foreground">
-          Already have an account?{" "}
+          {t("alreadyHaveAccount")}{" "}
           <Link href="/login" className="underline underline-offset-2 hover:text-foreground">
-            Sign in
+            {t("signInLink")}
           </Link>
         </p>
 
         <p className="text-center text-xs text-muted-foreground">
-          Admin?{" "}
+          {t("adminLink")}{" "}
           <Link href="/admin/login" className="underline underline-offset-2 hover:text-foreground">
-            Sign in here
+            {t("adminSignIn")}
           </Link>
         </p>
       </div>

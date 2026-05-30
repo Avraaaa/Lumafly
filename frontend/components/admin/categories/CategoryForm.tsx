@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslations } from "next-intl";
 import { createCategory, updateCategory, listCategories } from "@/lib/api/client";
 import { Category } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,8 @@ interface CategoryFormProps {
 }
 
 export function CategoryForm({ open, onOpenChange, initialData, onSuccess }: CategoryFormProps) {
+  const t = useTranslations("categories");
+  const tCommon = useTranslations("common");
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -145,8 +148,8 @@ export function CategoryForm({ open, onOpenChange, initialData, onSuccess }: Cat
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="name_bn">Name (Bengali)</Label>
-            <Input id="name_bn" {...form.register("name_bn")} placeholder="ইলেকট্রনিক্স" />
+            <Label htmlFor="name_bn">{t("nameBn")}</Label>
+            <Input id="name_bn" {...form.register("name_bn")} placeholder={t("nameBnPlaceholder")} />
           </div>
 
           <div className="grid gap-2">
@@ -156,10 +159,10 @@ export function CategoryForm({ open, onOpenChange, initialData, onSuccess }: Cat
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Saving..." : "Save changes"}
+              {isLoading ? tCommon("saving") : tCommon("save")}
             </Button>
           </DialogFooter>
         </form>

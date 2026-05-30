@@ -1,24 +1,27 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 
-const LINKS = {
-  Shop: [
-    { label: "New Arrivals", href: "/shop?sort=newest" },
-    { label: "Best Sellers", href: "/shop?sort=best" },
-    { label: "All Products", href: "/shop" },
-  ],
-  "Customer Care": [
-    { label: "Cart", href: "/cart" },
-    { label: "Checkout", href: "/checkout" },
-    { label: "Support", href: "/login" },
-  ],
-  Policy: [
-    { label: "Privacy Policy", href: "/" },
-    { label: "Terms of Service", href: "/" },
-    { label: "Returns", href: "/" },
-  ],
-};
+export async function StoreFooter() {
+  const t = await getTranslations("footer");
 
-export function StoreFooter() {
+  const links = {
+    [t("sections.shop")]: [
+      { label: t("links.newArrivals"), href: "/shop?sort=newest" },
+      { label: t("links.bestSellers"), href: "/shop?sort=best" },
+      { label: t("links.allProducts"), href: "/shop" },
+    ],
+    [t("sections.customerCare")]: [
+      { label: t("links.cart"), href: "/cart" },
+      { label: t("links.checkout"), href: "/checkout" },
+      { label: t("links.support"), href: "/login" },
+    ],
+    [t("sections.policy")]: [
+      { label: t("links.privacyPolicy"), href: "/" },
+      { label: t("links.termsOfService"), href: "/" },
+      { label: t("links.returns"), href: "/" },
+    ],
+  };
+
   return (
     <footer className="mt-24 border-t border-border bg-white">
       <div className="mx-auto max-w-container px-6 py-16">
@@ -28,18 +31,17 @@ export function StoreFooter() {
               CloudCamp
             </span>
             <p className="max-w-[220px] text-sm leading-relaxed text-content-muted">
-              Premium storefront experiences for growing Bangladeshi SMEs.
-              Curated products, intelligent selling, and dependable checkout.
+              {t("tagline")}
             </p>
           </div>
 
-          {Object.entries(LINKS).map(([title, links]) => (
+          {Object.entries(links).map(([title, sectionLinks]) => (
             <div key={title} className="flex flex-col gap-4">
               <h4 className="text-xs font-semibold uppercase tracking-widest text-content">
                 {title}
               </h4>
               <ul className="flex flex-col gap-3">
-                {links.map((link) => (
+                {sectionLinks.map((link) => (
                   <li key={`${title}-${link.label}`}>
                     <Link
                       href={link.href}
@@ -58,27 +60,25 @@ export function StoreFooter() {
           <span className="font-heading text-sm font-bold uppercase tracking-widest text-primary">
             CloudCamp
           </span>
-          <p className="text-xs text-content-muted">
-            (c) 2026 CloudCamp. Built for Bangladeshi SMEs.
-          </p>
+          <p className="text-xs text-content-muted">{t("copyright")}</p>
           <div className="flex flex-wrap items-center gap-6">
             <Link
               href="/shop"
               className="text-xs text-content-muted transition-colors duration-200 hover:text-primary"
             >
-              Shop
+              {t("links.shop")}
             </Link>
             <Link
               href="/cart"
               className="text-xs text-content-muted transition-colors duration-200 hover:text-primary"
             >
-              Cart
+              {t("links.cart")}
             </Link>
             <Link
               href="/checkout"
               className="text-xs text-content-muted transition-colors duration-200 hover:text-primary"
             >
-              Checkout
+              {t("links.checkout")}
             </Link>
           </div>
         </div>

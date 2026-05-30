@@ -134,6 +134,7 @@ class RAGEngine:
                     p.id::text AS id,
                     p.name,
                     p.description,
+                    p.description_bn,
                     p.price::text AS price,
                     p.previous_price::text AS previous_price,
                     p.sku,
@@ -154,6 +155,7 @@ class RAGEngine:
                     p.id::text AS id,
                     p.name,
                     p.description,
+                    p.description_bn,
                     p.price::text AS price,
                     p.previous_price::text AS previous_price,
                     p.sku,
@@ -345,7 +347,7 @@ class RAGEngine:
             logger.warning("Failed to fetch intelligence context: %s", e)
             return ""
 
-    async def generate(self, prompt: str, context: list[dict[str, Any]], *, customer_mode: bool = False, sales_context: str = "", history: list[dict[str, str]] | None = None) -> tuple[str, str]:
+    async def generate(self, prompt: str, context: list[dict[str, Any]], *, customer_mode: bool = False, sales_context: str = "", history: list[dict[str, str]] | None = None, language: str = "en") -> tuple[str, str]:
         """Generate an answer given a question and retrieved context.
 
         Returns:
@@ -357,7 +359,9 @@ class RAGEngine:
             lines = []
             for i, item in enumerate(context, 1):
                 tags = ", ".join(item["tags"]) if item.get("tags") else ""
-                desc = (item.get("description") or "")[:120]
+                # Use Bangla description when language=bn and description_bn is available
+                desc_key = "description_bn" if language == "bn" else "description"
+                desc = (item.get(desc_key) or item.get("description") or "")[:120]
                 prev = item.get("previous_price")
                 price_str = f"{item.get('price', 'N/A')} BDT"
                 if prev and prev != item.get("price"):
@@ -375,7 +379,12 @@ class RAGEngine:
             context_block = "\n".join(lines)
 
         if customer_mode:
+            lang_instruction = (
+                "গ্রাহক বাংলায় কথা বলছেন। আপনাকে অবশ্যই সম্পূর্ণ বাংলায় (বাংলা লিপিতে) উত্তর দিতে হবে। "
+                "স্বাভাবিক, সহজ বাংলা ব্যবহার করুন।\n\n"
+            ) if language == "bn" else ""
             full_prompt = (
+                f"{lang_instruction}"
                 "You are a helpful customer service assistant for a shop.\n"
                 "Use the product catalog below to answer the customer's question.\n"
                 "Be friendly and concise.\n"
@@ -500,6 +509,11 @@ class RAGEngine:
 
         return "\n".join(lines)
 
+    @staticmethod
+    def _detect_bangla(text: str) -> bool:
+        """Return True if the text contains Bengali Unicode characters."""
+        return any("ঀ" <= ch <= "৿" for ch in text)
+
     async def query(
         self,
         question: str,
@@ -508,8 +522,13 @@ class RAGEngine:
         shop_id: UUID | None = None,
         customer_mode: bool = False,
         history: list[dict[str, str]] | None = None,
+        language: str = "en",
     ) -> dict[str, Any]:
         """End-to-end RAG query: embed -> retrieve -> generate."""
+        # Auto-upgrade to Bangla if the user's question contains Bengali script,
+        # regardless of the locale preference sent by the frontend.
+        if language != "bn" and self._detect_bangla(question):
+            language = "bn"
         embedding = await self.embed_text(question)
         context = await self.retrieve(embedding, top_k=top_k, shop_id=shop_id)
         sales_context = ""
@@ -523,6 +542,7 @@ class RAGEngine:
             customer_mode=customer_mode,
             sales_context=sales_context,
             history=history or [],
+            language=language,
         )
         return {
             "answer": answer,

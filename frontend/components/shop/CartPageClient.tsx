@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck, ShoppingBag, Trash2, Truck } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { useCart } from "@/components/shop/CartProvider";
 import { formatCartPrice } from "@/components/shop/OrderSummary";
 import { getCampaignAttribution } from "@/lib/campaign-attribution";
 
 export function CartPageClient() {
+  const t = useTranslations("cart");
   const router = useRouter();
   const { hydrated, items, summary, updateQuantity, removeItem } = useCart();
   const [promoCode, setPromoCode] = useState("");
@@ -29,7 +31,7 @@ export function CartPageClient() {
   if (!hydrated) {
     return (
       <div className="mx-auto flex max-w-container items-center justify-center px-6 py-24">
-        <p className="text-sm text-content-muted">Loading your bag...</p>
+        <p className="text-sm text-content-muted">{t("loadingBag")}</p>
       </div>
     );
   }
@@ -42,17 +44,15 @@ export function CartPageClient() {
         </div>
         <div>
           <h1 className="font-heading mb-2 text-2xl font-bold text-content">
-            Your bag is empty
+            {t("emptyCart")}
           </h1>
-          <p className="text-sm text-content-muted">
-            Looks like you haven&apos;t added anything yet.
-          </p>
+          <p className="text-sm text-content-muted">{t("emptyCartDesc")}</p>
         </div>
         <Link
           href="/shop"
           className="rounded-lg bg-accent px-8 py-4 text-[15px] font-semibold text-white shadow-raised transition-all duration-200 hover:bg-accent-hover hover:shadow-overlay active:scale-[0.98]"
         >
-          Start Shopping
+          {t("startShopping")}
         </Link>
       </div>
     );
@@ -62,16 +62,8 @@ export function CartPageClient() {
     <div className="mx-auto max-w-container px-6 py-10">
       <div className="mb-8">
         <h1 className="font-heading text-3xl font-bold tracking-tight text-content">
-          Shopping Bag
+          {t("bagTitle")}
         </h1>
-        <p className="mt-1 text-sm text-content-muted">
-          You have{" "}
-          <span className="font-semibold text-content">
-            {summary.total_quantity}{" "}
-            {summary.total_quantity === 1 ? "item" : "items"}
-          </span>{" "}
-          in your cart.
-        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-3">
@@ -103,7 +95,7 @@ export function CartPageClient() {
                 </h2>
                 {typeof item.stock_qty === "number" && (
                   <p className="mt-1 text-xs text-content-muted">
-                    {item.stock_qty} available
+                    {item.stock_qty} {t("available")}
                   </p>
                 )}
 
@@ -136,7 +128,7 @@ export function CartPageClient() {
                       type="button"
                       onClick={() => removeItem(item.product_id)}
                       className="text-content-muted transition-colors hover:text-red-500"
-                      aria-label={`Remove ${item.name}`}
+                      aria-label={`${t("remove")} ${item.name}`}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -150,36 +142,36 @@ export function CartPageClient() {
             href="/shop"
             className="mt-2 flex items-center gap-2 text-sm font-semibold text-content-secondary transition-colors hover:text-primary"
           >
-            <ArrowLeft size={16} /> Continue Shopping
+            <ArrowLeft size={16} /> {t("continueShopping")}
           </Link>
         </div>
 
         <aside className="flex flex-col gap-4">
           <div className="flex flex-col gap-4 rounded-xl bg-white p-6 shadow-raised">
             <h2 className="font-heading text-lg font-bold text-content">
-              Order Summary
+              {t("orderSummary")}
             </h2>
 
             <div className="flex flex-col gap-3 text-sm">
               <div className="flex justify-between">
-                <span className="text-content-secondary">Subtotal</span>
+                <span className="text-content-secondary">{t("subtotal")}</span>
                 <span className="font-semibold text-content">
                   {formatCartPrice(summary.subtotal)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-content-secondary">Shipping</span>
-                <span className="font-semibold text-green-600">FREE</span>
+                <span className="text-content-secondary">{t("shipping")}</span>
+                <span className="font-semibold text-green-600">{t("shippingFree")}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-content-secondary">Estimated Tax</span>
+                <span className="text-content-secondary">{t("estimatedTax")}</span>
                 <span className="font-semibold text-content">
                   {formatCartPrice(0)}
                 </span>
               </div>
               <div className="h-px bg-border" />
               <div className="flex items-baseline justify-between">
-                <span className="font-bold text-content">Total</span>
+                <span className="font-bold text-content">{t("total")}</span>
                 <div className="text-right">
                   <p className="text-[10px] text-content-muted">BDT</p>
                   <p className="font-heading text-2xl font-bold text-content">
@@ -191,14 +183,14 @@ export function CartPageClient() {
 
             <div className="flex flex-col gap-2">
               <p className="text-xs font-semibold uppercase tracking-widest text-content">
-                Promo Code
+                {t("promoCode")}
               </p>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={promoCode}
                   onChange={(event) => setPromoCode(event.target.value)}
-                  placeholder="Enter code"
+                  placeholder={t("promoPlaceholder")}
                   disabled={promoApplied}
                   className="min-w-0 flex-1 rounded-lg border border-transparent bg-surface-low px-3 py-2 text-sm transition-all focus:border-primary focus:bg-white focus:outline-none"
                 />
@@ -208,7 +200,7 @@ export function CartPageClient() {
                   disabled={promoApplied || !promoCode}
                   className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:opacity-50"
                 >
-                  {promoApplied ? "Applied" : "Apply"}
+                  {promoApplied ? t("applied") : t("apply")}
                 </button>
               </div>
             </div>
@@ -218,7 +210,7 @@ export function CartPageClient() {
               onClick={goToCheckout}
               className="mt-2 w-full rounded-lg bg-accent px-5 py-3 text-center text-sm font-semibold text-white shadow-raised transition-all duration-200 hover:bg-accent-hover hover:shadow-overlay active:scale-[0.98]"
             >
-              Proceed to Checkout -&gt;
+              {t("proceedToCheckout")} →
             </Link>
 
             <div className="flex flex-col gap-3 border-t border-border pt-2">

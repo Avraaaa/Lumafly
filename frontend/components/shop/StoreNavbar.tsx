@@ -4,21 +4,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Menu, Search, ShoppingCart, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/components/shop/CartProvider";
 import { createClient } from "@/lib/supabase/client";
 import { trackStorefrontEvent } from "@/lib/campaign-attribution";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
 
-const NAV_LINKS = [
-  { label: "Shop", href: "/shop" },
-  { label: "Categories", href: "/#categories" },
-  { label: "New Arrivals", href: "/#new-arrivals" },
-];
-
 export function StoreNavbar() {
   const router = useRouter();
+  const t = useTranslations("navbar");
   const { hydrated, summary } = useCart();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -26,10 +23,14 @@ export function StoreNavbar() {
   const [isCustomer, setIsCustomer] = useState(false);
   const cartCount = hydrated ? summary.total_quantity : 0;
 
+  const navLinks = [
+    { label: t("links.shop"), href: "/shop" },
+    { label: t("links.categories"), href: "/#categories" },
+    { label: t("links.newArrivals"), href: "/#new-arrivals" },
+  ];
+
   useEffect(() => {
     function checkCustomer(user: { app_metadata?: Record<string, unknown> } | null) {
-      // Only treat as customer when role is explicitly "customer"
-      // Users with no role (old admin accounts, unverified users) are NOT customers
       const role = (user?.app_metadata?.role ?? "") as string;
       setIsCustomer(role === "customer");
     }
@@ -66,11 +67,11 @@ export function StoreNavbar() {
             href="/"
             className="font-heading text-base font-bold uppercase tracking-widest text-primary transition-opacity hover:opacity-75"
           >
-            CloudCamp
+            {t("brand")}
           </Link>
 
           <nav className="hidden items-center gap-8 md:flex">
-            {NAV_LINKS.map((link) => (
+            {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -82,7 +83,9 @@ export function StoreNavbar() {
             ))}
           </nav>
 
-          <div className="hidden items-center gap-1 md:flex">
+          <div className="hidden items-center gap-2 md:flex">
+            <LanguageSwitcher />
+
             <form
               onSubmit={(event) => {
                 event.preventDefault();
@@ -99,14 +102,14 @@ export function StoreNavbar() {
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search products..."
+                  placeholder={t("searchPlaceholder")}
                   className="flex-1 rounded-l-lg bg-surface-low px-3 py-1.5 text-sm text-content outline-none placeholder:text-content-muted"
                 />
               )}
               <button
                 type="button"
                 onClick={submitSearch}
-                aria-label="Search"
+                aria-label={t("openSearch")}
                 className={cn(
                   "rounded-lg p-2 text-content-secondary transition-colors hover:bg-surface-low hover:text-primary",
                   searchOpen && "rounded-l-none bg-surface-low",
@@ -118,7 +121,7 @@ export function StoreNavbar() {
 
             <Link
               href="/cart"
-              aria-label="Cart"
+              aria-label={t("cart")}
               className="relative rounded-lg p-2 text-content-secondary transition-colors hover:bg-surface-low hover:text-primary"
             >
               <ShoppingCart size={20} />
@@ -132,7 +135,7 @@ export function StoreNavbar() {
             {isCustomer ? (
               <Link
                 href="/account"
-                aria-label="My account"
+                aria-label={t("myAccount")}
                 className="rounded-lg p-2 text-content-secondary transition-colors hover:bg-surface-low hover:text-primary"
               >
                 <User size={20} />
@@ -143,13 +146,13 @@ export function StoreNavbar() {
                   href="/login"
                   className="rounded-lg px-3 py-1.5 text-sm font-medium text-content-secondary transition-colors hover:bg-surface-low hover:text-primary"
                 >
-                  Sign In
+                  {t("signIn")}
                 </Link>
                 <Link
                   href="/register"
                   className="rounded-lg px-3 py-1.5 text-sm font-medium bg-primary text-white transition-opacity hover:opacity-90"
                 >
-                  Register
+                  {t("register")}
                 </Link>
               </div>
             )}
@@ -159,7 +162,7 @@ export function StoreNavbar() {
             type="button"
             className="rounded-lg p-2 text-content-secondary transition-colors hover:bg-surface-low md:hidden"
             onClick={() => setMobileOpen((current) => !current)}
-            aria-label="Toggle menu"
+            aria-label={t("toggleMenu")}
           >
             {mobileOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
@@ -168,6 +171,9 @@ export function StoreNavbar() {
 
       {mobileOpen && (
         <div className="flex flex-col gap-4 border-t border-border bg-white px-6 py-4 md:hidden">
+          <div className="flex items-center justify-between">
+            <LanguageSwitcher />
+          </div>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -179,17 +185,17 @@ export function StoreNavbar() {
               type="search"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search products..."
+              placeholder={t("searchPlaceholder")}
               className="min-w-0 flex-1 rounded-lg bg-surface-low px-3 py-2 text-sm outline-none"
             />
             <button
               type="submit"
               className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white"
             >
-              Search
+              {t("searchButton")}
             </button>
           </form>
-          {NAV_LINKS.map((link) => (
+          {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -205,7 +211,7 @@ export function StoreNavbar() {
               onClick={() => setMobileOpen(false)}
               className="flex items-center gap-2 text-sm text-content-secondary transition-colors hover:text-primary"
             >
-              <ShoppingCart size={18} /> Cart {cartCount > 0 ? `(${cartCount})` : ""}
+              <ShoppingCart size={18} /> {t("cart")} {cartCount > 0 ? `(${cartCount})` : ""}
             </Link>
             {isCustomer ? (
               <Link
@@ -213,7 +219,7 @@ export function StoreNavbar() {
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-2 text-sm text-content-secondary transition-colors hover:text-primary"
               >
-                <User size={18} /> My Account
+                <User size={18} /> {t("myAccount")}
               </Link>
             ) : (
               <>
@@ -222,14 +228,14 @@ export function StoreNavbar() {
                   onClick={() => setMobileOpen(false)}
                   className="flex items-center gap-2 text-sm text-content-secondary transition-colors hover:text-primary"
                 >
-                  <User size={18} /> Sign In
+                  <User size={18} /> {t("signIn")}
                 </Link>
                 <Link
                   href="/register"
                   onClick={() => setMobileOpen(false)}
                   className="flex items-center gap-2 text-sm font-medium text-primary transition-colors hover:opacity-80"
                 >
-                  Register
+                  {t("register")}
                 </Link>
               </>
             )}

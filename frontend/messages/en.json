@@ -1,0 +1,197 @@
+{
+  "navbar": {
+    "brand": "CloudCamp",
+    "links": {
+      "shop": "Shop",
+      "categories": "Categories",
+      "newArrivals": "New Arrivals"
+    },
+    "searchPlaceholder": "Search products...",
+    "searchButton": "Search",
+    "cart": "Cart",
+    "myAccount": "My Account",
+    "signIn": "Sign In",
+    "register": "Register",
+    "toggleMenu": "Toggle menu",
+    "openSearch": "Search"
+  },
+  "footer": {
+    "tagline": "Premium storefront experiences for growing Bangladeshi SMEs. Curated products, intelligent selling, and dependable checkout.",
+    "copyright": "© 2026 CloudCamp. Built for Bangladeshi SMEs.",
+    "sections": {
+      "shop": "Shop",
+      "customerCare": "Customer Care",
+      "policy": "Policy"
+    },
+    "links": {
+      "newArrivals": "New Arrivals",
+      "bestSellers": "Best Sellers",
+      "allProducts": "All Products",
+      "cart": "Cart",
+      "checkout": "Checkout",
+      "support": "Support",
+      "privacyPolicy": "Privacy Policy",
+      "termsOfService": "Terms of Service",
+      "returns": "Returns",
+      "shop": "Shop"
+    }
+  },
+  "auth": {
+    "signInTitle": "Sign in to your account",
+    "signInSubtitle": "Welcome back to CloudCamp",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "password": "Password",
+    "passwordPlaceholder": "••••••••",
+    "signInButton": "Sign in",
+    "signingIn": "Signing in…",
+    "newCustomer": "New customer?",
+    "createAccount": "Create an account",
+    "adminLink": "Admin?",
+    "adminSignIn": "Sign in here",
+    "registerTitle": "Create an account",
+    "registerSubtitle": "Join CloudCamp",
+    "name": "Name",
+    "namePlaceholder": "Your name",
+    "phone": "Phone",
+    "phonePlaceholder": "+880...",
+    "registerButton": "Create account",
+    "registering": "Creating account…",
+    "alreadyHaveAccount": "Already have an account?",
+    "signInLink": "Sign in",
+    "errorEmailRequired": "Email is required",
+    "errorPasswordRequired": "Password is required",
+    "errorNameRequired": "Name is required"
+  },
+  "chat": {
+    "title": "Shop Assistant",
+    "openAriaLabel": "Open chat",
+    "closeAriaLabel": "Close chat",
+    "welcomeMessage": "Hi! How can I help you today? Ask me anything about our products.",
+    "unavailableMessage": "Sorry, chat is unavailable right now.",
+    "inputPlaceholder": "Ask about our products...",
+    "errorMessage": "Sorry, I couldn't process that. Please try again.",
+    "escalate": "Talk to human",
+    "escalated": "Your conversation has been flagged for human review. We'll get back to you soon!"
+  },
+  "admin": {
+    "brand": "CloudCamp Admin",
+    "header": "CloudCamp › Admin",
+    "nav": {
+      "dashboard": "Dashboard",
+      "products": "Products",
+      "categories": "Categories",
+      "orders": "Orders",
+      "customers": "Customers",
+      "inventory": "Inventory",
+      "pricing": "Pricing",
+      "marketing": "Marketing",
+      "finance": "Finance",
+      "assistant": "AI Assistant",
+      "conversations": "Conversations",
+      "approvals": "Approvals"
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "subtitle": "Your shop at a glance",
+    "emptyProducts": "No products yet. Go to Products to add your first product, then use AI Assistant to index and query them.",
+    "kpi": {
+      "totalProducts": "Active Products",
+      "escalatedConversations": "Escalated Chats",
+      "escalatedSub": "Need human attention",
+      "pendingApprovals": "Pending Approvals",
+      "pendingSub": "Awaiting your review",
+      "productViews7d": "Product Views (7d)",
+      "productViews30dSub": "{count} in last 30 days",
+      "searches7d": "Searches (7d)"
+    }
+  },
+  "product": {
+    "addToCart": "Add to Cart",
+    "buyNow": "Buy Now",
+    "outOfStock": "Out of Stock",
+    "inStock": "In Stock",
+    "limitedOffer": "Limited Offer",
+    "sale": "Sale",
+    "soldOut": "Sold Out",
+    "tabs": {
+      "description": "Description",
+      "specs": "Specs",
+      "reviews": "Reviews"
+    },
+    "detailsComingSoon": "Details coming soon.",
+    "newArrival": "(new arrival)",
+    "sku": "SKU",
+    "unit": "Unit",
+    "category": "Category",
+    "noReviews": "No reviews yet.",
+    "fastDelivery": "Fast Delivery",
+    "fastDeliverySub": "Local sellers",
+    "secureOrder": "Secure Order",
+    "secureOrderSub": "API verified",
+    "stockChecked": "Stock Checked",
+    "stockCheckedSub": "At checkout",
+    "deliveryNote": "Delivery options are confirmed by the seller after checkout."
+  },
+  "categories": {
+    "nameBn": "Name (Bengali)",
+    "nameBnPlaceholder": "ইলেকট্রনিক্স"
+  },
+  "common": {
+    "save": "Save changes",
+    "saving": "Saving...",
+    "cancel": "Cancel",
+    "create": "Create",
+    "edit": "Edit",
+    "delete": "Delete",
+    "loading": "Loading...",
+    "search": "Search",
+    "noResults": "No results found.",
+    "back": "Back"
+  },
+  "shop": {
+    "title": "Shop",
+    "allProducts": "All Products",
+    "searchResultsFor": "Search Results for \"{query}\"",
+    "noProductsFound": "No products found.",
+    "noProductsFoundHint": "Try adjusting your filters or search terms.",
+    "filterByCategory": "Filter by category",
+    "home": "Home",
+    "filters": "Filters",
+    "closeFilters": "Close filters",
+    "sortBy": "Sort By:",
+    "showing": "Showing {visible} of {total} products"
+  },
+  "cart": {
+    "title": "Your Cart",
+    "bagTitle": "Shopping Bag",
+    "loadingBag": "Loading your bag...",
+    "emptyCart": "Your bag is empty",
+    "emptyCartDesc": "Looks like you haven't added anything yet.",
+    "startShopping": "Start Shopping",
+    "continueShopping": "Continue Shopping",
+    "checkout": "Checkout",
+    "proceedToCheckout": "Proceed to Checkout",
+    "total": "Total",
+    "remove": "Remove",
+    "quantity": "Qty",
+    "orderSummary": "Order Summary",
+    "subtotal": "Subtotal",
+    "shipping": "Shipping",
+    "shippingFree": "FREE",
+    "estimatedTax": "Estimated Tax",
+    "promoCode": "Promo Code",
+    "promoPlaceholder": "Enter code",
+    "apply": "Apply",
+    "applied": "Applied",
+    "available": "available"
+  },
+  "checkout": {
+    "title": "Checkout",
+    "contactInfo": "Contact Information",
+    "shippingAddress": "Shipping Address",
+    "placeOrder": "Place Order",
+    "placingOrder": "Placing order…"
+  }
+}

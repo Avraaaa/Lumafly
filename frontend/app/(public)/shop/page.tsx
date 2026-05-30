@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
 import { StoreShop } from "@/components/shop/StoreShop";
 import {
   firstQueryValue,
@@ -9,6 +10,7 @@ import {
   getCampaignId,
   trackCampaignServerEvent,
 } from "../campaign-server-tracking";
+import { localizedText } from "@/lib/locale-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +40,11 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
   const page = parsePage(params.page);
   const offset = (page - 1) * PAGE_SIZE;
 
+  const [locale, t] = await Promise.all([
+    getLocale(),
+    getTranslations("shop"),
+  ]);
+
   if (campaignId) {
     await Promise.all([
       trackCampaignServerEvent({
@@ -65,11 +72,13 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
 
   const categories = categoryResponse?.items ?? [];
   const selectedCategory = categories.find((category) => category.id === categoryId);
-  let heading = "All Products";
+  let heading = t("allProducts");
   if (search) {
-    heading = `Search Results for "${search}"`;
+    heading = t("searchResultsFor", { query: search });
   } else if (selectedCategory) {
-    heading = selectedCategory.name;
+    heading =
+      localizedText(selectedCategory.name, selectedCategory.name_bn, locale) ??
+      selectedCategory.name;
   }
 
   return (

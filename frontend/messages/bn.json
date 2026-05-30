@@ -1,0 +1,197 @@
+{
+  "navbar": {
+    "brand": "ক্লাউডক্যাম্প",
+    "links": {
+      "shop": "পণ্যসমূহ",
+      "categories": "বিভাগসমূহ",
+      "newArrivals": "নতুন পণ্য"
+    },
+    "searchPlaceholder": "পণ্য খুঁজুন...",
+    "searchButton": "খুঁজুন",
+    "cart": "কার্ট",
+    "myAccount": "আমার অ্যাকাউন্ট",
+    "signIn": "সাইন ইন",
+    "register": "নিবন্ধন করুন",
+    "toggleMenu": "মেনু টগল করুন",
+    "openSearch": "অনুসন্ধান"
+  },
+  "footer": {
+    "tagline": "বাংলাদেশের ক্ষুদ্র ও মাঝারি উদ্যোক্তাদের জন্য প্রিমিয়াম স্টোরফ্রন্ট অভিজ্ঞতা। সুনির্বাচিত পণ্য, বুদ্ধিমান বিক্রয় এবং নির্ভরযোগ্য চেকআউট।",
+    "copyright": "© ২০২৬ ক্লাউডক্যাম্প। বাংলাদেশি এসএমইদের জন্য নির্মিত।",
+    "sections": {
+      "shop": "পণ্যসমূহ",
+      "customerCare": "গ্রাহক সেবা",
+      "policy": "নীতিমালা"
+    },
+    "links": {
+      "newArrivals": "নতুন পণ্য",
+      "bestSellers": "সেরা বিক্রিত",
+      "allProducts": "সকল পণ্য",
+      "cart": "কার্ট",
+      "checkout": "চেকআউট",
+      "support": "সহায়তা",
+      "privacyPolicy": "গোপনীয়তা নীতি",
+      "termsOfService": "সেবার শর্তাবলী",
+      "returns": "পণ্য ফেরত",
+      "shop": "পণ্যসমূহ"
+    }
+  },
+  "auth": {
+    "signInTitle": "আপনার অ্যাকাউন্টে সাইন ইন করুন",
+    "signInSubtitle": "ক্লাউডক্যাম্পে স্বাগতম",
+    "email": "ইমেইল",
+    "emailPlaceholder": "আপনার@ইমেইল.কম",
+    "password": "পাসওয়ার্ড",
+    "passwordPlaceholder": "••••••••",
+    "signInButton": "সাইন ইন",
+    "signingIn": "সাইন ইন হচ্ছে…",
+    "newCustomer": "নতুন গ্রাহক?",
+    "createAccount": "অ্যাকাউন্ট তৈরি করুন",
+    "adminLink": "অ্যাডমিন?",
+    "adminSignIn": "এখানে সাইন ইন করুন",
+    "registerTitle": "অ্যাকাউন্ট তৈরি করুন",
+    "registerSubtitle": "ক্লাউডক্যাম্পে যোগ দিন",
+    "name": "নাম",
+    "namePlaceholder": "আপনার নাম",
+    "phone": "ফোন",
+    "phonePlaceholder": "+৮৮০...",
+    "registerButton": "অ্যাকাউন্ট তৈরি করুন",
+    "registering": "অ্যাকাউন্ট তৈরি হচ্ছে…",
+    "alreadyHaveAccount": "ইতিমধ্যে একটি অ্যাকাউন্ট আছে?",
+    "signInLink": "সাইন ইন করুন",
+    "errorEmailRequired": "ইমেইল প্রয়োজন",
+    "errorPasswordRequired": "পাসওয়ার্ড প্রয়োজন",
+    "errorNameRequired": "নাম প্রয়োজন"
+  },
+  "chat": {
+    "title": "শপ সহকারী",
+    "openAriaLabel": "চ্যাট খুলুন",
+    "closeAriaLabel": "চ্যাট বন্ধ করুন",
+    "welcomeMessage": "হ্যালো! আজ আমি আপনাকে কীভাবে সাহায্য করতে পারি? আমাদের পণ্য সম্পর্কে যেকোনো প্রশ্ন করুন।",
+    "unavailableMessage": "দুঃখিত, এই মুহূর্তে চ্যাট পরিষেবা উপলব্ধ নেই।",
+    "inputPlaceholder": "আমাদের পণ্য সম্পর্কে জিজ্ঞেস করুন...",
+    "errorMessage": "দুঃখিত, আপনার অনুরোধটি প্রক্রিয়া করা যায়নি। আবার চেষ্টা করুন।",
+    "escalate": "মানুষের সাথে কথা বলুন",
+    "escalated": "আপনার কথোপকথনটি মানব পর্যালোচনার জন্য চিহ্নিত করা হয়েছে। আমরা শীঘ্রই আপনার সাথে যোগাযোগ করব!"
+  },
+  "admin": {
+    "brand": "ক্লাউডক্যাম্প অ্যাডমিন",
+    "header": "ক্লাউডক্যাম্প › অ্যাডমিন",
+    "nav": {
+      "dashboard": "ড্যাশবোর্ড",
+      "products": "পণ্যসমূহ",
+      "categories": "বিভাগসমূহ",
+      "orders": "অর্ডারসমূহ",
+      "customers": "গ্রাহকসমূহ",
+      "inventory": "ইনভেন্টরি",
+      "pricing": "মূল্য নির্ধারণ",
+      "marketing": "বিপণন",
+      "finance": "অর্থ",
+      "assistant": "এআই সহকারী",
+      "conversations": "কথোপকথন",
+      "approvals": "অনুমোদন"
+    }
+  },
+  "dashboard": {
+    "title": "ড্যাশবোর্ড",
+    "subtitle": "আপনার স্টোরের সংক্ষিপ্ত বিবরণ",
+    "emptyProducts": "এখনো কোনো পণ্য নেই। পণ্য যোগ করতে পণ্যসমূহ পেজে যান, তারপর এআই সহকারী ব্যবহার করে ইন্ডেক্স করুন।",
+    "kpi": {
+      "totalProducts": "সক্রিয় পণ্য",
+      "escalatedConversations": "এস্কেলেটেড চ্যাট",
+      "escalatedSub": "মানুষের মনোযোগ প্রয়োজন",
+      "pendingApprovals": "মুলতুবি অনুমোদন",
+      "pendingSub": "আপনার পর্যালোচনার অপেক্ষায়",
+      "productViews7d": "পণ্য দর্শন (৭ দিন)",
+      "productViews30dSub": "{count} গত ৩০ দিনে",
+      "searches7d": "অনুসন্ধান (৭ দিন)"
+    }
+  },
+  "product": {
+    "addToCart": "কার্টে যোগ করুন",
+    "buyNow": "এখনই কিনুন",
+    "outOfStock": "স্টক নেই",
+    "inStock": "স্টকে আছে",
+    "limitedOffer": "সীমিত অফার",
+    "sale": "সেল",
+    "soldOut": "বিক্রি হয়ে গেছে",
+    "tabs": {
+      "description": "বিবরণ",
+      "specs": "বৈশিষ্ট্য",
+      "reviews": "রিভিউ"
+    },
+    "detailsComingSoon": "বিবরণ শীঘ্রই আসছে।",
+    "newArrival": "(নতুন আগমন)",
+    "sku": "এসকেইউ",
+    "unit": "একক",
+    "category": "বিভাগ",
+    "noReviews": "এখনো কোনো রিভিউ নেই।",
+    "fastDelivery": "দ্রুত ডেলিভারি",
+    "fastDeliverySub": "স্থানীয় বিক্রেতা",
+    "secureOrder": "নিরাপদ অর্ডার",
+    "secureOrderSub": "এপিআই যাচাইকৃত",
+    "stockChecked": "স্টক যাচাই",
+    "stockCheckedSub": "চেকআউটে",
+    "deliveryNote": "চেকআউটের পরে বিক্রেতা ডেলিভারির বিকল্পগুলি নিশ্চিত করবেন।"
+  },
+  "categories": {
+    "nameBn": "নাম (বাংলা)",
+    "nameBnPlaceholder": "ইলেকট্রনিক্স"
+  },
+  "common": {
+    "save": "পরিবর্তন সংরক্ষণ করুন",
+    "saving": "সংরক্ষণ হচ্ছে...",
+    "cancel": "বাতিল",
+    "create": "তৈরি করুন",
+    "edit": "সম্পাদনা",
+    "delete": "মুছুন",
+    "loading": "লোড হচ্ছে...",
+    "search": "অনুসন্ধান",
+    "noResults": "কোনো ফলাফল পাওয়া যায়নি।",
+    "back": "ফিরে যান"
+  },
+  "shop": {
+    "title": "পণ্যসমূহ",
+    "allProducts": "সকল পণ্য",
+    "searchResultsFor": "\"{query}\" এর জন্য ফলাফল",
+    "noProductsFound": "কোনো পণ্য পাওয়া যায়নি।",
+    "noProductsFoundHint": "আপনার ফিল্টার বা অনুসন্ধান পদ পরিবর্তন করে দেখুন।",
+    "filterByCategory": "বিভাগ অনুযায়ী ফিল্টার করুন",
+    "home": "হোম",
+    "filters": "ফিল্টার",
+    "closeFilters": "ফিল্টার বন্ধ করুন",
+    "sortBy": "সাজান:",
+    "showing": "{total} পণ্যের মধ্যে {visible} টি দেখানো হচ্ছে"
+  },
+  "cart": {
+    "title": "আপনার কার্ট",
+    "bagTitle": "শপিং ব্যাগ",
+    "loadingBag": "আপনার ব্যাগ লোড হচ্ছে...",
+    "emptyCart": "আপনার ব্যাগ খালি",
+    "emptyCartDesc": "মনে হচ্ছে আপনি এখনো কিছু যোগ করেননি।",
+    "startShopping": "কেনাকাটা শুরু করুন",
+    "continueShopping": "কেনাকাটা চালিয়ে যান",
+    "checkout": "চেকআউট",
+    "proceedToCheckout": "চেকআউটে যান",
+    "total": "মোট",
+    "remove": "সরান",
+    "quantity": "পরিমাণ",
+    "orderSummary": "অর্ডার সারসংক্ষেপ",
+    "subtotal": "সাবটোটাল",
+    "shipping": "শিপিং",
+    "shippingFree": "বিনামূল্যে",
+    "estimatedTax": "আনুমানিক ট্যাক্স",
+    "promoCode": "প্রমো কোড",
+    "promoPlaceholder": "কোড দিন",
+    "apply": "প্রয়োগ করুন",
+    "applied": "প্রয়োগ হয়েছে",
+    "available": "উপলব্ধ"
+  },
+  "checkout": {
+    "title": "চেকআউট",
+    "contactInfo": "যোগাযোগের তথ্য",
+    "shippingAddress": "ডেলিভারি ঠিকানা",
+    "placeOrder": "অর্ডার দিন",
+    "placingOrder": "অর্ডার দেওয়া হচ্ছে…"
+  }
+}
