@@ -154,6 +154,12 @@ export function StoreNavbar() {
                 >
                   {t("register")}
                 </Link>
+                <Link
+                  href="/admin/login"
+                  className="rounded-lg px-3 py-1.5 text-sm font-medium text-content-secondary transition-colors hover:bg-surface-low hover:text-primary"
+                >
+                  Admin
+                </Link>
               </div>
             )}
           </div>
@@ -236,6 +242,13 @@ export function StoreNavbar() {
                   className="flex items-center gap-2 text-sm font-medium text-primary transition-colors hover:opacity-80"
                 >
                   {t("register")}
+                </Link>
+                <Link
+                  href="/admin/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2 text-sm text-content-secondary transition-colors hover:text-primary"
+                >
+                  Admin
                 </Link>
               </>
             )}
