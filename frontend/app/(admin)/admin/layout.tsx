@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { NotificationBell } from "@/components/admin/NotificationBell";
+import { AdminChathead } from "@/components/admin/AdminChathead";
 
 /**
  * Admin layout — server component that enforces authentication.
@@ -66,6 +67,8 @@ export default async function AdminLayout({
         </header>
         <main className="flex-1 p-6">{children}</main>
       </div>
+
+      <AdminChathead />
     </div>
   );
 }

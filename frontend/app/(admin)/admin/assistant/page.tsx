@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Send, Bot, User, Loader2, Zap } from "lucide-react";
+import { Send, Bot, User, Loader2, Zap, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,41 @@ export default function AssistantPage() {
   const [embedding, setEmbedding] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  function updateStorage(newMessages: Message[]) {
+    if (newMessages.length > 1) {
+      sessionStorage.setItem("ai_assistant_history", JSON.stringify(newMessages));
+    } else {
+      sessionStorage.removeItem("ai_assistant_history");
+    }
+    window.dispatchEvent(new CustomEvent("ai_chat_sync", { detail: newMessages }));
+  }
+
+  useEffect(() => {
+    // Initial load
+    const saved = sessionStorage.getItem("ai_assistant_history");
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.length > 0) {
+          queueMicrotask(() => setMessages(parsed));
+        }
+      } catch {
+        // keep default
+      }
+    }
+
+    // Listen for sync events
+    function handleSync(e: Event) {
+      const customEvent = e as CustomEvent<Message[]>;
+      if (customEvent.detail) {
+        setMessages(customEvent.detail);
+      }
+    }
+
+    window.addEventListener("ai_chat_sync", handleSync);
+    return () => window.removeEventListener("ai_chat_sync", handleSync);
+  }, []);
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
@@ -38,32 +73,37 @@ export default function AssistantPage() {
     if (!question || loading) return;
 
     setInput("");
-    setMessages((prev) => [...prev, { role: "user", content: question }]);
+    const newMessages: Message[] = [...messages, { role: "user", content: question }];
+    setMessages(newMessages);
+    updateStorage(newMessages);
     setLoading(true);
 
     try {
-      const history = messages.map((m) => ({ role: m.role, content: m.content }));
+      const history = newMessages.map((m) => ({ role: m.role, content: m.content }));
       const result = await askBusinessQuestion(question, undefined, history);
-      setMessages((prev) => [
-        ...prev,
+      const finalMessages: Message[] = [
+        ...newMessages,
         {
           role: "assistant",
           content: result.answer,
           sources: result.sources,
           model: result.model_used,
         },
-      ]);
+      ];
+      setMessages(finalMessages);
+      updateStorage(finalMessages);
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Failed to get answer";
+      const message = err instanceof Error ? err.message : "Failed to get answer";
       toast.error(message);
-      setMessages((prev) => [
-        ...prev,
+      const finalMessages: Message[] = [
+        ...newMessages,
         {
           role: "assistant",
           content: `Sorry, I couldn't process that request. ${message}`,
         },
-      ]);
+      ];
+      setMessages(finalMessages);
+      updateStorage(finalMessages);
     } finally {
       setLoading(false);
     }
@@ -81,6 +121,18 @@ export default function AssistantPage() {
     }
   }
 
+  function handleClear() {
+    const defaultMessages: Message[] = [
+      {
+        role: "assistant",
+        content:
+          "Hello! I'm your AI business advisor. Ask me anything about your product catalog — pricing insights, product comparisons, inventory questions, and more.",
+      },
+    ];
+    setMessages(defaultMessages);
+    updateStorage(defaultMessages);
+  }
+
   return (
     <div className="flex flex-col h-[calc(100vh-8rem)]">
       <div className="flex items-center justify-between mb-4">
@@ -90,19 +142,33 @@ export default function AssistantPage() {
             Ask business questions about your product catalog powered by AI
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleEmbedProducts}
-          disabled={embedding}
-        >
-          {embedding ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Zap className="mr-2 h-4 w-4" />
+        <div className="flex gap-2">
+          {messages.length > 1 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleClear}
+              className="text-destructive hover:text-destructive hover:bg-destructive/10"
+              title="Clear chat history"
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Clear
+            </Button>
           )}
-          Index Products
-        </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleEmbedProducts}
+            disabled={embedding}
+          >
+            {embedding ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Zap className="mr-2 h-4 w-4" />
+            )}
+            Index Products
+          </Button>
+        </div>
       </div>
 
       {/* Message thread */}
