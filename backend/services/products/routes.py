@@ -427,6 +427,17 @@ async def update_product(
         update_data = normalize_product_values(data.model_dump(exclude_unset=True), existing=prod)
     except ValueError as e:
         raise product_validation_error(e)
+
+    # Guard: shop_id can never be changed via the update endpoint
+    update_data.pop("shop_id", None)
+
+    # Guard: deactivation must go through the archive endpoint (DELETE /{product_id})
+    if update_data.get("is_active") is False:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Use the archive endpoint to deactivate a product",
+        )
+
     for key, value in update_data.items():
         setattr(prod, key, value)
         

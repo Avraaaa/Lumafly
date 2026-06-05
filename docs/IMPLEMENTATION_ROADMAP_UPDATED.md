@@ -215,24 +215,24 @@ Ensure edited products remain visible in admin product pages and public catalog 
 
 ### Likely bug causes to check
 
-- [ ] Edit endpoint accidentally clears `shop_id`.
-- [ ] Edit form sends `is_active=false` unintentionally.
+- [x] Edit endpoint accidentally clears `shop_id`.
+- [x] Edit form sends `is_active=false` unintentionally.
 - [ ] Edit form sends invalid or empty `category_id`.
 - [ ] Product slug changes but list/detail pages still use old slug.
 - [ ] Admin list filters out products after edit because of archived/draft status.
 - [ ] Image update breaks product-image relationship.
-- [ ] Next.js cache or stale query hides the updated product.
+- [x] Next.js cache or stale query hides the updated product.
 - [ ] Product search/filter state remains active after edit.
 
 ### Implementation tasks
 
-- [ ] Add backend regression test: create product -> update product -> list products -> product still appears.
-- [ ] Add backend regression test: active product remains visible in public catalog after edit.
-- [ ] Add API guard so update cannot clear `shop_id`.
-- [ ] Preserve `is_active` unless explicitly changed.
-- [ ] Preserve category/image relations unless explicitly changed.
-- [ ] After product update, redirect to `/admin/products?highlight=<product_id>`.
-- [ ] Add UI toast confirming product update and visibility status.
+- [x] Add backend regression test: create product -> update product -> list products -> product still appears.
+- [x] Add backend regression test: active product remains visible in public catalog after edit.
+- [x] Add API guard so update cannot clear `shop_id`.
+- [x] Preserve `is_active` unless explicitly changed.
+- [x] Preserve category/image relations unless explicitly changed.
+- [x] After product update, redirect to `/admin/products?highlight=<product_id>`.
+- [x] Add UI toast confirming product update and visibility status.
 
 ### Acceptance criteria
 

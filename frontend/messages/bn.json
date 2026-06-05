@@ -247,7 +247,8 @@
     "validationFileMustBeImage": "ফাইলটি একটি ছবি হতে হবে",
     "validationFileSizeLimit": "ফাইলের আকার < ৫ এমবি হতে হবে",
     "saveProduct": "পণ্য সংরক্ষণ করুন",
-    "saving": "সংরক্ষণ হচ্ছে..."
+    "saving": "সংরক্ষণ হচ্ছে...",
+    "productUpdatedVisible": "পণ্য আপডেট হয়েছে — স্টোরে সক্রিয় ও দৃশ্যমান"
   },
   "adminCategories": {
     "title": "বিভাগসমূহ",

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Archive, Pencil } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -39,18 +40,22 @@ function getProductSortValue(product: Product, key: ProductSortKey): SortValue {
   return values[key];
 }
 
-export default function ProductsPage() {
+function ProductsPageContent() {
   const t = useTranslations("adminProducts");
   const tCommon = useTranslations("common");
+  const searchParams = useSearchParams();
+  const highlightId = searchParams.get("highlight");
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [revision, setRevision] = useState(0);
+  const [activeHighlight, setActiveHighlight] = useState<string | null>(highlightId);
   const [sort, setSort] = useState<SortState<ProductSortKey>>({
     key: "name",
     direction: "asc",
   });
+  const highlightRowRef = useRef<HTMLTableRowElement | null>(null);
 
   const sortedProducts = useMemo(
     () => sortItems(products, sort, getProductSortValue),
@@ -71,6 +76,16 @@ export default function ProductsPage() {
     }
     run();
   }, [search, revision, t]);
+
+  // Scroll to highlighted row once products load, then clear highlight after 3 s
+  useEffect(() => {
+    if (!activeHighlight || loading) return;
+    const timer = setTimeout(() => setActiveHighlight(null), 3000);
+    if (highlightRowRef.current) {
+      highlightRowRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    return () => clearTimeout(timer);
+  }, [activeHighlight, loading]);
 
   async function handleArchive(id: string) {
     if (!confirm(t("archiveConfirm"))) return;
@@ -152,37 +167,56 @@ export default function ProductsPage() {
                 <TableCell colSpan={6} className="h-24 text-center">{t("noProducts")}</TableCell>
               </TableRow>
             ) : (
-              sortedProducts.map((product) => (
-                <TableRow key={product.id}>
-                  <TableCell className="font-medium">
-                    <Link href={`/admin/products/${product.id}`} className="hover:underline">
-                      {product.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{product.sku || "-"}</TableCell>
-                  <TableCell>৳ {product.price}</TableCell>
-                  <TableCell>{product.stock_qty}</TableCell>
-                  <TableCell>
-                    {product.is_active ? (
-                      <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset bg-green-50 text-green-700 ring-green-600/20">{t("statusActive")}</span>
-                    ) : (
-                      <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-600 ring-gray-500/10">{t("statusArchived")}</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Link href={`/admin/products/${product.id}/edit`} className={buttonVariants({ variant: "ghost", size: "icon" })}>
-                      <Pencil className="h-4 w-4" />
-                    </Link>
-                    <Button variant="ghost" size="icon" onClick={() => handleArchive(product.id)} disabled={!product.is_active}>
-                      <Archive className="h-4 w-4 text-orange-500" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))
+              sortedProducts.map((product) => {
+                const isHighlighted = activeHighlight === product.id;
+                return (
+                  <TableRow
+                    key={product.id}
+                    ref={isHighlighted ? highlightRowRef : undefined}
+                    className={
+                      isHighlighted
+                        ? "bg-amber-50 ring-1 ring-amber-300 transition-colors duration-1000"
+                        : "transition-colors duration-1000"
+                    }
+                  >
+                    <TableCell className="font-medium">
+                      <Link href={`/admin/products/${product.id}`} className="hover:underline">
+                        {product.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{product.sku || "-"}</TableCell>
+                    <TableCell>৳ {product.price}</TableCell>
+                    <TableCell>{product.stock_qty}</TableCell>
+                    <TableCell>
+                      {product.is_active ? (
+                        <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset bg-green-50 text-green-700 ring-green-600/20">{t("statusActive")}</span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-600 ring-gray-500/10">{t("statusArchived")}</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Link href={`/admin/products/${product.id}/edit`} className={buttonVariants({ variant: "ghost", size: "icon" })}>
+                        <Pencil className="h-4 w-4" />
+                      </Link>
+                      <Button variant="ghost" size="icon" onClick={() => handleArchive(product.id)} disabled={!product.is_active}>
+                        <Archive className="h-4 w-4 text-orange-500" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>
       </div>
     </div>
+  );
+}
+
+export default function ProductsPage() {
+  return (
+    <Suspense>
+      <ProductsPageContent />
+    </Suspense>
   );
 }

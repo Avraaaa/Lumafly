@@ -153,6 +153,9 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
     try {
       const payload = {
         ...data,
+        // is_active must not be sent via the edit form — use the archive button to deactivate.
+        // Omitting it here preserves whatever value the product already has.
+        is_active: undefined,
         sku: data.sku || undefined,
         name_bn: data.name_bn || undefined,
         brand: data.brand || undefined,
@@ -168,10 +171,11 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
       };
 
       if (initialData) {
-        await updateProduct(initialData.id, payload);
-        toast.success(t("productUpdated"));
-        router.push("/admin/products");
-        router.refresh();
+        const updated = await updateProduct(initialData.id, payload);
+        toast.success(
+          updated.is_active ? t("productUpdatedVisible") : t("productUpdated"),
+        );
+        router.push(`/admin/products?highlight=${initialData.id}`);
       } else {
         const created = await createProduct(payload);
         toast.success(t("productCreated"));

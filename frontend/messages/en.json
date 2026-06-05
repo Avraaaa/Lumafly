@@ -247,7 +247,8 @@
     "validationFileMustBeImage": "File must be an image",
     "validationFileSizeLimit": "File size must be < 5MB",
     "saveProduct": "Save Product",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "productUpdatedVisible": "Product updated — active and visible in store"
   },
   "adminCategories": {
     "title": "Categories",
