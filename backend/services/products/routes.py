@@ -4,7 +4,7 @@ from typing import Optional
 from uuid import UUID
 
 import pandas as pd
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
 from pydantic import ValidationError
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import selectinload
@@ -32,6 +32,7 @@ from backend.services.products.normalization import (
     normalize_product_values,
     normalize_text,
 )
+from backend.services.ai.embedding_service import embed_single_product
 
 router = APIRouter(tags=["products"])
 
@@ -361,6 +362,7 @@ async def list_products(
 @router.post("/", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
 async def create_product(
     data: ProductCreate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role("owner", "staff")),
 ):
@@ -383,6 +385,7 @@ async def create_product(
         new_prod = (await db.execute(
             select(Product).options(selectinload(Product.images)).where(Product.id == new_prod.id)
         )).scalar_one()
+        background_tasks.add_task(embed_single_product, str(new_prod.id))
         return new_prod
     except IntegrityError as e:
         await db.rollback()
@@ -409,6 +412,7 @@ async def get_product(
 async def update_product(
     product_id: UUID,
     data: ProductUpdate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_role("owner", "staff")),
 ):
@@ -448,6 +452,7 @@ async def update_product(
         prod = (await db.execute(
             select(Product).options(selectinload(Product.images)).where(Product.id == product_id)
         )).scalar_one()
+        background_tasks.add_task(embed_single_product, str(prod.id))
         return prod
     except IntegrityError as e:
         await db.rollback()

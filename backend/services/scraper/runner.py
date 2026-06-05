@@ -134,6 +134,19 @@ async def _run_with_rate_limit_retry(
     )
 
 
+# ── Post-scrape embedding trigger ─────────────────────────────────────────────
+
+async def _trigger_competitor_embeddings(job_id: uuid.UUID) -> None:
+    """Embed any un-embedded competitor products after a scrape job completes."""
+    from backend.services.ai.embedding_service import embed_new_competitors
+
+    try:
+        count = await embed_new_competitors()
+        logger.info("Post-scrape embedding (job %s): embedded %d competitor products", job_id, count)
+    except Exception as exc:
+        logger.error("Post-scrape embedding (job %s) failed: %s", job_id, exc)
+
+
 # ── Main runner ───────────────────────────────────────────────────────────────
 
 async def run_scrape_job(
@@ -233,3 +246,6 @@ async def run_scrape_job(
             await mark_job_completed(db, job_id, count)
 
     logger.info("Scrape job %s done: %d products, %d errors", job_id, count, len(errors))
+
+    if count > 0:
+        asyncio.create_task(_trigger_competitor_embeddings(job_id))

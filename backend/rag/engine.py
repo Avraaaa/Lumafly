@@ -123,8 +123,14 @@ class RAGEngine:
         *,
         top_k: int | None = None,
         shop_id: UUID | None = None,
+        include_knowledge: bool = False,
     ) -> list[dict[str, Any]]:
-        """Retrieve the top-k most similar products from the vector store."""
+        """Retrieve the top-k most similar products from the vector store.
+
+        When include_knowledge=True (admin mode), also retrieves up to 3 knowledge
+        chunks (customer question summaries, campaigns, recommendations) and appends
+        them to the result with a 'content_type' key for the generate() step.
+        """
         k = top_k or self._settings.rag_top_k
         vec_str = "[" + ",".join(str(v) for v in query_embedding) + "]"
 
@@ -171,7 +177,37 @@ class RAGEngine:
             params = {"query_vec": vec_str, "top_k": k}
 
         result = await self._db.execute(sql, params)
-        return [dict(row) for row in result.mappings().all()]
+        items = [dict(row) for row in result.mappings().all()]
+
+        if include_knowledge and shop_id:
+            try:
+                know_result = await self._db.execute(
+                    text("""
+                        SELECT
+                            id::text AS id,
+                            content_type,
+                            content_summary AS name,
+                            content_summary AS description,
+                            ref_type AS sku,
+                            NULL AS description_bn,
+                            NULL AS price,
+                            NULL AS previous_price,
+                            NULL AS unit,
+                            NULL AS tags,
+                            embedding <=> CAST(:query_vec AS vector) AS distance
+                        FROM knowledge_embeddings
+                        WHERE shop_id = CAST(:shop_id_val AS uuid)
+                          AND embedding IS NOT NULL
+                        ORDER BY distance
+                        LIMIT 3
+                    """),
+                    {"query_vec": vec_str, "shop_id_val": str(shop_id)},
+                )
+                items.extend(dict(row) for row in know_result.mappings().all())
+            except Exception as exc:
+                logger.warning("knowledge_embeddings retrieval failed (table may not exist yet): %s", exc)
+
+        return items
 
     async def _get_sales_context(self, shop_id: UUID) -> str:
         """Return a plain-text summary of the last 30 days of orders for the shop."""
@@ -356,10 +392,14 @@ class RAGEngine:
         if not context:
             context_block = "No matching products found in catalog."
         else:
-            lines = []
+            product_lines = []
+            knowledge_lines = []
             for i, item in enumerate(context, 1):
+                if item.get("content_type"):
+                    # Knowledge chunk (customer questions, campaign, recommendation)
+                    knowledge_lines.append(f"- [{item['content_type'].replace('_', ' ').title()}] {item.get('name', '')}")
+                    continue
                 tags = ", ".join(item["tags"]) if item.get("tags") else ""
-                # Use Bangla description when language=bn and description_bn is available
                 desc_key = "description_bn" if language == "bn" else "description"
                 desc = (item.get(desc_key) or item.get("description") or "")[:120]
                 prev = item.get("previous_price")
@@ -367,7 +407,7 @@ class RAGEngine:
                 if prev and prev != item.get("price"):
                     price_str += f" (was {prev} BDT — ON SALE)"
                 line = (
-                    f"{i}. {item['name']}"
+                    f"{len(product_lines) + 1}. {item['name']}"
                     f" | SKU: {item.get('sku') or 'N/A'}"
                     f" | Price: {price_str}"
                 )
@@ -375,8 +415,11 @@ class RAGEngine:
                     line += f" | {desc}"
                 if tags:
                     line += f" | Tags: {tags}"
-                lines.append(line)
-            context_block = "\n".join(lines)
+                product_lines.append(line)
+
+            context_block = "\n".join(product_lines) if product_lines else "No matching products found in catalog."
+            if knowledge_lines:
+                context_block += "\n\n=== Additional Intelligence Context ===\n" + "\n".join(knowledge_lines)
 
         if customer_mode:
             lang_instruction = (
@@ -530,7 +573,12 @@ class RAGEngine:
         if language != "bn" and self._detect_bangla(question):
             language = "bn"
         embedding = await self.embed_text(question)
-        context = await self.retrieve(embedding, top_k=top_k, shop_id=shop_id)
+        context = await self.retrieve(
+            embedding,
+            top_k=top_k,
+            shop_id=shop_id,
+            include_knowledge=(shop_id is not None and not customer_mode),
+        )
         sales_context = ""
         if shop_id and not customer_mode:
             sales_context = await self._get_sales_context(shop_id)

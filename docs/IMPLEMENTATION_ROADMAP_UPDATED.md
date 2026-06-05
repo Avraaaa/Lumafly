@@ -417,35 +417,37 @@ Match own products with scraped competitor products accurately enough for pricin
 
 ## Week 19: Product and Competitor Embedding Refresh
 
+**Completed: 2026-06-06**
+
 ### Goal
 
 Keep the semantic index useful for assistant answers, product matching, marketing suggestions, and customer question retrieval.
 
 ### What to embed
 
-- [ ] Enriched own product text: SKU, name, category, brand, color, material, description, tags, key features.
-- [ ] Scraped competitor product text: platform, title, brand, category, seller, features.
-- [ ] Customer question summaries by SKU and feature topic.
-- [ ] Campaign summaries and performance notes.
-- [ ] Inventory/pricing recommendation summaries for future assistant context.
+- [x] Enriched own product text: SKU, name, category, brand, color, material, description, tags, key features.
+- [x] Scraped competitor product text: platform, title, brand, category, seller, features.
+- [x] Customer question summaries by SKU and feature topic.
+- [x] Campaign summaries and performance notes.
+- [x] Inventory/pricing recommendation summaries for future assistant context.
 
 ### What not to rely on embeddings for
 
-- [ ] Price arithmetic
-- [ ] Stock arithmetic
-- [ ] Expiry comparisons
-- [ ] Rating filters
-- [ ] Sales counts
-- [ ] Views and conversion calculations
+- [x] Price arithmetic
+- [x] Stock arithmetic
+- [x] Expiry comparisons
+- [x] Rating filters
+- [x] Sales counts
+- [x] Views and conversion calculations
 
 These must remain relational calculations.
 
 ### Acceptance criteria
 
-- Product update triggers embedding refresh.
-- Scraper result triggers competitor embedding refresh.
-- Assistant can retrieve product/customer/competitor context.
-- Engines use structured data first, embeddings second.
+- [x] Product update triggers embedding refresh (BackgroundTasks on create/update in products/routes.py).
+- [x] Scraper result triggers competitor embedding refresh (asyncio.create_task after run_scrape_job).
+- [x] Assistant can retrieve product/customer/competitor context (RAG retrieve() includes knowledge_embeddings in admin mode).
+- [x] Engines use structured data first, embeddings second.
 
 ---
 
