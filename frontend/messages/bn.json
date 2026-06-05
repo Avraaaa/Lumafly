@@ -769,6 +769,14 @@
     "noData": "এই সময়ের জন্য কোনো তথ্য নেই।",
     "loadFailed": "বিশ্লেষণ তথ্য লোড করতে ব্যর্থ।",
     "daysLabel": "শেষ {days} দিন",
-    "refreshing": "রিফ্রেশ হচ্ছে..."
+    "refreshing": "রিফ্রেশ হচ্ছে...",
+    "tabSales": "বিক্রয় বিশ্লেষণ",
+    "sectionFrequentlyBought": "সর্বাধিক বিক্রিত পণ্য",
+    "sectionRecentSales": "সাম্প্রতিক বিক্রি (অর্ডার থেকে)",
+    "colSku": "এসকেইউ",
+    "colUnitsSold": "ইউনিট বিক্রি",
+    "colOrderCount": "অর্ডার",
+    "colSales7d": "বিক্রি (৭ দিন)",
+    "colSales30d": "বিক্রি (৩০ দিন)"
   }
 }

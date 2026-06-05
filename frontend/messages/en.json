@@ -769,6 +769,14 @@
     "noData": "No data for this period.",
     "loadFailed": "Failed to load analytics data.",
     "daysLabel": "Last {days} days",
-    "refreshing": "Refreshing..."
+    "refreshing": "Refreshing...",
+    "tabSales": "Sales Intelligence",
+    "sectionFrequentlyBought": "Frequently Bought Products",
+    "sectionRecentSales": "Recent Sales (from orders)",
+    "colSku": "SKU",
+    "colUnitsSold": "Units Sold",
+    "colOrderCount": "Orders",
+    "colSales7d": "Sales (7d)",
+    "colSales30d": "Sales (30d)"
   }
 }

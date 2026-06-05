@@ -277,6 +277,83 @@ async def get_add_to_cart_conversion(
     return results
 
 
+async def get_frequently_bought_products(
+    db: AsyncSession,
+    shop_id: UUID,
+    days: int = 30,
+    limit: int = 20,
+) -> list[dict[str, Any]]:
+    """Products appearing most often in paid, non-cancelled orders within the window.
+
+    Source of truth: order_items + orders (not analytics events).
+    """
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    rows = await db.execute(
+        text("""
+            SELECT
+                oi.product_id::text,
+                p.name,
+                p.price::float,
+                p.sku,
+                SUM(oi.quantity)::int AS units_sold,
+                COUNT(DISTINCT oi.order_id)::int AS order_count
+            FROM order_items oi
+            JOIN orders o ON o.id = oi.order_id
+            JOIN products p ON p.id = oi.product_id
+            WHERE o.shop_id = CAST(:shop_id AS uuid)
+              AND o.payment_status = 'paid'
+              AND o.status NOT IN ('cancelled', 'returned')
+              AND o.created_at >= :since
+              AND oi.product_id IS NOT NULL
+            GROUP BY oi.product_id, p.name, p.price, p.sku
+            ORDER BY units_sold DESC
+            LIMIT :limit
+        """),
+        {"shop_id": str(shop_id), "since": since, "limit": limit},
+    )
+    return [dict(row) for row in rows.mappings().all()]
+
+
+async def get_recent_sales_by_product(
+    db: AsyncSession,
+    shop_id: UUID,
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+    """Compute accurate 7-day and 30-day sales counts directly from orders.
+
+    Use this for analytics reporting. The product.recent_sales_7d / recent_sales_30d
+    columns are updated at checkout for quick access but can drift over rolling windows;
+    this function is always accurate.
+    """
+    now = datetime.now(timezone.utc)
+    since_7d = now - timedelta(days=7)
+    since_30d = now - timedelta(days=30)
+
+    rows = await db.execute(
+        text("""
+            SELECT
+                oi.product_id::text,
+                p.name,
+                p.sku,
+                SUM(oi.quantity) FILTER (WHERE o.created_at >= :since_7d)::int AS sales_7d,
+                SUM(oi.quantity) FILTER (WHERE o.created_at >= :since_30d)::int AS sales_30d
+            FROM order_items oi
+            JOIN orders o ON o.id = oi.order_id
+            JOIN products p ON p.id = oi.product_id
+            WHERE o.shop_id = CAST(:shop_id AS uuid)
+              AND o.payment_status = 'paid'
+              AND o.status NOT IN ('cancelled', 'returned')
+              AND o.created_at >= :since_30d
+              AND oi.product_id IS NOT NULL
+            GROUP BY oi.product_id, p.name, p.sku
+            ORDER BY sales_30d DESC
+            LIMIT :limit
+        """),
+        {"shop_id": str(shop_id), "since_7d": since_7d, "since_30d": since_30d, "limit": limit},
+    )
+    return [dict(row) for row in rows.mappings().all()]
+
+
 async def get_customer_segment_behavior(
     db: AsyncSession,
     shop_id: UUID,

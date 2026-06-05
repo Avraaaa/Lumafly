@@ -38,11 +38,29 @@ interface ChatFeatureTopic {
   count: number;
 }
 
+interface FrequentlyBought {
+  product_id: string;
+  name?: string;
+  price?: number;
+  sku?: string | null;
+  units_sold: number;
+  order_count: number;
+}
+
+interface RecentSalesRow {
+  product_id: string;
+  name?: string;
+  sku?: string | null;
+  sales_7d: number;
+  sales_30d: number;
+}
+
 interface BehaviorData {
   days: number;
   high_view_low_sale: ProductSignal[];
   low_view_high_rating: ProductSignal[];
   cart_conversion: CartConversionRow[];
+  frequently_bought: FrequentlyBought[];
 }
 
 // ---------------------------------------------------------------------------
@@ -56,7 +74,7 @@ function pct(rate: number | null | undefined): string {
 // ---------------------------------------------------------------------------
 // Tab component
 // ---------------------------------------------------------------------------
-type Tab = "behavior" | "search" | "chat" | "funnels";
+type Tab = "behavior" | "sales" | "search" | "chat" | "funnels";
 
 function TabButton({
   active,
@@ -94,6 +112,7 @@ function AnalyticsPageContent() {
   const [behaviorData, setBehaviorData] = useState<BehaviorData | null>(null);
   const [searchTerms, setSearchTerms] = useState<SearchTerm[]>([]);
   const [chatFeatures, setChatFeatures] = useState<ChatFeatureTopic[]>([]);
+  const [recentSales, setRecentSales] = useState<RecentSalesRow[]>([]);
   const [skuFilter, setSkuFilter] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -119,6 +138,14 @@ function AnalyticsPageContent() {
       .catch(() => toast.error(t("loadFailed")));
   }, [activeTab, searchTerms.length, t]);
 
+  // Fetch recent sales when tab is active
+  useEffect(() => {
+    if (activeTab !== "sales" || recentSales.length > 0) return;
+    fetchWithAuth<{ items: RecentSalesRow[] }>("/analytics/sales")
+      .then((data) => setRecentSales(data.items))
+      .catch(() => toast.error(t("loadFailed")));
+  }, [activeTab, recentSales.length, t]);
+
   // Fetch chat features when tab is active or SKU filter changes
   useEffect(() => {
     if (activeTab !== "chat") return;
@@ -141,6 +168,9 @@ function AnalyticsPageContent() {
       <div className="flex gap-2 flex-wrap">
         <TabButton active={activeTab === "behavior"} onClick={() => setTab("behavior")}>
           {t("tabBehavior")}
+        </TabButton>
+        <TabButton active={activeTab === "sales"} onClick={() => setTab("sales")}>
+          {t("tabSales")}
         </TabButton>
         <TabButton active={activeTab === "search"} onClick={() => setTab("search")}>
           {t("tabSearchTerms")}
@@ -211,6 +241,71 @@ function AnalyticsPageContent() {
                       <td className="px-4 py-2 text-right text-amber-600 font-semibold">
                         {row.rating != null ? `★ ${row.rating.toFixed(1)}` : "—"}
                       </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Sales tab — frequently bought + recent sales window */}
+      {activeTab === "sales" && (
+        <div className="space-y-8">
+          {/* Frequently bought */}
+          <section>
+            <h2 className="text-lg font-semibold mb-3">{t("sectionFrequentlyBought")}</h2>
+            <div className="rounded-md border overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th className="text-left px-4 py-2 font-medium">{t("colProduct")}</th>
+                    <th className="text-left px-4 py-2 font-medium">{t("colSku")}</th>
+                    <th className="text-right px-4 py-2 font-medium">{t("colUnitsSold")}</th>
+                    <th className="text-right px-4 py-2 font-medium">{t("colOrderCount")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr><td colSpan={4} className="text-center py-6 text-muted-foreground">{t("refreshing")}</td></tr>
+                  ) : (behaviorData?.frequently_bought ?? []).length === 0 ? (
+                    <tr><td colSpan={4} className="text-center py-6 text-muted-foreground">{t("noData")}</td></tr>
+                  ) : behaviorData?.frequently_bought.map((row) => (
+                    <tr key={row.product_id} className="border-t hover:bg-muted/20">
+                      <td className="px-4 py-2 font-medium max-w-xs truncate">{row.name ?? row.product_id.slice(0, 8)}</td>
+                      <td className="px-4 py-2 text-muted-foreground">{row.sku ?? "—"}</td>
+                      <td className="px-4 py-2 text-right font-semibold">{row.units_sold}</td>
+                      <td className="px-4 py-2 text-right">{row.order_count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Recent sales 7d / 30d */}
+          <section>
+            <h2 className="text-lg font-semibold mb-3">{t("sectionRecentSales")}</h2>
+            <div className="rounded-md border overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th className="text-left px-4 py-2 font-medium">{t("colProduct")}</th>
+                    <th className="text-left px-4 py-2 font-medium">{t("colSku")}</th>
+                    <th className="text-right px-4 py-2 font-medium">{t("colSales7d")}</th>
+                    <th className="text-right px-4 py-2 font-medium">{t("colSales30d")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentSales.length === 0 ? (
+                    <tr><td colSpan={4} className="text-center py-6 text-muted-foreground">{t("noData")}</td></tr>
+                  ) : recentSales.map((row) => (
+                    <tr key={row.product_id} className="border-t hover:bg-muted/20">
+                      <td className="px-4 py-2 font-medium max-w-xs truncate">{row.name ?? row.product_id.slice(0, 8)}</td>
+                      <td className="px-4 py-2 text-muted-foreground">{row.sku ?? "—"}</td>
+                      <td className="px-4 py-2 text-right font-semibold">{row.sales_7d ?? 0}</td>
+                      <td className="px-4 py-2 text-right">{row.sales_30d ?? 0}</td>
                     </tr>
                   ))}
                 </tbody>

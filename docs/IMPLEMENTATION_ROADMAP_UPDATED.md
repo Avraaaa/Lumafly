@@ -296,14 +296,14 @@ For each relevant customer message, extract:
 ### Analytics aggregates
 
 - [x] Top viewed products
-- [ ] Frequently bought products
+- [x] Frequently bought products
 - [x] High-view low-sale products
 - [x] Low-view high-rating products
 - [x] Frequently searched terms
 - [x] Frequently asked product features by SKU
 - [x] Add-to-cart conversion by product
 - [x] Product conversion rate by time window
-- [ ] Recent sales: 7-day and 30-day
+- [x] Recent sales: 7-day and 30-day
 - [x] Customer segment behavior by category/product
 
 ### Acceptance criteria

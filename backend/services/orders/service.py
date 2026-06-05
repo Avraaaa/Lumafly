@@ -218,6 +218,8 @@ async def create_checkout_order(db: AsyncSession, checkout: CheckoutRequest) -> 
         )
         product.stock_qty -= item.quantity
         product.sales_count += item.quantity
+        product.recent_sales_7d += item.quantity
+        product.recent_sales_30d += item.quantity
 
     await db.flush()
     await track_campaign_conversion(db, checkout=checkout, order=order, total=total)

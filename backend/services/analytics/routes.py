@@ -286,14 +286,16 @@ async def get_behavior_signals(
 
     from backend.services.analytics.service import (
         get_add_to_cart_conversion,
+        get_frequently_bought_products,
         get_high_view_low_sale_products,
         get_low_view_high_rating_products,
     )
 
-    high_view_low_sale, low_view_high_rating, cart_conversion = await _gather(
+    high_view_low_sale, low_view_high_rating, cart_conversion, frequently_bought = await _gather(
         get_high_view_low_sale_products(db, user.shop_id, days=days, limit=limit),
         get_low_view_high_rating_products(db, user.shop_id, days=days, limit=limit),
         get_add_to_cart_conversion(db, user.shop_id, days=days, limit=limit),
+        get_frequently_bought_products(db, user.shop_id, days=days, limit=limit),
     )
 
     return {
@@ -301,6 +303,7 @@ async def get_behavior_signals(
         "high_view_low_sale": high_view_low_sale,
         "low_view_high_rating": low_view_high_rating,
         "cart_conversion": cart_conversion,
+        "frequently_bought": frequently_bought,
     }
 
 
@@ -335,6 +338,24 @@ async def get_chat_feature_signals(
     from backend.services.analytics.service import get_chat_feature_topics_by_sku
     items = await get_chat_feature_topics_by_sku(db, user.shop_id, sku=sku, days=days, limit=limit)
     return {"days": days, "sku_filter": sku, "items": items}
+
+
+@router.get("/sales")
+async def get_sales_signals(
+    limit: int = Query(50, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Recent sales (7d and 30d) per product, computed from paid orders.
+
+    Revenue source of truth is the orders table, not analytics events.
+    """
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+
+    from backend.services.analytics.service import get_recent_sales_by_product
+    items = await get_recent_sales_by_product(db, user.shop_id, limit=limit)
+    return {"items": items}
 
 
 @router.get("/segments")
