@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.models.competitor import CompetitorProduct, Platform, PriceSnapshot
 from backend.models.product import Product
 from backend.models.recommendation import ApprovalQueue, Recommendation, VarianceScore
+from backend.services.analytics.service import get_product_behavior_signals
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 SEEDED_COMPETITOR_DIR = ROOT_DIR / "scraper demo"
@@ -30,6 +31,13 @@ MIN_MARGIN_PCT = Decimal("15")
 MIN_MATCH_CONFIDENCE = Decimal("0.70")   # exclude weak competitor matches
 LOW_CONFIDENCE_MIN_COMPETITORS = 2       # need at least 2 valid competitors for reliable score
 MONEY = Decimal("0.01")
+
+# Behavioral friction signal thresholds
+HIGH_VIEWS_THRESHOLD = 50          # 30-day views considered "high"
+LOW_CART_RATE_THRESHOLD = 0.05     # view-to-cart < 5% signals conversion friction
+PRICE_QUESTION_THRESHOLD = 3       # min price-topic chat mentions to confirm price friction
+
+_PRICE_KEYWORDS = {"price", "দাম", "cost", "expensive", "cheap", "discount", "offer", "rate", "কত", "মূল্য"}
 
 
 @dataclass(frozen=True)
@@ -55,6 +63,17 @@ class ProductMarketSummary:
     variance_score: Decimal | None
     variance_tier: str
     suggested_action: str
+
+
+@dataclass(frozen=True)
+class CustomerBehaviorSignals:
+    views_30d: int
+    view_to_cart_rate: float | None
+    cart_to_checkout_rate: float | None
+    price_question_count: int
+    friction_signal: str  # "price_friction" | "page_trust_issue" | "none"
+    rating: Decimal | None
+    review_count: int
 
 
 def money(value: Decimal | int | str | None) -> Decimal:
@@ -573,6 +592,7 @@ def build_pricing_suggestion(
     *,
     baseline_units: int | None = None,
     demand_source: str = "demo_default",
+    customer_signals: CustomerBehaviorSignals | None = None,
 ) -> dict[str, Any] | None:
     """Return a structured suggestion dict, or None if tier is safe/low_confidence.
 
@@ -613,11 +633,23 @@ def build_pricing_suggestion(
     reference_price = summary.market_median_price or summary.market_avg_price
     gap_str = f"{summary.our_vs_market_avg_pct:+.1f}%"
     base_diagnosis = DIAGNOSIS_LABELS.get(tier, f"Pricing variance detected ({gap_str} vs market).")
+    friction_note = ""
+    if customer_signals and customer_signals.friction_signal == "price_friction":
+        friction_note = (
+            " Customer behavior shows high views but low add-to-cart and multiple price inquiries"
+            " — price friction detected."
+        )
+    elif customer_signals and customer_signals.friction_signal == "page_trust_issue":
+        friction_note = (
+            " High views but low cart conversion with few price questions"
+            " — may indicate a product page or trust issue rather than a pricing problem."
+        )
     diagnosis = (
         f"{base_diagnosis} "
         f"Market median: {reference_price:.2f} BDT. "
         f"Our price: {summary.our_price:.2f} BDT ({gap_str} gap). "
         f"Based on {summary.valid_competitor_count} verified competitor listing(s)."
+        f"{friction_note}"
     )
 
     # Suggestion generation caps at SIMULATION_WINDOW_UNITS — avoids inflated
@@ -663,6 +695,17 @@ def build_pricing_suggestion(
             tradeoffs.append(
                 f"Projected unit sales increase by {ud} unit(s) in 30-day window ({ucp:+.0f}%)."
             )
+        if customer_signals:
+            if customer_signals.friction_signal == "price_friction" and direction == "reduce":
+                tradeoffs.append(
+                    "Price friction signal detected: customers are viewing but not buying, and are"
+                    " asking about price. A price reduction may improve conversion."
+                )
+            elif customer_signals.friction_signal == "page_trust_issue":
+                tradeoffs.append(
+                    "Page/trust issue signal: low conversion is not clearly price-driven. Review"
+                    " product images, description, and reviews before changing price."
+                )
 
         step_pct = abs(((proposed - summary.our_price) / summary.our_price) * 100)
         verb = "Reduce" if direction == "reduce" else "Raise"
@@ -779,6 +822,13 @@ def build_pricing_suggestion(
         ),
         "warnings": impact["warnings"] if impact else [],
         "reasoning": reason,
+        "views_30d": customer_signals.views_30d if customer_signals else None,
+        "view_to_cart_rate": customer_signals.view_to_cart_rate if customer_signals else None,
+        "cart_to_checkout_rate": customer_signals.cart_to_checkout_rate if customer_signals else None,
+        "price_question_count": customer_signals.price_question_count if customer_signals else None,
+        "customer_friction_signal": customer_signals.friction_signal if customer_signals else None,
+        "rating": str(customer_signals.rating) if customer_signals and customer_signals.rating is not None else None,
+        "review_count": customer_signals.review_count if customer_signals else None,
     }
 
     return {
@@ -1182,6 +1232,68 @@ async def stale_invalid_pricing_suggestions(db: AsyncSession, shop_id: UUID) -> 
     return stale_count
 
 
+async def get_customer_behavior_for_pricing(
+    db: AsyncSession,
+    product: Product,
+    shop_id: UUID,
+) -> CustomerBehaviorSignals:
+    """Fetch behavioral signals for a product and classify friction type."""
+    behavior = await get_product_behavior_signals(db, shop_id, product.id, days=30)
+    views = behavior["views"]
+    view_to_cart_rate = behavior["view_to_cart_rate"]
+    cart_to_checkout_rate = behavior["cart_to_checkout_rate"]
+
+    # Count price-related chat topics for this product's SKU
+    price_question_count = 0
+    if product.sku:
+        since = datetime.now(timezone.utc) - timedelta(days=30)
+        row = (
+            await db.execute(
+                _sql_text("""
+                    SELECT COUNT(*)::int AS cnt
+                    FROM chat_conversations c
+                    JOIN chat_messages m ON m.conversation_id = c.id
+                    JOIN LATERAL jsonb_array_elements_text(
+                        COALESCE(m.metadata_json->'features'->'feature_topics', '[]'::jsonb)
+                    ) AS t(topic) ON TRUE
+                    WHERE c.shop_id = CAST(:shop_id AS uuid)
+                      AND m.role = 'customer'
+                      AND m.created_at >= :since
+                      AND (
+                          m.metadata_json->'context'->>'context_sku' = :sku
+                          OR m.metadata_json->'context'->>'primary_sku' = :sku
+                      )
+                      AND LOWER(t.topic) = ANY(:keywords)
+                """),
+                {
+                    "shop_id": str(shop_id),
+                    "since": since,
+                    "sku": product.sku.upper(),
+                    "keywords": list(_PRICE_KEYWORDS),
+                },
+            )
+        ).mappings().one_or_none()
+        if row:
+            price_question_count = int(row["cnt"])
+
+    high_views = views >= HIGH_VIEWS_THRESHOLD
+    low_cart = view_to_cart_rate is not None and view_to_cart_rate < LOW_CART_RATE_THRESHOLD
+    if high_views and low_cart:
+        friction = "price_friction" if price_question_count >= PRICE_QUESTION_THRESHOLD else "page_trust_issue"
+    else:
+        friction = "none"
+
+    return CustomerBehaviorSignals(
+        views_30d=views,
+        view_to_cart_rate=view_to_cart_rate,
+        cart_to_checkout_rate=cart_to_checkout_rate,
+        price_question_count=price_question_count,
+        friction_signal=friction,
+        rating=product.rating,
+        review_count=product.review_count,
+    )
+
+
 async def generate_pricing_suggestions(
     db: AsyncSession,
     shop_id: UUID,
@@ -1204,12 +1316,15 @@ async def generate_pricing_suggestions(
         )
         baseline_units = None
         demand_source = "demo_default"
+        customer_signals = None
         if product is not None:
             baseline_units, demand_source = await get_demand_baseline(db, product, shop_id)
+            customer_signals = await get_customer_behavior_for_pricing(db, product, shop_id)
         suggestion = build_pricing_suggestion(
             summary,
             baseline_units=baseline_units,
             demand_source=demand_source,
+            customer_signals=customer_signals,
         )
         if suggestion is None:
             continue

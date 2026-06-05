@@ -459,36 +459,36 @@ Use enriched product data, customer analytics, and competitor matches to make sa
 
 ### Inputs
 
-- [ ] Current price
-- [ ] Original price
-- [ ] Cost price
-- [ ] Margin
-- [ ] Stock quantity
-- [ ] Recent sales 7d/30d
-- [ ] Views
-- [ ] Add-to-cart rate
-- [ ] Conversion rate
-- [ ] Customer price questions
-- [ ] Competitor median price
-- [ ] Competitor low/high price
-- [ ] Match confidence
-- [ ] Rating/review count
-- [ ] Expiry status
+- [x] Current price
+- [x] Original price
+- [x] Cost price
+- [x] Margin
+- [x] Stock quantity
+- [x] Recent sales 7d/30d
+- [x] Views
+- [x] Add-to-cart rate
+- [x] Conversion rate
+- [x] Customer price questions
+- [x] Competitor median price
+- [x] Competitor low/high price
+- [x] Match confidence
+- [x] Rating/review count
+- [x] Expiry status
 
 ### Rules
 
-- [ ] Never suggest a price below cost unless explicitly marked as clearance/expiry liquidation.
-- [ ] Avoid discounting high-sales low-stock products.
-- [ ] Treat high views + many price questions + low conversion as price-friction signal.
-- [ ] Treat high views + few price questions + low conversion as possible product-page/trust issue, not always pricing.
-- [ ] Treat low-confidence competitor matches as evidence only, not final decision.
-- [ ] Include expected impact and risk level.
+- [x] Never suggest a price below cost unless explicitly marked as clearance/expiry liquidation.
+- [x] Avoid discounting high-sales low-stock products.
+- [x] Treat high views + many price questions + low conversion as price-friction signal.
+- [x] Treat high views + few price questions + low conversion as possible product-page/trust issue, not always pricing.
+- [x] Treat low-confidence competitor matches as evidence only, not final decision.
+- [x] Include expected impact and risk level.
 
 ### Acceptance criteria
 
-- Pricing suggestions include evidence, confidence, expected revenue/profit impact, and risk warning.
-- Suggestions that reduce profit are marked risky and require owner approval.
-- Pricing simulator uses the same input window as the suggestion engine.
+- [x] Pricing suggestions include evidence, confidence, expected revenue/profit impact, and risk warning.
+- [x] Suggestions that reduce profit are marked risky and require owner approval.
+- [x] Pricing simulator uses the same input window as the suggestion engine.
 
 ---
 
