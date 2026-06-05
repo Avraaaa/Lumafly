@@ -26,6 +26,7 @@ Install:
 
 import argparse
 from collections import deque
+import sys
 import json
 import random
 import re
@@ -556,8 +557,18 @@ def save_json(products: list[dict], output_file: str) -> None:
     path = Path(output_file)
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    with path.open("w", encoding="utf-8") as f:
-        json.dump(products, f, ensure_ascii=False, indent=2)
+    tmp_path = path.with_suffix(".tmp")
+    for attempt in range(3):
+        try:
+            with tmp_path.open("w", encoding="utf-8") as f:
+                json.dump(products, f, ensure_ascii=False, indent=2)
+            tmp_path.replace(path)
+            return
+        except OSError:
+            if attempt < 2:
+                time.sleep(1)
+            else:
+                raise
 
 
 def dedupe_products(products: list[dict]) -> tuple[list[dict], int]:
@@ -868,6 +879,7 @@ def choose_categories(args: argparse.Namespace) -> dict:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     args = parse_args()
 
     if args.delay_min < 0 or args.delay_max < 0:
