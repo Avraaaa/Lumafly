@@ -19,6 +19,7 @@ from backend.services.ai.routes import router as ai_router
 from backend.services.approvals.routes import router as approvals_router
 from backend.services.scraper.routes import router as scraper_router
 from backend.services.notifications.routes import router as notifications_router
+from backend.services.matching.routes import router as matching_router
 
 
 @asynccontextmanager
@@ -57,6 +58,7 @@ app.include_router(chat_router, prefix="/api/chat", tags=["Chat"])
 app.include_router(ai_router, prefix="/api/ai", tags=["AI Assistant"])
 app.include_router(approvals_router, prefix="/api/approvals", tags=["Approvals"])
 app.include_router(scraper_router, prefix="/api/scraping", tags=["Scraping"])
+app.include_router(matching_router, prefix="/api/matching", tags=["Matching"])
 app.include_router(notifications_router, prefix="/api/notifications", tags=["Notifications"])
 
 

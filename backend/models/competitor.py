@@ -3,11 +3,11 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backend.models.base import Base, UUIDPrimaryKey, TimestampMixin
+from backend.models.base import Base, UUIDPrimaryKey, TimestampMixin, Vector
 
 
 class Platform(Base):
@@ -48,6 +48,31 @@ class CompetitorProduct(Base, UUIDPrimaryKey, TimestampMixin):
     image_url: Mapped[Optional[str]] = mapped_column(String(1000))
     scraped_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     raw_payload: Mapped[Optional[dict]] = mapped_column(JSONB)
+
+    # Matching fields (populated by matching service in Week 18)
+    match_reason: Mapped[Optional[dict]] = mapped_column(JSONB)
+    matched_by: Mapped[Optional[str]] = mapped_column(String(20))  # auto|verified|rejected|manual
+
+
+class CompetitorEmbedding(Base, UUIDPrimaryKey):
+    __tablename__ = "competitor_embeddings"
+    __table_args__ = (
+        UniqueConstraint("competitor_product_id", name="uq_competitor_embeddings_cp_id"),
+        Index(
+            "idx_competitor_embeddings_vector",
+            "embedding",
+            postgresql_using="ivfflat",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+            postgresql_with={"lists": 50},
+        ),
+    )
+
+    competitor_product_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("competitor_products.id", ondelete="CASCADE"), nullable=False
+    )
+    embedding: Mapped[Optional[list[float]]] = mapped_column(Vector(384))
+    model_version: Mapped[Optional[str]] = mapped_column(String(50))
+    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("NOW()"), nullable=False)
 
 
 class PriceSnapshot(Base, UUIDPrimaryKey):
