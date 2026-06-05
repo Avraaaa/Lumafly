@@ -15,7 +15,10 @@ import {
   removeCartItem,
   updateCartItemQuantity,
 } from "@/lib/cart";
+import { trackStorefrontEvent } from "@/lib/campaign-attribution";
 import type { CartItem, CartSummary } from "@/lib/types";
+
+const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID ?? "";
 
 const CART_STORAGE_KEY = "multimart-cart-v1";
 
@@ -86,6 +89,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         cartItem.product_id === item.product_id ? clampToKnownStock(cartItem) : cartItem,
       ),
     );
+    if (SHOP_ID) {
+      trackStorefrontEvent(SHOP_ID, "add_to_cart", {
+        product_id: item.product_id,
+        sku: item.sku ?? undefined,
+        quantity: item.quantity,
+        price: item.unit_price,
+      });
+    }
   }, []);
 
   const updateQuantity = useCallback((productId: string, quantity: number) => {
@@ -100,7 +111,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const removeItem = useCallback((productId: string) => {
-    setItems((current) => removeCartItem(current, productId));
+    setItems((current) => {
+      const item = current.find((cartItem) => cartItem.product_id === productId);
+      if (SHOP_ID && item) {
+        trackStorefrontEvent(SHOP_ID, "remove_from_cart", {
+          product_id: productId,
+          sku: item.sku ?? undefined,
+        });
+      }
+      return removeCartItem(current, productId);
+    });
   }, []);
 
   const clearCart = useCallback(() => {

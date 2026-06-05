@@ -89,7 +89,8 @@
       "finance": "অর্থ",
       "assistant": "এআই সহকারী",
       "conversations": "কথোপকথন",
-      "approvals": "অনুমোদন"
+      "approvals": "অনুমোদন",
+      "analytics": "বিশ্লেষণ"
     }
   },
   "product": {
@@ -742,5 +743,32 @@
     "categoryComplaint": "অভিযোগ",
     "categoryRecommendationRequest": "পরামর্শের অনুরোধ",
     "categoryGeneralQuestion": "সাধারণ প্রশ্ন"
+  },
+  "adminAnalytics": {
+    "title": "গ্রাহক আচরণ বিশ্লেষণ",
+    "tabBehavior": "পণ্য সংকেত",
+    "tabSearchTerms": "অনুসন্ধান পদ",
+    "tabChatFeatures": "চ্যাট অন্তর্দৃষ্টি",
+    "tabFunnels": "ফানেল",
+    "sectionHighViewLowSale": "বেশি ভিউ, কম বিক্রি",
+    "sectionLowViewHighRating": "ভালো রেটিং, কম দৃশ্যমানতা",
+    "sectionCartConversion": "কার্টে যোগ রূপান্তর",
+    "colProduct": "পণ্য",
+    "colViews": "ভিউ",
+    "colSales": "বিক্রি",
+    "colRating": "রেটিং",
+    "colCarts": "কার্টে যোগ",
+    "colCheckouts": "চেকআউট",
+    "colViewToCart": "ভিউ→কার্ট",
+    "colCartToCheckout": "কার্ট→চেকআউট",
+    "colQuery": "অনুসন্ধান শব্দ",
+    "colCount": "সংখ্যা",
+    "colTopic": "বৈশিষ্ট্য বিষয়",
+    "skuFilter": "SKU দিয়ে ফিল্টার",
+    "skuFilterPlaceholder": "যেমন SKU001",
+    "noData": "এই সময়ের জন্য কোনো তথ্য নেই।",
+    "loadFailed": "বিশ্লেষণ তথ্য লোড করতে ব্যর্থ।",
+    "daysLabel": "শেষ {days} দিন",
+    "refreshing": "রিফ্রেশ হচ্ছে..."
   }
 }

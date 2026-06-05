@@ -24,7 +24,11 @@ export default async function PublicLayout({
       <StoreNavbar />
       <main className="flex-1">{children}</main>
 
-      {SHOP_ID && <ChatWidget shopId={SHOP_ID} locale={locale} />}
+      {SHOP_ID && (
+        <Suspense fallback={null}>
+          <ChatWidget shopId={SHOP_ID} locale={locale} />
+        </Suspense>
+      )}
 
       <StoreFooter />
     </div>

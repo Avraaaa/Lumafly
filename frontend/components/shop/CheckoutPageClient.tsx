@@ -13,7 +13,11 @@ import {
 } from "@/lib/campaign-attribution";
 import { useCart } from "@/components/shop/CartProvider";
 import { formatCartPrice } from "@/components/shop/OrderSummary";
+import { trackStorefrontEvent } from "@/lib/campaign-attribution";
 import type { CheckoutPayload, CheckoutResponse } from "@/lib/types";
+
+const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID ?? "";
+const CHECKOUT_STARTED_KEY = "multimart-checkout-started-v1";
 
 export const CONFIRMATION_STORAGE_KEY = "multimart-last-order-v1";
 
@@ -142,6 +146,18 @@ export function CheckoutPageClient({
     }
   }, [campaignId, shopId]);
 
+  // Track checkout_started once per session (deduplicated via sessionStorage)
+  useEffect(() => {
+    if (!hydrated || items.length === 0 || !SHOP_ID) return;
+    const alreadyTracked = window.sessionStorage.getItem(CHECKOUT_STARTED_KEY);
+    if (alreadyTracked) return;
+    window.sessionStorage.setItem(CHECKOUT_STARTED_KEY, "1");
+    trackStorefrontEvent(SHOP_ID, "checkout_started", {
+      item_count: items.length,
+      subtotal: summary.subtotal,
+    });
+  }, [hydrated, items.length, summary.subtotal]);
+
   const validationErrors = useMemo(() => {
     const errors: string[] = [];
     if (!shopId) errors.push("Store checkout is not configured.");
@@ -212,6 +228,24 @@ export function CheckoutPageClient({
       const order = await checkout(payload);
       saveConfirmation(order);
       clearCart();
+      // Clear checkout_started dedup key so a future checkout session is tracked
+      window.sessionStorage.removeItem(CHECKOUT_STARTED_KEY);
+      // Track order_completed — backend deduplicates on (session_id, order_id)
+      if (SHOP_ID) {
+        trackStorefrontEvent(SHOP_ID, "order_completed", {
+          order_id: order.order_number,
+          total: order.total,
+          item_count: order.items?.length ?? items.length,
+          line_items: items.map((item) => ({
+            product_id: item.product_id,
+            sku: item.sku ?? undefined,
+            quantity: item.quantity,
+            price: item.unit_price,
+          })),
+          campaign_id: attributedCampaignId ?? undefined,
+          utm_source: payload.session_id ? "storefront" : undefined,
+        });
+      }
       router.push(`/orders/confirmation?order=${encodeURIComponent(order.order_number)}`);
     } catch (checkoutError: unknown) {
       setError(getCheckoutError(checkoutError));

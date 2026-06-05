@@ -15,6 +15,7 @@ from backend.rag.engine import EmbeddingUnavailableError, RAGEngine
 from backend.services.chat.conversation_intel import (
     categorize,
     derive_status,
+    extract_chat_features,
     extract_keywords,
 )
 
@@ -31,9 +32,25 @@ class StartChatResponse(BaseModel):
     session_id: str
 
 
+class MessageContext(BaseModel):
+    """Optional page context sent with each customer message.
+
+    Stored in ChatMessage.metadata_json so it can feed analytics queries without
+    requiring schema changes.
+    """
+    current_url: Optional[str] = None
+    page_type: Optional[str] = None   # home | product | shop | cart | checkout | other
+    product_id: Optional[str] = None  # product page the customer was viewing
+    context_sku: Optional[str] = None # SKU from the current page
+    category_id: Optional[str] = None
+    referrer: Optional[str] = None
+    device_type: Optional[str] = None # mobile | tablet | desktop
+
+
 class SendMessageRequest(BaseModel):
     content: str
     language: str = "en"
+    context: Optional[MessageContext] = None
 
 
 class MessageOut(BaseModel):
@@ -169,11 +186,43 @@ async def send_message(
             detail="Conversation is no longer active",
         )
 
-    # Persist customer message first
+    # Build metadata: merge page context + extracted features
+    msg_metadata: dict = {}
+    if body.context:
+        ctx = body.context
+        # Determine primary_sku: prefer context_sku (from the page), fallback to none
+        primary_sku = ctx.context_sku or None
+        msg_metadata["context"] = {
+            k: v for k, v in {
+                "current_url": ctx.current_url,
+                "page_type": ctx.page_type,
+                "product_id": ctx.product_id,
+                "context_sku": ctx.context_sku,
+                "primary_sku": primary_sku,
+                "category_id": ctx.category_id,
+                "referrer": ctx.referrer,
+                "device_type": ctx.device_type,
+            }.items() if v is not None
+        }
+
+    # Extract NLP features from the customer message (fast rule-based, < 1 ms)
+    try:
+        features = extract_chat_features(body.content)
+        # Enrich mentioned_skus: include context_sku if not already present
+        if body.context and body.context.context_sku:
+            ctx_sku = body.context.context_sku.upper()
+            if ctx_sku not in features["mentioned_skus"]:
+                features["mentioned_skus"].insert(0, ctx_sku)
+        msg_metadata["features"] = features
+    except Exception as exc:
+        logger.warning("Feature extraction failed: %s", exc)
+
+    # Persist customer message with metadata
     customer_msg = ChatMessage(
         conversation_id=conversation_id,
         role="customer",
         content=body.content,
+        metadata_json=msg_metadata if msg_metadata else None,
     )
     db.add(customer_msg)
     await db.flush()

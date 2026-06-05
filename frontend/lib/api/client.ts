@@ -320,14 +320,25 @@ export async function startChatSession(shopId: string, sessionId?: string) {
   });
 }
 
+export interface ChatMessageContext {
+  current_url?: string;
+  page_type?: string;
+  product_id?: string;
+  context_sku?: string;
+  category_id?: string;
+  referrer?: string;
+  device_type?: string;
+}
+
 export async function sendChatMessage(
   conversationId: string,
   content: string,
   language: string = "en",
+  context?: ChatMessageContext,
 ) {
   return fetchPublic<ChatMessageResponse>(`/chat/${conversationId}/message`, {
     method: "POST",
-    body: JSON.stringify({ content, language }),
+    body: JSON.stringify({ content, language, context: context ?? undefined }),
   });
 }
 

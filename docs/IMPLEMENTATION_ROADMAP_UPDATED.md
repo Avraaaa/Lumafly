@@ -250,61 +250,61 @@ Turn customer actions and questions into structured signals that can feed pricin
 
 ### Events to track
 
-- [ ] `page_view`
-- [ ] `product_view`
-- [ ] `search`
-- [ ] `category_view`
-- [ ] `add_to_cart`
-- [ ] `remove_from_cart`
-- [ ] `checkout_started`
-- [ ] `order_completed`
-- [ ] `campaign_impression`
-- [ ] `campaign_click`
-- [ ] `campaign_conversion`
-- [ ] `chat_started`
-- [ ] `chat_message`
-- [ ] `chat_escalated`
+- [x] `page_view`
+- [x] `product_view`
+- [x] `search`
+- [x] `category_view`
+- [x] `add_to_cart`
+- [x] `remove_from_cart`
+- [x] `checkout_started`
+- [x] `order_completed`
+- [x] `campaign_impression`
+- [x] `campaign_click`
+- [x] `campaign_conversion`
+- [x] `chat_started`
+- [x] `chat_message`
+- [x] `chat_escalated`
 
 ### Chat context to save
 
-- [ ] `session_id`
-- [ ] `customer_id`, nullable
-- [ ] `current_url`
-- [ ] `page_type`
-- [ ] `product_id`, nullable
-- [ ] `sku`, nullable
-- [ ] `category_id`, nullable
-- [ ] `referrer`
-- [ ] `locale`
-- [ ] `device_type`
-- [ ] `message_text`
-- [ ] `bot_response`
-- [ ] `timestamp`
+- [x] `session_id`
+- [x] `customer_id`, nullable
+- [x] `current_url`
+- [x] `page_type`
+- [x] `product_id`, nullable
+- [x] `sku`, nullable (as `context_sku` / `primary_sku` / `mentioned_skus`)
+- [x] `category_id`, nullable
+- [x] `referrer`
+- [x] `locale`
+- [x] `device_type`
+- [x] `message_text`
+- [x] `bot_response`
+- [x] `timestamp`
 
 ### Chat feature extraction
 
 For each relevant customer message, extract:
 
-- [ ] `intent`, such as pre-purchase question, complaint, comparison, delivery question, return question
-- [ ] `feature_topic`, such as price, discount, size, color, quality, battery, warranty, ingredients, expiry, compatibility, delivery, return policy
-- [ ] `sentiment`
-- [ ] `purchase_stage`, such as browsing, considering, ready_to_buy, support_after_purchase
-- [ ] `confidence`
-- [ ] `mentioned_skus`
-- [ ] `mentioned_features`
+- [x] `intent`, such as pre-purchase question, complaint, comparison, delivery question, return question
+- [x] `feature_topic`, such as price, discount, size, color, quality, battery, warranty, ingredients, expiry, compatibility, delivery, return policy
+- [x] `sentiment`
+- [x] `purchase_stage`, such as browsing, considering, ready_to_buy, support_after_purchase
+- [x] `confidence`
+- [x] `mentioned_skus`
+- [x] `mentioned_features`
 
 ### Analytics aggregates
 
-- [ ] Top viewed products
+- [x] Top viewed products
 - [ ] Frequently bought products
-- [ ] High-view low-sale products
-- [ ] Low-view high-rating products
-- [ ] Frequently searched terms
-- [ ] Frequently asked product features by SKU
-- [ ] Add-to-cart conversion by product
-- [ ] Product conversion rate by time window
+- [x] High-view low-sale products
+- [x] Low-view high-rating products
+- [x] Frequently searched terms
+- [x] Frequently asked product features by SKU
+- [x] Add-to-cart conversion by product
+- [x] Product conversion rate by time window
 - [ ] Recent sales: 7-day and 30-day
-- [ ] Customer segment behavior by category/product
+- [x] Customer segment behavior by category/product
 
 ### Acceptance criteria
 

@@ -89,7 +89,8 @@
       "finance": "Finance",
       "assistant": "AI Assistant",
       "conversations": "Conversations",
-      "approvals": "Approvals"
+      "approvals": "Approvals",
+      "analytics": "Analytics"
     }
   },
   "product": {
@@ -742,5 +743,32 @@
     "categoryComplaint": "Complaint",
     "categoryRecommendationRequest": "Recommendation Request",
     "categoryGeneralQuestion": "General Question"
+  },
+  "adminAnalytics": {
+    "title": "Customer Behavior Analytics",
+    "tabBehavior": "Product Signals",
+    "tabSearchTerms": "Search Terms",
+    "tabChatFeatures": "Chat Insights",
+    "tabFunnels": "Funnels",
+    "sectionHighViewLowSale": "High Views, Low Sales",
+    "sectionLowViewHighRating": "Well-Rated, Low Visibility",
+    "sectionCartConversion": "Add-to-Cart Conversion",
+    "colProduct": "Product",
+    "colViews": "Views",
+    "colSales": "Sales",
+    "colRating": "Rating",
+    "colCarts": "Add to Cart",
+    "colCheckouts": "Checkouts",
+    "colViewToCart": "View→Cart",
+    "colCartToCheckout": "Cart→Checkout",
+    "colQuery": "Search Query",
+    "colCount": "Count",
+    "colTopic": "Feature Topic",
+    "skuFilter": "Filter by SKU",
+    "skuFilterPlaceholder": "e.g. SKU001",
+    "noData": "No data for this period.",
+    "loadFailed": "Failed to load analytics data.",
+    "daysLabel": "Last {days} days",
+    "refreshing": "Refreshing..."
   }
 }

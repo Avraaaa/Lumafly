@@ -1,9 +1,32 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { MessageCircle, Send, Bot, Loader2, ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { startChatSession, sendChatMessage, escalateConversation } from "@/lib/api/client";
+import {
+  startChatSession,
+  sendChatMessage,
+  escalateConversation,
+  type ChatMessageContext,
+} from "@/lib/api/client";
+import { trackStorefrontEvent } from "@/lib/campaign-attribution";
+
+function inferPageType(pathname: string): string {
+  if (pathname === "/" || pathname === "") return "home";
+  if (pathname.startsWith("/products/")) return "product";
+  if (pathname.startsWith("/shop")) return "shop";
+  if (pathname.startsWith("/cart")) return "cart";
+  if (pathname.startsWith("/checkout")) return "checkout";
+  return "other";
+}
+
+function inferDeviceType(): string {
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  if (/Mobi|Android/i.test(ua)) return "mobile";
+  if (/Tablet|iPad/i.test(ua)) return "tablet";
+  return "desktop";
+}
 
 interface Message {
   role: "customer" | "ai";
@@ -17,6 +40,8 @@ interface ChatWidgetProps {
 
 export function ChatWidget({ shopId, locale = "en" }: ChatWidgetProps) {
   const t = useTranslations("chat");
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -26,6 +51,21 @@ export function ChatWidget({ shopId, locale = "en" }: ChatWidgetProps) {
   const [starting, setStarting] = useState(false);
   const [escalated, setEscalated] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  function buildContext(): ChatMessageContext {
+    const productId = searchParams.get("id") ?? undefined;
+    const sku = searchParams.get("sku") ?? undefined;
+    const categoryId = searchParams.get("category") ?? undefined;
+    return {
+      current_url: typeof window !== "undefined" ? window.location.href : undefined,
+      page_type: inferPageType(pathname ?? ""),
+      product_id: productId,
+      context_sku: sku,
+      category_id: categoryId,
+      referrer: typeof document !== "undefined" ? document.referrer || undefined : undefined,
+      device_type: inferDeviceType(),
+    };
+  }
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -59,7 +99,8 @@ export function ChatWidget({ shopId, locale = "en" }: ChatWidgetProps) {
     setLoading(true);
 
     try {
-      const res = await sendChatMessage(conversationId, text, locale);
+      const context = buildContext();
+      const res = await sendChatMessage(conversationId, text, locale, context);
       setMessages((prev) => [...prev, { role: "ai", content: res.ai_message.content }]);
     } catch {
       setMessages((prev) => [
@@ -80,6 +121,9 @@ export function ChatWidget({ shopId, locale = "en" }: ChatWidgetProps) {
         ...prev,
         { role: "ai", content: t("escalated") },
       ]);
+      if (shopId) {
+        trackStorefrontEvent(shopId, "chat_escalated", { conversation_id: conversationId });
+      }
     } catch {
       // silently fail — not critical
     }

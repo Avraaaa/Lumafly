@@ -32,6 +32,7 @@ async def track_event(
 ):
     """Track an analytics event (no auth required — called from public site)."""
     allowed_types = {
+        # existing
         "product_view",
         "search",
         "category_view",
@@ -40,9 +41,34 @@ async def track_event(
         "campaign_view",
         "campaign_click",
         "conversion",
+        # new (Week 16)
+        "add_to_cart",
+        "remove_from_cart",
+        "checkout_started",
+        "order_completed",
+        "campaign_impression",
+        "campaign_conversion",
+        "chat_message",
+        "chat_escalated",
     }
     if body.event_type not in allowed_types:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unknown event_type: {body.event_type}")
+
+    # Deduplicate order_completed events for the same order_id
+    if body.event_type == "order_completed" and isinstance(body.metadata, dict):
+        order_id = body.metadata.get("order_id")
+        if order_id and body.session_id:
+            from sqlalchemy import and_
+            existing = await db.scalar(
+                select(func.count()).where(
+                    AnalyticsEvent.shop_id == body.shop_id,
+                    AnalyticsEvent.event_type == "order_completed",
+                    AnalyticsEvent.session_id == body.session_id,
+                    AnalyticsEvent.metadata_json["order_id"].as_string() == str(order_id),
+                )
+            )
+            if existing:
+                return  # silently skip duplicate
 
     metadata = dict(body.metadata or {})
     if body.session_id and "campaign_id" not in metadata:
@@ -245,3 +271,95 @@ async def get_product_performance(
     return {
         "items": [{"product_id": str(r.product_id), "views_30d": r.views} for r in rows]
     }
+
+
+@router.get("/behavior")
+async def get_behavior_signals(
+    days: int = Query(30, ge=1, le=90),
+    limit: int = Query(20, ge=1, le=50),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Product behavior signals: high-view/low-sale, low-view/high-rating, add-to-cart conversion."""
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+
+    from backend.services.analytics.service import (
+        get_add_to_cart_conversion,
+        get_high_view_low_sale_products,
+        get_low_view_high_rating_products,
+    )
+
+    high_view_low_sale, low_view_high_rating, cart_conversion = await _gather(
+        get_high_view_low_sale_products(db, user.shop_id, days=days, limit=limit),
+        get_low_view_high_rating_products(db, user.shop_id, days=days, limit=limit),
+        get_add_to_cart_conversion(db, user.shop_id, days=days, limit=limit),
+    )
+
+    return {
+        "days": days,
+        "high_view_low_sale": high_view_low_sale,
+        "low_view_high_rating": low_view_high_rating,
+        "cart_conversion": cart_conversion,
+    }
+
+
+@router.get("/search-terms")
+async def get_search_terms(
+    days: int = Query(30, ge=1, le=90),
+    limit: int = Query(20, ge=1, le=50),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Most-searched queries in the storefront."""
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+
+    from backend.services.analytics.service import get_top_search_terms
+    items = await get_top_search_terms(db, user.shop_id, days=days, limit=limit)
+    return {"days": days, "items": items}
+
+
+@router.get("/chat-features")
+async def get_chat_feature_signals(
+    sku: Optional[str] = Query(None, max_length=100),
+    days: int = Query(30, ge=1, le=90),
+    limit: int = Query(20, ge=1, le=50),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Most-asked product feature topics from chat messages, optionally filtered by SKU."""
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+
+    from backend.services.analytics.service import get_chat_feature_topics_by_sku
+    items = await get_chat_feature_topics_by_sku(db, user.shop_id, sku=sku, days=days, limit=limit)
+    return {"days": days, "sku_filter": sku, "items": items}
+
+
+@router.get("/segments")
+async def get_segment_behavior(
+    days: int = Query(30, ge=1, le=90),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Event counts broken down by customer segment."""
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+
+    from backend.services.analytics.service import get_customer_segment_behavior
+    items = await get_customer_segment_behavior(db, user.shop_id, days=days)
+    return {"days": days, "items": items}
+
+
+async def _gather(*coros):
+    """Run coroutines concurrently, returning defaults on individual failures."""
+    import asyncio
+
+    async def _safe(coro):
+        try:
+            return await coro
+        except Exception:
+            return []
+
+    return await asyncio.gather(*[_safe(c) for c in coros])
