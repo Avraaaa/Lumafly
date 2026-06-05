@@ -1,0 +1,9 @@
+{
+  "ret": [
+    "FAIL_SYS_USER_VALIDATE",
+    "RGV587_ERROR::SM::哎哟喂,被挤爆啦,请稍后重试"
+  ],
+  "data": {
+    "url": "https://www.daraz.com.bd:443//catalog/_____tmd_____/punish?x5secdata=xg1c4651e899aa7b15na30719ea20ea8598bd1d6ac2776cab8251780397098a1984346082a973261593abaac3daa33b8ebbc6a38ca513e1db6315d3ad4a69c7__bx__www.daraz.com.bd:443/catalog&x5step=2&action=captcha&pureCaptcha="
+  }
+}

@@ -37,13 +37,22 @@ class PublicProductSummary(BaseModel):
     category_slug: str | None = None
     category_parent_id: UUID | None = None
     name: str
+    name_bn: str | None = None
     description: str | None = None
     description_bn: str | None = None
+    brand: str | None = None
+    color: str | None = None
+    materials: str | None = None
     sku: str | None = None
     category: str | None = None
     price: float
     previous_price: float | None = None
+    discount_percentage: float | None = None
     stock_qty: int
+    sold_count: int
+    review_count: int
+    rating: float | None = None
+    expiry_date: str | None = None
     unit: str | None = None
     tags: list[str] | None = None
     images: list[PublicProductImage] = []
@@ -105,13 +114,22 @@ def public_product_payload(product: Product) -> PublicProductSummary:
         category_slug=category.slug if category else None,
         category_parent_id=category.parent_id if category else None,
         name=product.name,
+        name_bn=product.name_bn,
         description=product.description,
         description_bn=product.description_bn,
+        brand=product.brand,
+        color=product.color,
+        materials=product.materials,
         sku=product.sku,
         category=product.category,
         price=float(product.price),
         previous_price=float(product.previous_price) if product.previous_price is not None else None,
+        discount_percentage=float(product.discount_percentage) if product.discount_percentage is not None else None,
         stock_qty=product.stock_qty,
+        sold_count=product.sales_count,
+        review_count=product.review_count,
+        rating=float(product.rating) if product.rating is not None else None,
+        expiry_date=product.expiry_date.isoformat() if product.expiry_date is not None else None,
         unit=product.unit,
         tags=product.tags,
         images=[public_image_payload(image) for image in order_images(product)],

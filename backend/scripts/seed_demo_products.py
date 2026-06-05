@@ -1,5 +1,7 @@
 import asyncio
+import json
 import os
+import re
 import sys
 import uuid
 from dataclasses import dataclass
@@ -13,9 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from backend.config import get_settings
 from backend.models.product import Category, Product, ProductImage
 from backend.models.shop import Shop
+from backend.services.products.normalization import normalize_product_values, normalize_text
 
 
 FRONTEND_ENV = Path(__file__).resolve().parents[2] / "frontend" / ".env.local"
+MULTIMART_PRODUCTS_JSON = Path(__file__).resolve().parents[2] / "multimart_sme_products_final.json"
 
 
 @dataclass(frozen=True)
@@ -494,6 +498,42 @@ def money(value: str | None) -> Decimal | None:
     return Decimal(value) if value is not None else None
 
 
+def slugify(value: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+    return slug or "uncategorized"
+
+
+def load_multimart_products() -> list[dict]:
+    if not MULTIMART_PRODUCTS_JSON.exists():
+        raise RuntimeError(f"Missing product dataset: {MULTIMART_PRODUCTS_JSON}")
+    payload = json.loads(MULTIMART_PRODUCTS_JSON.read_text(encoding="utf-8"))
+    products = payload.get("products")
+    if not isinstance(products, list):
+        raise RuntimeError("multimart_sme_products_final.json must contain a products array.")
+    return [product for product in products if isinstance(product, dict)]
+
+
+def primary_category_name(item: dict) -> str:
+    categories = item.get("categories")
+    if isinstance(categories, list) and categories:
+        category = normalize_text(categories[0])
+        if category:
+            return category
+    return "Uncategorized"
+
+
+def secondary_tags(item: dict) -> list[str]:
+    tags: list[str] = []
+    categories = item.get("categories")
+    if isinstance(categories, list):
+        tags.extend(str(category).strip() for category in categories[1:] if normalize_text(category))
+    for key in ("seller", "brand", "color", "materials"):
+        value = normalize_text(item.get(key))
+        if value:
+            tags.append(value)
+    return list(dict.fromkeys(tags))
+
+
 async def seed() -> None:
     settings = get_settings()
     shop_id = resolve_shop_id()
@@ -512,6 +552,8 @@ async def seed() -> None:
         shop = await session.get(Shop, shop_id)
         if shop is None:
             raise RuntimeError(f"Shop {shop_id} was not found.")
+
+        source_products = load_multimart_products()
 
         existing_products = await session.scalar(
             select(func.count()).select_from(Product).where(Product.shop_id == shop_id)
@@ -533,51 +575,61 @@ async def seed() -> None:
         await session.execute(delete(Category).where(Category.shop_id == shop_id))
         await session.flush()
 
+        category_names = sorted({primary_category_name(item) for item in source_products})
         categories_by_slug: dict[str, Category] = {}
-        for item in CATEGORIES:
+        for sort_order, name in enumerate(category_names, start=1):
+            slug = slugify(name)
             category = Category(
                 shop_id=shop_id,
-                name=item.name,
-                slug=item.slug,
-                sort_order=item.sort_order,
+                name=name,
+                slug=slug,
+                sort_order=sort_order * 10,
             )
             session.add(category)
-            categories_by_slug[item.slug] = category
+            categories_by_slug[slug] = category
 
         await session.flush()
 
-        for index, item in enumerate(PRODUCTS):
-            category = categories_by_slug[item.category_slug]
-            product = Product(
-                shop_id=shop_id,
-                category_id=category.id,
-                sku=item.sku,
-                name=item.name,
-                description=item.description,
-                category=category.name,
-                price=money(item.price),
-                previous_price=money(item.previous_price),
-                cost_price=money(item.cost_price),
-                stock_qty=item.stock_qty,
-                weight=money(item.weight),
-                unit=item.unit,
-                tags=item.tags,
-                is_active=True,
-                sales_count=item.sales_count,
-                expiry_date=item.expiry_date,
-                shelf_life_days=item.shelf_life_days,
+        for index, item in enumerate(source_products):
+            category_name = primary_category_name(item)
+            category = categories_by_slug[slugify(category_name)]
+            product_values = normalize_product_values(
+                {
+                    "sku": item.get("product_id") or item.get("sku_number"),
+                    "name": item.get("name"),
+                    "description": item.get("product_description"),
+                    "brand": item.get("brand") or item.get("seller"),
+                    "color": item.get("color"),
+                    "materials": item.get("materials"),
+                    "category": category.name,
+                    "price": item.get("price"),
+                    "previous_price": item.get("original_price"),
+                    "stock_qty": item.get("stock_qty"),
+                    "sales_count": item.get("sold_count") or 0,
+                    "recent_sales_7d": 0,
+                    "recent_sales_30d": item.get("sold_count") or 0,
+                    "view_count": item.get("view") or 0,
+                    "review_count": item.get("review_count") or 0,
+                    "rating": item.get("rating"),
+                    "expiry_date": item.get("expire_date"),
+                    "tags": secondary_tags(item),
+                    "is_active": True,
+                }
             )
+            product = Product(shop_id=shop_id, category_id=category.id, **product_values)
             session.add(product)
             await session.flush()
-            session.add(
-                ProductImage(
-                    product_id=product.id,
-                    storage_path=item.image_url,
-                    alt_text=item.name,
-                    sort_order=0,
-                    is_primary=True,
+            image_url = normalize_text(item.get("image_url"))
+            if image_url:
+                session.add(
+                    ProductImage(
+                        product_id=product.id,
+                        storage_path=image_url,
+                        alt_text=product.name,
+                        sort_order=0,
+                        is_primary=True,
+                    )
                 )
-            )
 
             if index % 10 == 0:
                 await session.flush()
@@ -606,7 +658,7 @@ async def seed() -> None:
     print(
         f"Seeded shop {shop_id}: deleted {existing_products or 0} products "
         f"and {existing_categories or 0} categories; inserted "
-        f"{len(CATEGORIES)} categories and {len(PRODUCTS)} products. "
+        f"{len(category_names)} categories and {len(source_products)} products from multimart_sme_products_final.json. "
         f"Verified categories={final_categories or 0}, "
         f"products={final_products or 0}, active={final_active or 0}, "
         f"images={final_images or 0}."

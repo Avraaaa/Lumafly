@@ -1,30 +1,44 @@
 """
-Daraz.com.bd Scraper
---------------------
-Selectors locked from live DOM inspection on 2026-05-30.
+Daraz.com.bd Scraper — API edition
+----------------------------------
+Hits Daraz listing JSON endpoints directly where available.
 
-Card root : [data-qa-locator="product-item"]
-Name      : a[title] on the product link inside div.RfADt
-Price     : span.ooOxS
-Discount  : span.IcOsH
-Sold      : first <span> inside span._1cEkb
-Rating    : count of <i> with classes _9-ogB and Dy1nx (filled stars)
-Reviews   : span.qzqFw  (text like "(64)")
+Supports:
+  1. Normal category URLs:
+       https://www.daraz.com.bd/smartphones/
 
-Usage examples:
-  py main.py                                          # interactive category picker
-  py main.py --categories smartphones laptops         # skip picker, use specific categories
-  py main.py --max-pages 5                            # 5 pages per category
-  py main.py --all                                    # scrape all categories, no prompt
-  py main.py --delay-min 1 --delay-max 3              # faster throttle
-  py main.py --output results.json                    # custom output file
+  2. Catalog search fallback URLs:
+       https://www.daraz.com.bd/catalog/?q=skin+care
+
+Usage:
+  py scraper.py
+  py scraper.py --all
+  py scraper.py --all --max-pages 1
+  py scraper.py --categories skin-care hair-care
+  py scraper.py --categories smartphones laptops --max-pages 5
+  py scraper.py --delay-min 1 --delay-max 2
+  py scraper.py --output daraz_products.json
+
+Install:
+  pip install requests tqdm questionary
 """
 
-import argparse, json, random, time, re, sys
+import argparse
+import json
+import random
+import re
+import time
 from datetime import datetime, timezone
-from bs4 import BeautifulSoup
-from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
-from playwright_stealth import stealth_sync
+from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+
+import requests
+
+try:
+    from tqdm import tqdm
+    HAS_TQDM = True
+except ImportError:
+    HAS_TQDM = False
 
 try:
     import questionary
@@ -33,53 +47,153 @@ try:
 except ImportError:
     HAS_QUESTIONARY = False
 
+
 # ── Config ────────────────────────────────────────────────────────────────────
 
+CATEGORIES_FILE = Path("categories.json")
+NON_JSON = object()
+
 try:
-    with open('categories.json', 'r', encoding='utf-8') as f:
+    with CATEGORIES_FILE.open("r", encoding="utf-8") as f:
         CATEGORIES = json.load(f)
 except FileNotFoundError:
-    print("⚠ categories.json not found, using default categories.")
+    print("⚠ categories.json not found, using defaults.")
     CATEGORIES = {
-        "smartphones":   "https://www.daraz.com.bd/smartphones/",
+        "smartphones": "https://www.daraz.com.bd/smartphones/",
+        "laptops": "https://www.daraz.com.bd/laptops/",
         "mens-clothing": "https://www.daraz.com.bd/mens-clothing/",
-        "laptops":       "https://www.daraz.com.bd/laptops/",
+        "panjabi": "https://www.daraz.com.bd/catalog/?q=panjabi",
+        "skin-care": "https://www.daraz.com.bd/catalog/?q=skin+care",
     }
 
-CARD_SEL = '[data-qa-locator="product-item"]'
+
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/124.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json, text/javascript, */*; q=0.01",
+    "Accept-Language": "en-US,en;q=0.9,bn;q=0.8",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Connection": "keep-alive",
+    "Referer": "https://www.daraz.com.bd/",
+    "Origin": "https://www.daraz.com.bd",
+    "X-Requested-With": "XMLHttpRequest",
+    "Sec-Fetch-Site": "same-origin",
+    "Sec-Fetch-Mode": "cors",
+    "Sec-Fetch-Dest": "empty",
+}
+
+HTML_HEADERS = {
+    **HEADERS,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Dest": "document",
+}
+
 
 MENU_STYLE = Style([
-    ("qmark",        "fg:#00bcd4 bold"),
-    ("question",     "fg:#ffffff bold"),
-    ("answer",       "fg:#00bcd4 bold"),
-    ("pointer",      "fg:#00bcd4 bold"),
-    ("highlighted",  "fg:#00bcd4 bold"),
-    ("selected",     "fg:#00e676"),
-    ("separator",    "fg:#444444"),
-    ("instruction",  "fg:#888888 italic"),
-])
+    ("qmark", "fg:#00bcd4 bold"),
+    ("question", "fg:#ffffff bold"),
+    ("answer", "fg:#00bcd4 bold"),
+    ("pointer", "fg:#00bcd4 bold"),
+    ("highlighted", "fg:#00bcd4 bold"),
+    ("selected", "fg:#00e676"),
+    ("separator", "fg:#444444"),
+    ("instruction", "fg:#888888 italic"),
+]) if HAS_QUESTIONARY else None
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+def log(message: str) -> None:
+    if HAS_TQDM:
+        tqdm.write(message)
+    else:
+        print(message)
+
+
+def safe_filename(text: str, max_len: int = 90) -> str:
+    text = re.sub(r"[^a-zA-Z0-9_-]+", "_", text)
+    text = text.strip("_")
+    return text[-max_len:] or "debug"
+
+
+def build_api_url(base_url: str, page: int) -> str:
+    """
+    Build Daraz API URL safely.
+
+    For catalog URLs, we force API params before q=...
+    Example:
+      base:
+        https://www.daraz.com.bd/catalog/?q=skin+care
+
+      output:
+        https://www.daraz.com.bd/catalog/?ajax=true&isFirstRequest=true&page=1&q=skin+care
+    """
+    parts = urlsplit(base_url)
+
+    existing_params = parse_qsl(parts.query, keep_blank_values=True)
+
+    # Remove API params if already present
+    existing_params = [
+        (key, value)
+        for key, value in existing_params
+        if key not in {"ajax", "isFirstRequest", "page"}
+    ]
+
+    ordered_params = [
+        ("ajax", "true"),
+        ("isFirstRequest", "true"),
+        ("page", str(page)),
+    ] + existing_params
+
+    return urlunsplit((
+        parts.scheme,
+        parts.netloc,
+        parts.path,
+        urlencode(ordered_params),
+        parts.fragment,
+    ))
+
+
+def warm_up_session(session: requests.Session, base_url: str) -> None:
+    """
+    Some Daraz catalog searches return HTML unless the session first visits
+    the normal page and receives cookies.
+    """
+    if "/catalog/" not in base_url:
+        return
+
+    try:
+        session.get(
+            base_url,
+            headers={
+                **HTML_HEADERS,
+                "Referer": "https://www.daraz.com.bd/",
+            },
+            timeout=45,
+        )
+    except requests.exceptions.RequestException:
+        pass
 
 
 # ── Interactive picker ────────────────────────────────────────────────────────
 
 def interactive_pick_categories() -> dict:
-    """Show a checkbox menu and return the selected {name: url} dict."""
     if not HAS_QUESTIONARY:
-        print("⚠ questionary not installed. Run: pip install questionary")
-        print("  Falling back to all categories.\n")
+        print("⚠ questionary not installed — falling back to all categories.\n")
         return CATEGORIES
-
-    choices = list(CATEGORIES.keys())
 
     print()
     selected_names = questionary.checkbox(
         "Select categories to scrape  (↑↓ move, Space select, Enter confirm)",
-        choices=choices,
+        choices=list(CATEGORIES.keys()),
         style=MENU_STYLE,
     ).ask()
 
-    if selected_names is None:  # user pressed Ctrl-C
-        print("\nAborted.")
+    if selected_names is None:
         raise SystemExit(0)
 
     if not selected_names:
@@ -89,296 +203,476 @@ def interactive_pick_categories() -> dict:
     return {name: CATEGORIES[name] for name in selected_names}
 
 
-def interactive_pick_pages(default: int = 2) -> int:
-    """Ask the user how many pages to scrape per category."""
+def interactive_pick_pages(default: int = 3) -> int:
     if not HAS_QUESTIONARY:
         return default
 
     answer = questionary.text(
         f"How many pages per category?  (default: {default})",
         default=str(default),
-        validate=lambda val: True if val.isdigit() and int(val) >= 1 else "Please enter a whole number ≥ 1",
+        validate=lambda v: True if v.isdigit() and int(v) >= 1 else "Enter a whole number ≥ 1",
         style=MENU_STYLE,
     ).ask()
 
-    if answer is None:  # Ctrl-C
-        print("\nAborted.")
+    if answer is None:
         raise SystemExit(0)
 
     return int(answer)
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
-
-def parse_sold_count(raw: str) -> int | None:
-    if not raw:
-        return None
-    raw = raw.lower().replace(",", "").strip()
-    m = re.search(r"([\d.]+)\s*k", raw)
-    if m:
-        return int(float(m.group(1)) * 1000)
-    m = re.search(r"(\d+)", raw)
-    return int(m.group(1)) if m else None
-
+# ── Parser ────────────────────────────────────────────────────────────────────
 
 def extract_product_id(url: str) -> str | None:
-    m = re.search(r"-i(\d+)\.html", url)
+    m = re.search(r"-i(\d+)\.html", url or "")
     return m.group(1) if m else None
 
 
-def clean_price(text: str) -> float | None:
-    digits = re.sub(r"[^\d.]", "", text)
-    return float(digits) if digits else None
+def parse_discount(discount_str) -> int | float | None:
+    if discount_str is None:
+        return None
+
+    text = str(discount_str).strip()
+    if not text:
+        return None
+
+    m = re.search(r"(\d+(?:\.\d+)?)", text)
+    if not m:
+        return None
+
+    value = float(m.group(1))
+    return int(value) if value.is_integer() else value
 
 
-# ── Parser ────────────────────────────────────────────────────────────────────
+def parse_number(value) -> int | None:
+    """
+    Converts:
+      '73' -> 73
+      '1,234' -> 1234
+      '1.2K' -> 1200
+    """
+    if value is None:
+        return None
 
-def parse_cards(html: str, category: str) -> list[dict]:
-    soup = BeautifulSoup(html, "html.parser")
-    cards = soup.find_all("div", attrs={"data-qa-locator": "product-item"})
-    print(f"  Found {len(cards)} cards")
+    text = str(value).strip().replace(",", "")
+    if not text:
+        return None
+
+    multiplier = 1
+
+    if text.lower().endswith("k"):
+        multiplier = 1000
+        text = text[:-1]
+
+    try:
+        return int(float(text) * multiplier)
+    except ValueError:
+        return None
+
+
+def parse_float(value) -> float | None:
+    if value is None:
+        return None
+
+    text = str(value).strip().replace(",", "")
+    if not text:
+        return None
+
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def parse_items(data: dict, category: str) -> list[dict]:
+    """Extract products from Daraz JSON response."""
+    items = data.get("mods", {}).get("listItems", [])
     products = []
 
-    for card in cards:
-        try:
-            # ── URL & product ID ─────────────────────────────────────────────
-            link = card.find("a", href=re.compile(r"/products/"))
-            url = link["href"] if link else None
-            if url and url.startswith("//"):
-                url = "https:" + url
+    for item in items:
+        if item.get("tItemType") and item.get("tItemType") != "nt_product":
+            continue
 
-            # ── Name  (title attr is most reliable) ──────────────────────────
-            name_link = card.select_one("div.RfADt a")
-            name = name_link["title"].strip() if name_link and name_link.get("title") else None
-            if not name and name_link:
-                name = name_link.get_text(strip=True)
+        url = item.get("itemUrl", "")
+        if url.startswith("//"):
+            url = "https:" + url
 
-            # ── Current price ─────────────────────────────────────────────────
-            price_el = card.select_one("span.ooOxS")
-            current_price = clean_price(price_el.get_text()) if price_el else None
+        current_price = parse_float(item.get("price"))
+        original_price = parse_float(item.get("originalPrice"))
 
-            # ── Original price (may not be present if no discount) ────────────
-            orig_el = card.find("del") or card.find("span", class_=re.compile(r"original|crossed|linethrough", re.I))
-            original_price = clean_price(orig_el.get_text()) if orig_el else None
+        discount_pct = parse_discount(item.get("discount", ""))
+        if discount_pct is None and original_price and current_price and original_price > 0:
+            discount_pct = round((original_price - current_price) / original_price * 100, 1)
 
-            # ── Discount % ───────────────────────────────────────────────────
-            disc_el = card.select_one("span.IcOsH")
-            discount_pct = None
-            if disc_el:
-                m = re.search(r"(\d+)\s*%", disc_el.get_text())
-                discount_pct = int(m.group(1)) if m else None
-            elif original_price and current_price and original_price > 0:
-                discount_pct = round((original_price - current_price) / original_price * 100, 1)
+        rating = parse_float(item.get("ratingScore"))
+        review_count = parse_number(item.get("review"))
 
-            # ── Sold count ────────────────────────────────────────────────────
-            sold_wrapper = card.select_one("span._1cEkb")
-            sold_raw = None
-            if sold_wrapper:
-                first_span = sold_wrapper.find("span")
-                if first_span:
-                    text = first_span.get_text(strip=True)
-                    if "sold" in text.lower() or re.search(r"\d", text):
-                        sold_raw = text
-
-            # ── Rating (count filled star icons) ─────────────────────────────
-            filled_stars = card.find_all("i", class_=lambda c: c and "_9-ogB" in c and "Dy1nx" in c)
-            rating = len(filled_stars) if filled_stars else None
-
-            # ── Review count ─────────────────────────────────────────────────
-            review_el = card.select_one("span.qzqFw")
-            review_count = None
-            if review_el:
-                m = re.search(r"\((\d+)\)", review_el.get_text())
-                review_count = int(m.group(1)) if m else None
-
-            products.append({
-                "product_id":     extract_product_id(url) if url else None,
-                "product_name":   name,
-                "product_url":    url,
-                "category":       category,
-                "current_price":  current_price,
-                "original_price": original_price,
-                "discount_pct":   discount_pct,
-                "sold_count_raw": sold_raw,
-                "sold_count":     parse_sold_count(sold_raw),
-                "rating":         rating,
-                "review_count":   review_count,
-                "scraped_at":     datetime.now(timezone.utc).isoformat(),
-            })
-
-        except Exception as e:
-            print(f"  ⚠ Card error: {e}")
+        products.append({
+            "product_id": item.get("itemId") or extract_product_id(url),
+            "product_name": item.get("name") or None,
+            "product_url": url or None,
+            "category": category,
+            "brand": item.get("brandName") or None,
+            "seller": item.get("sellerName") or None,
+            "location": item.get("location") or None,
+            "current_price": current_price,
+            "original_price": original_price,
+            "discount_pct": discount_pct,
+            "sold_count": None,
+            "rating": rating,
+            "review_count": review_count,
+            "in_stock": item.get("inStock", True),
+            "is_sponsored": item.get("isSponsored", False),
+            "image_url": item.get("image") or None,
+            "scraped_at": datetime.now(timezone.utc).isoformat(),
+        })
 
     return products
 
 
+# ── Persistence ───────────────────────────────────────────────────────────────
+
+def dedupe_products(products: list[dict]) -> tuple[list[dict], int]:
+    seen: set[str] = set()
+    unique: list[dict] = []
+
+    for product in products:
+        key = str(product.get("product_id") or product.get("product_url") or "")
+
+        if not key:
+            unique.append(product)
+            continue
+
+        if key not in seen:
+            seen.add(key)
+            unique.append(product)
+
+    dropped = len(products) - len(unique)
+    return unique, dropped
+
+
+def save_json(products: list[dict], output_file: str) -> int:
+    unique, dropped = dedupe_products(products)
+
+    with open(output_file, "w", encoding="utf-8") as f:
+        json.dump(unique, f, ensure_ascii=False, indent=2)
+
+    return dropped
+
+
+def save_failures(failures: list[dict], path: str = "failures.json") -> None:
+    failure_path = Path(path)
+
+    if failures:
+        with failure_path.open("w", encoding="utf-8") as f:
+            json.dump(failures, f, ensure_ascii=False, indent=2)
+    else:
+        if failure_path.exists():
+            failure_path.unlink()
+
+
 # ── Scraper ───────────────────────────────────────────────────────────────────
 
-def scrape(categories: dict, max_pages: int, delay_min: float, delay_max: float, output_file: str) -> list[dict]:
-    all_products = []
+def fetch_page(
+    session: requests.Session,
+    base_url: str,
+    page: int,
+    debug_non_json: bool = True,
+):
+    """
+    Fetch one Daraz listing API page.
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context(
-            user_agent=(
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/124.0.0.0 Safari/537.36"
-            ),
-            viewport={"width": 1280, "height": 800},
-            locale="en-US",
+    Returns:
+      dict      -> success
+      None      -> retryable failure
+      NON_JSON  -> permanent non-JSON response, usually HTML
+    """
+    api_url = build_api_url(base_url, page)
+
+    try:
+        # Warm cookies for catalog search pages
+        warm_up_session(session, base_url)
+
+        headers = {
+            **HEADERS,
+            "Referer": base_url,
+        }
+
+        resp = session.get(api_url, headers=headers, timeout=45)
+        resp.raise_for_status()
+
+        content_type = resp.headers.get("content-type", "").lower()
+
+        # Try JSON even if content-type is wrong
+        try:
+            return resp.json()
+        except ValueError:
+            pass
+
+        log(f"    ⚠ Non-JSON response: {api_url}")
+        log(f"      content-type: {content_type}")
+
+        if debug_non_json:
+            debug_dir = Path("debug_responses")
+            debug_dir.mkdir(exist_ok=True)
+
+            path_slug = urlsplit(base_url).path.strip("/").replace("/", "_") or "category"
+            url_slug = safe_filename(base_url)
+
+            debug_file = debug_dir / f"{path_slug}_{url_slug}_page_{page}.html"
+
+            debug_file.write_text(
+                resp.text[:100000],
+                encoding="utf-8",
+                errors="ignore",
+            )
+
+            log(f"      saved preview: {debug_file}")
+
+        return NON_JSON
+
+    except requests.exceptions.Timeout:
+        log(f"    ⚠ Timeout: {api_url}")
+    except requests.exceptions.HTTPError as e:
+        status_code = e.response.status_code if e.response is not None else "unknown"
+        log(f"    ⚠ HTTP {status_code}: {api_url}")
+    except requests.exceptions.RequestException as e:
+        log(f"    ⚠ Request error: {e}")
+
+    return None
+
+
+def scrape(
+    categories: dict,
+    max_pages: int,
+    delay_min: float,
+    delay_max: float,
+    output_file: str,
+    failures_file: str,
+) -> tuple[list[dict], list[dict]]:
+    all_products: list[dict] = []
+    failures: list[dict] = []
+
+    session = requests.Session()
+
+    for cat_name, base_url in categories.items():
+        print(f"\n📦 Category: {cat_name}")
+
+        page_range = range(1, max_pages + 1)
+
+        iterator = (
+            tqdm(page_range, desc=f"  {cat_name}", unit="page", leave=True)
+            if HAS_TQDM else page_range
         )
-        page = context.new_page()
-        stealth_sync(page)
 
-        # Block images/fonts — faster, less bandwidth
-        page.route(
-            "**/*.{png,jpg,jpeg,gif,webp,svg,woff,woff2,ttf,eot}",
-            lambda r: r.abort()
-        )
+        for pg in iterator:
+            if not HAS_TQDM:
+                print(f"  → Page {pg}")
 
-        for cat_name, base_url in categories.items():
-            print(f"\n📦 Category: {cat_name}")
+            data = fetch_page(session, base_url, pg)
 
-            for pg in range(1, max_pages + 1):
-                url = f"{base_url}?page={pg}"
-                print(f"  → Page {pg}: {url}")
+            # Retry only retryable failures.
+            # NON_JSON is deterministic enough to skip retries.
+            for wait in (15, 30):
+                if data is not None:
+                    break
 
-                for attempt in range(2):
-                    try:
-                        page.goto(url, timeout=30000, wait_until="domcontentloaded")
-                        page.wait_for_selector(CARD_SEL, timeout=12000)
-                        page.wait_for_timeout(1500)
-                        break
-                    except PWTimeout:
-                        if attempt == 0:
-                            print("  ⚠ Timeout, retrying...")
-                            time.sleep(3)
-                        else:
-                            print("  ✗ Skipping page after 2 timeouts")
-                            continue
+                log(f"    ↻ Retrying in {wait}s...")
+                time.sleep(wait)
+                data = fetch_page(session, base_url, pg)
 
-                html = page.content()
-                page_products = parse_cards(html, cat_name)
-                all_products.extend(page_products)
-                print(f"  ✓ {len(page_products)} products (total: {len(all_products)})")
+            if data is NON_JSON:
+                log(f"  ✗ Skipping page {pg}: category URL does not expose JSON API")
+                failures.append({
+                    "url": base_url,
+                    "api_url": build_api_url(base_url, pg),
+                    "category": cat_name,
+                    "page": pg,
+                    "reason": "non_json_response",
+                })
+                save_failures(failures, failures_file)
+                continue
 
-                save_json(all_products, output_file)
+            if data is None:
+                log(f"  ✗ Skipping page {pg} after retry")
+                failures.append({
+                    "url": base_url,
+                    "api_url": build_api_url(base_url, pg),
+                    "category": cat_name,
+                    "page": pg,
+                    "reason": "request_failed",
+                })
+                save_failures(failures, failures_file)
+                continue
+
+            products = parse_items(data, cat_name)
+            all_products.extend(products)
+
+            dropped = save_json(all_products, output_file)
+
+            if products:
+                log(f"  ✓ {len(products)} products (total: {len(all_products)}, {dropped} dupes dropped)")
+            else:
+                log(f"  ⚠ 0 products found on page {pg}")
+
+            if pg != max_pages:
                 time.sleep(random.uniform(delay_min, delay_max))
 
-        browser.close()
+    save_json(all_products, output_file)
+    save_failures(failures, failures_file)
 
-    return all_products
-
-
-def save_json(products: list[dict], output_file: str = "daraz_products.json"):
-    with open(output_file, "w", encoding="utf-8") as f:
-        json.dump(products, f, ensure_ascii=False, indent=2)
+    return all_products, failures
 
 
-# ── Entry point ───────────────────────────────────────────────────────────────
+# ── Reporting ─────────────────────────────────────────────────────────────────
 
-def parse_args():
-    parser = argparse.ArgumentParser(
-        description="Daraz.com.bd Product Scraper",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=(
-            "Examples:\n"
-            "  py main.py                                 interactive category picker\n"
-            "  py main.py --all                           scrape all categories\n"
-            "  py main.py --categories smartphones laptops\n"
-            "  py main.py --max-pages 5 --output out.json\n"
-        )
-    )
+def print_field_coverage(products: list[dict]) -> None:
+    fields = [
+        "product_name",
+        "current_price",
+        "discount_pct",
+        "rating",
+        "review_count",
+        "brand",
+        "location",
+    ]
+
+    total = len(products)
+
+    print("\n📊 Field coverage:")
+
+    for field in fields:
+        filled = sum(1 for p in products if p.get(field) not in (None, "", []))
+        pct = round((filled / total) * 100) if total else 0
+        bars = round(pct / 5)
+        bar = "█" * bars + "░" * (20 - bars)
+
+        print(f"   {field:<20} {bar} {pct:>3}%  ({filled}/{total})")
+
+
+# ── CLI ───────────────────────────────────────────────────────────────────────
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Daraz.com.bd API-mode scraper")
+
     parser.add_argument(
-        "--categories", "-c",
+        "--categories",
         nargs="+",
-        metavar="CATEGORY",
-        help="One or more category names (skips interactive picker)."
+        help="Category names from categories.json, e.g. smartphones laptops panjabi",
     )
+
     parser.add_argument(
-        "--all", "-a",
+        "--all",
         action="store_true",
-        help="Scrape all categories without prompting."
+        help="Scrape all categories from categories.json",
     )
+
     parser.add_argument(
-        "--max-pages", "-p",
+        "--max-pages",
         type=int,
-        default=2,
-        metavar="N",
-        help="Number of pages to scrape per category (default: 2)."
+        default=None,
+        help="Pages per category",
     )
+
     parser.add_argument(
         "--delay-min",
         type=float,
-        default=2.5,
-        metavar="SECONDS",
-        help="Minimum delay between page requests in seconds (default: 2.5)."
+        default=1.5,
+        help="Minimum delay between successful page requests",
     )
+
     parser.add_argument(
         "--delay-max",
         type=float,
-        default=5.0,
-        metavar="SECONDS",
-        help="Maximum delay between page requests in seconds (default: 5.0)."
+        default=3.5,
+        help="Maximum delay between successful page requests",
     )
+
     parser.add_argument(
-        "--output", "-o",
+        "--output",
         default="daraz_products.json",
-        metavar="FILE",
-        help="Output JSON file path (default: daraz_products.json)."
+        help="Output JSON file",
     )
+
+    parser.add_argument(
+        "--failures-output",
+        default="failures.json",
+        help="Failures JSON file",
+    )
+
     return parser.parse_args()
 
 
-if __name__ == "__main__":
+def choose_categories(args: argparse.Namespace) -> dict:
+    if args.all:
+        return CATEGORIES
+
+    if args.categories:
+        selected = {}
+
+        for name in args.categories:
+            if name not in CATEGORIES:
+                available = ", ".join(CATEGORIES.keys())
+                raise SystemExit(
+                    f"Unknown category: {name}\n\n"
+                    f"Available categories:\n{available}"
+                )
+
+            selected[name] = CATEGORIES[name]
+
+        return selected
+
+    return interactive_pick_categories()
+
+
+def main() -> None:
     args = parse_args()
 
-    # ── Resolve categories ────────────────────────────────────────────────────
-    if args.all:
-        selected = CATEGORIES
+    if args.delay_min < 0 or args.delay_max < 0:
+        raise SystemExit("Delay values must be non-negative.")
 
-    elif args.categories:
-        lookup = {k.lower(): (k, v) for k, v in CATEGORIES.items()}
-        selected = {}
-        for name in args.categories:
-            match = lookup.get(name.lower())
-            if match:
-                selected[match[0]] = match[1]
-            else:
-                print(f"⚠ Unknown category '{name}' — skipping.")
-        if not selected:
-            print("✗ No valid categories selected. Exiting.")
-            raise SystemExit(1)
+    if args.delay_min > args.delay_max:
+        raise SystemExit("--delay-min cannot be greater than --delay-max.")
 
-    else:
-        # No flags — launch interactive picker
-        selected = interactive_pick_categories()
-        args.max_pages = interactive_pick_pages(default=args.max_pages)
+    categories = choose_categories(args)
+    max_pages = args.max_pages if args.max_pages is not None else interactive_pick_pages(default=3)
 
-    # ── Print run config ──────────────────────────────────────────────────────
-    print("\n🕷  Daraz Scraper")
-    print(f"   Categories  : {list(selected.keys())}")
-    print(f"   Pages/cat   : {args.max_pages}")
-    print(f"   Delay       : {args.delay_min}–{args.delay_max}s")
-    print(f"   Output      : {args.output}\n")
+    if max_pages < 1:
+        raise SystemExit("--max-pages must be at least 1.")
 
-    start = time.time()
-    products = scrape(
-        categories=selected,
-        max_pages=args.max_pages,
+    print("\n🕷  Daraz Scraper  (API mode — no browser needed)")
+    print(f"   Categories : {list(categories.keys())}")
+    print(f"   Pages/cat  : {max_pages}")
+    print(f"   Delay      : {args.delay_min}–{args.delay_max}s")
+    print(f"   Output     : {args.output}")
+    print()
+
+    started = time.time()
+
+    products, failures = scrape(
+        categories=categories,
+        max_pages=max_pages,
         delay_min=args.delay_min,
         delay_max=args.delay_max,
         output_file=args.output,
+        failures_file=args.failures_output,
     )
-    elapsed = round(time.time() - start, 1)
 
-    print(f"\n✅ Done in {elapsed}s — {len(products)} products → {args.output}")
+    unique_products, dropped = dedupe_products(products)
+    elapsed = time.time() - started
 
-    fields = ["product_name", "current_price", "discount_pct", "sold_count", "rating", "review_count"]
-    print("\n📊 Field coverage:")
-    for field in fields:
-        filled = sum(1 for p in products if p.get(field) is not None)
-        pct = round(filled / len(products) * 100) if products else 0
-        bar = "█" * (pct // 5) + "░" * (20 - pct // 5)
-        print(f"   {field:<20} {bar} {pct:3d}%  ({filled}/{len(products)})")
+    print(f"\n✅ Done in {elapsed:.1f}s")
+    print(f"   Products scraped : {len(unique_products)}")
+
+    if dropped:
+        print(f"   Dupes dropped    : {dropped}")
+
+    print(f"   Saved to         : {args.output}")
+
+    if failures:
+        print(f"   ⚠ {len(failures)} page(s) failed → {args.failures_output}")
+
+    print_field_coverage(unique_products)
+
+
+if __name__ == "__main__":
+    main()

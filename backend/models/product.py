@@ -6,7 +6,9 @@ from typing import TYPE_CHECKING, Optional
 if TYPE_CHECKING:
     from backend.models.shop import Shop
 
-from sqlalchemy import Boolean, Date, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
+from datetime import datetime
+
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -45,12 +47,17 @@ class Product(Base, UUIDPrimaryKey, FullTimestampMixin):
     category_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("categories.id", ondelete="SET NULL"))
     sku: Mapped[Optional[str]] = mapped_column(String(100))
     name: Mapped[str] = mapped_column(String(500), nullable=False)
+    name_bn: Mapped[Optional[str]] = mapped_column(String(500))
     description: Mapped[Optional[str]] = mapped_column(Text)
     description_bn: Mapped[Optional[str]] = mapped_column(Text)
+    brand: Mapped[Optional[str]] = mapped_column(String(200))
+    color: Mapped[Optional[str]] = mapped_column(String(100))
+    materials: Mapped[Optional[str]] = mapped_column(Text)
     category: Mapped[Optional[str]] = mapped_column(String(200))
     price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     previous_price: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
     cost_price: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    discount_percentage: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2))
     stock_qty: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
     expiry_date: Mapped[Optional[date]] = mapped_column(Date)
     shelf_life_days: Mapped[Optional[int]] = mapped_column(Integer)
@@ -60,7 +67,14 @@ class Product(Base, UUIDPrimaryKey, FullTimestampMixin):
     tags: Mapped[Optional[list[str]]] = mapped_column(ARRAY(String))
     view_count: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
     sales_count: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
+    recent_sales_7d: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
+    recent_sales_30d: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
+    review_count: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
+    rating: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2))
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true", nullable=False)
+    archived_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_price_changed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_stock_updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     shop: Mapped["Shop"] = relationship(back_populates="products")
     category_rel: Mapped[Optional["Category"]] = relationship(back_populates="products")

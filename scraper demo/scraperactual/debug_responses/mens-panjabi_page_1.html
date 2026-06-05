@@ -1,0 +1,900 @@
+
+
+
+<!DOCTYPE HTML>
+
+
+
+    
+<html><head><meta name="page-url" content="https://www.daraz.com.bd/wow/gcp/route/daraz/bd/upr/router?hybrid=1&data_prefetch=true&prefetch_replace=1&at_iframe=1&wh_pid=/lazada/channel/bd/common/error" ><script>window.gcpMarks = {};
+            window.gcpMarks.htmlStart = Date.now();</script><script>
+      (function () {
+        try {
+          if (location.href.indexOf('disable_localStorage_hook=true') >= 0) {
+            return;
+          }
+
+          if (window.localStorageHooked === true) {
+            return;
+          }
+          window.localStorageHooked = true;
+
+          // 判断是否显示调试日志
+          var showDebug = location.href.indexOf('show_debug=true') >= 0;
+          
+          // 调试日志函数
+          function debugLog() {
+            if (showDebug) {
+              console.log.apply(console, arguments);
+            }
+          }
+
+          var iosVersion = -1;
+          var userAgent = window.navigator.userAgent;
+          if (/iPad|iPhone|iPod/.test(userAgent)) {
+            var iosMatch = userAgent.match(/OS (\d+)_(\d+)_?(\d+)?/);
+            
+            if (iosMatch && iosMatch.length > 1) {
+              iosVersion = parseInt(iosMatch[1], 10);
+            }
+          }
+          if (iosVersion < 18) {
+            return;
+          }
+
+          debugLog('通过ua判断系统为ios26，开始劫持localStorage');
+          var localStorageData = {};
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i);
+            localStorageData[key] = localStorage.getItem(key);
+          }
+          window.gcpSetLocalStorageData = function(data) {
+            console.log('gcpSetLocalStorageData', data);
+            localStorageData = data || localStorageData;
+          };
+          debugLog('localStorageData', localStorageData);
+
+          var taskQueue = [];
+          function processTaskQueue() {
+            while (taskQueue.length > 0) {
+              var task = taskQueue.shift();
+              try {
+                if (task.type === 'setItem') {
+                  localStorage.setItemOriginal(task.key, task.value);
+                  debugLog(`处理任务${task.type}: ${task.key} = ${task.value}`);
+                } else if (task.type === 'removeItem') {
+                  localStorage.removeItemOriginal(task.key);
+                  debugLog(`处理任务${task.type}: ${task.key}`);
+                } else {
+                  debugLog(`处理任务unknown:${task}`);
+                }
+              } catch (error) {
+                console.warn(`处理任务时发生错误: ${task.type}, key: ${task.key}`, error);
+              }
+            }
+          }
+          setInterval(processTaskQueue, 500);
+
+          var originalSetItem = Storage.prototype.setItem;
+          Storage.prototype.setItem = function(key, value) {
+            debugLog(`劫持到数据setItem:${key} = ${value}`);
+            // 完善类型判断，localStorage 只能存储字符串
+            var storageValue;
+            if (value === null || value === undefined) {
+              storageValue = '';
+            } else if (typeof value === 'string') {
+              storageValue = value;
+            } else if (typeof value === 'object' || typeof value === 'number' || typeof value === 'boolean') {
+              storageValue = JSON.stringify(value);
+            } else {
+              // function, symbol 等类型转为字符串
+              storageValue = String(value);
+            }
+            localStorageData[key] = storageValue;
+            taskQueue.push({ type: 'setItem', key, value: storageValue });
+            return;
+          };
+          Storage.prototype.setItemOriginal = function(key, value) {
+            return originalSetItem.call(this, key, value);
+          };
+
+          var originalGetItem = Storage.prototype.getItem;
+          Storage.prototype.getItem = function(key) {
+            var value = localStorageData.hasOwnProperty(key) ? localStorageData[key] : null;
+            debugLog(`劫持到数据getItem:${key} = ${value}`);
+            return value;
+          };
+          Storage.prototype.getItemOriginal = function(key) {
+            return originalGetItem.call(this, key);
+          };
+
+          var originalRemoveItem = Storage.prototype.removeItem;
+          Storage.prototype.removeItem = function(key) {
+            debugLog(`劫持到数据removeItem:${key}`);
+            delete localStorageData[key];
+            taskQueue.push({ type: 'removeItem', key });
+            return;
+          };
+          Storage.prototype.removeItemOriginal = function(key) {
+            return originalRemoveItem.call(this, key);
+          };
+        } catch (error) {
+          console.log('Error hook localStorage', error);
+        }
+      })();
+    </script>
+
+
+
+    
+
+<link href="//g.lazcdn.com/" rel="preconnect" importance="high"><link href="//lzd-img-global.slatic.net/" rel="preconnect" importance="high"><link href="//acs-m.daraz.com.bd" rel="preconnect"><link rel="preload" href="//g.lazcdn.com/res-d/alilog/mlog/aplus/202980191.js" as="script"><link rel="preload" crossorigin="anonymous" href="//g.lazcdn.com/g/woodpeckerx/itrace-next/??itrace-jserror.iife.js,itrace-interface.iife.js,itrace-perf.iife.js,itrace-flow.iife.js,itrace-blank.iife.js,itrace-resource.iife.js,itrace.iife.js" as="script"><link rel="preload" crossorigin="anonymous" href="https://g.lazcdn.com/res-o/lzdfe/lzd-h5-itrace/index-module.js" as="script"><link rel="preload" crossorigin="anonymous" href="//g.lazcdn.com/res-o/lzd_sec/LWSC/index.js" as="script">
+    <link rel="preload" href="//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Regular.woff2" as="font" crossorigin="anonymous">
+    <link rel="preload" href="//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Medium.woff2" as="font" crossorigin="anonymous">
+    <link rel="preload" href="//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Bold.woff2" as="font" crossorigin="anonymous">
+
+
+
+
+<meta charset="utf-8"><meta name="aplus-waiting" content="MAN"><meta name="aplus-vt-cfg" content="1"><meta name="aplus-version" content="202980191"><meta name="aplus-cpvdata" content="{&quot;daraz_web_version&quot;:&quot;2.0.0&quot;}"><meta name="aplus-exdata" content="{&quot;daraz_web_version&quot;:&quot;2.0.0&quot;}"><meta name="wpk-bid" content="t8h20ib5-k98ohdir"><meta name="wpk-ctrid" content="lzdgcpmp"><link rel="manifest" id="manifest-placeholder"><meta name="lzd-itrace-close-auto-monitor" content="selfDefineFSP,webVitals"><meta name="keywords" content=""><meta name="description" content=""><meta name="wh-pid" content="/lazada/channel/bd/common/error"><meta name="itrace-importing-rate" content="0.1"><title></title>
+
+
+
+    
+<link rel="shortcut icon" href="https://laz-img-cdn.alicdn.com/imgextra/i1/O1CN01V8uEDV1jdZ9U2wL90_!!6000000004571-73-tps-64-64.ico"><script>
+try {
+  function getURLParameters(search) {
+    var params = {};
+    search = search.substring(1);
+    var definitions = search.split('&');
+
+    definitions.forEach(function(val, key) {
+      var parts = val.split('=', 2);
+      params[parts[0]] = parts[1];
+    });
+
+    return params;
+  }
+
+  var pathname = window.location.pathname;
+  var search = window.location.search;
+  var params = getURLParameters(search);
+  var wh_pid = params['wh_pid'] || '';
+
+  if (pathname.includes('-mybiz') || (wh_pid && wh_pid.includes('-mybiz'))) {
+    var shortcutIcons = document.querySelectorAll('link[rel="shortcut icon"], link[rel="icon"]');
+    shortcutIcons.forEach(function(icon) {
+      icon.href = 'https://img.alicdn.com/imgextra/i2/O1CN01PYXBuM20gdTGNZBka_!!6000000006879-73-tps-64-63.ico';
+    });
+  }
+} catch(err) {
+  console.error(err);
+}
+</script><script>
+window.g_config = window.g_config || {};
+window.g_config.language = "en";
+window.g_config.regionID = "BD";
+</script>
+
+  
+  
+    
+    <style>
+      @font-face {
+        font-family: "NotoSans-Regular";
+        src:url('//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Regular.woff2') format('woff2');
+        font-display: fallback;
+      }
+      @font-face {
+        font-family: "NotoSans-Regular";
+        font-weight: 400;
+        src:url('//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Regular.woff2') format('woff2');
+        font-display: fallback;
+      }
+      @font-face {
+        font-family: "NotoSans-Regular";
+        font-weight: 500;
+        src:url('//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Medium.woff2') format('woff2');
+        font-display: fallback;
+      }
+      @font-face {
+        font-family: "NotoSans-Regular";
+        font-weight: 600;
+        src:url('//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Bold.woff2') format('woff2');
+        font-display: fallback;
+      }
+      @font-face {
+        font-family: "NotoSans-Regular";
+        font-weight: 700;
+        src:url('//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Bold.woff2') format('woff2');
+        font-display: fallback;
+      }
+      @font-face {
+        font-family: "NotoSans-SemiBold";
+        src:url('//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Medium.woff2') format('woff2');
+        font-display: fallback;
+      }
+      @font-face {
+        font-family: "NotoSans-SemiBold";
+        font-weight: 500;
+        src:url('//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Medium.woff2') format('woff2');
+        font-display: fallback;
+      }
+      @font-face {
+        font-family: "NotoSans-SemiBold";
+        font-weight: 600;
+        src:url('//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Bold.woff2') format('woff2');
+        font-display: fallback;
+      }
+      @font-face {
+        font-family: "NotoSans-SemiBold";
+        font-weight: 700;
+        src:url('//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Bold.woff2') format('woff2');
+        font-display: fallback;
+      }
+      @font-face {
+        font-family: "NotoSans-Bold";
+        src:url('//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Bold.woff2') format('woff2');
+        font-display: fallback;
+      }
+      @font-face {
+        font-family: "NotoSans-Bold";
+        font-weight: 700;
+        src:url('//g.lazcdn.com/g/lzd/assets/1.2.13/font/EuclidCircularA-Bold.woff2') format('woff2');
+        font-display: fallback;
+      }
+    </style>
+  
+
+
+
+<style>
+  *[style*=NotoSans-Regular i] {
+    font-family: NotoSans-Regular,-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Helvetica,Tahoma,Arial,"PingFang SC","Microsoft YaHei",sans-serif !important;
+    font-weight: 400;
+  }
+  *[style*=NotoSans-SemiBold i] {
+    font-family: NotoSans-SemiBold,-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Helvetica,Tahoma,Arial,"PingFang SC","Microsoft YaHei",sans-serif !important;
+    font-weight: 500;
+  }
+  *[style*=NotoSans-Bold i] {
+    font-family: NotoSans-Bold,-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Helvetica,Tahoma,Arial,"PingFang SC","Microsoft YaHei",sans-serif !important;
+    font-weight: 700;
+  }
+</style>
+
+
+<style>
+  *[style*=NotoSans-SemiBold i], *[style*=NotoSans-Bold i] {
+    letter-spacing: -0.5px;
+  }
+</style>
+<style>*{margin:0;padding:0}a{text-decoration:none}button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=checkbox],[type=radio],legend{box-sizing:border-box;padding:0}a,a:hover{text-decoration:none}a,html{-webkit-tap-highlight-color:transparent}body{font-family:NotoSans-Regular,-apple-system,BlinkMacSystemFont,Roboto,Helvetica Neue,Helvetica,Tahoma,Arial,PingFang SC,Microsoft YaHei,sans-serif!important;margin:0}details,main{display:block}h1{font-size:2em;margin:.67em 0}hr{box-sizing:content-box;height:0}code,kbd,pre,samp{font-family:NotoSans-Regular;font-size:1em}a{background-color:transparent}abbr[title]{border-bottom:none;text-decoration:underline;-webkit-text-decoration:underline dotted;text-decoration:underline dotted}b,strong{font-weight:bolder}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative}sub{bottom:-.25em}sup{top:-.5em}img{border-style:none}button,input,optgroup,select,textarea{font-family:inherit;font-size:100%;margin:0}button,select{text-transform:none}[type=button],[type=reset],[type=submit],button{-webkit-appearance:button}[type=button]::-moz-focus-inner,[type=reset]::-moz-focus-inner,[type=submit]::-moz-focus-inner,button::-moz-focus-inner{border-style:none;padding:0}[type=button]:-moz-focusring,[type=reset]:-moz-focusring,[type=submit]:-moz-focusring,button:-moz-focusring{outline:1px dotted ButtonText}fieldset{padding:.35em .75em .625em}legend{color:inherit;display:table;max-width:100%;white-space:normal}textarea{overflow:auto}[type=number]::-webkit-inner-spin-button,[type=number]::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}[type=search]::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}[hidden],template{display:none}table{border-collapse:separate;border-spacing:0}caption,td,th{text-align:left;font-weight:400}table,td,th{vertical-align:middle}blockquote:after,blockquote:before,q:after,q:before{content:""}blockquote,q{quotes:"" ""}a img{border:none}html{font-family:NotoSans-Regular,-apple-system,BlinkMacSystemFont,Roboto,Helvetica Neue,Helvetica,Tahoma,Arial,PingFang SC,Microsoft YaHei,sans-serif;font-weight:400;font-size:100%;line-height:1.15}.lzd-font-thin{font-weight:300}.lzd-font-normal{font-weight:400}.lzd-font-bold{font-weight:500}.lzd-font-bolder{font-weight:600}.lzd-font-small{font-size:12px}.lzd-font-normal{font-size:14px}.lzd-font-large{font-size:16px}.lzd-font-larger{font-size:18px}.lzd-theme-color{color:#ff330c}.lzd-text-overflow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lzd-base-mask{position:absolute;top:0;bottom:0;left:0;right:0;width:100%;height:100%;background:rgba(0,0,0,.03)}.lzd-base-center{display:flex;align-items:center;justify-content:center}.lzd-icon-navigation-arrow:hover{background:rgba(0,0,0,.15)!important}.laz-icon-navigation-hover:hover{color:#fe4960!important}.lzd-voucher-arrow:hover{background:rgba(0,0,0,.3)!important}.lzd-two-line-ellipsis{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.lzd-item-hover-mask:hover{opacity:1!important}.product-list .product-row:last-child{margin-bottom:0!important}.elevator-tab-item:hover{background-image:linear-gradient(136deg,#ff933f,#f93782 67%,#f93782)!important}.elevator-tab-item span:hover{color:#fff!important}.lzd-rwb-bottom-bar-placeholder{height:52px}@media only screen and (device-width:375px) and (device-height:812px),screen and (device-width:414px) and (device-height:896px){.lzdrwb-navigation-base{padding-bottom:17px}.lzd-rwb-bottom-bar-placeholder{height:69px}}.rax-view-v2{box-sizing:border-box;display:flex;flex-direction:column;flex-shrink:0;align-content:flex-start;border:0 solid #000;margin:0;padding:0;min-width:0}.circle{display:block;width:46px;height:46px;margin:5px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}.circle-loading{width:100%;height:100%;position:absolute;border-radius:50%;transition:-webkit-clip-path .2s;transition:clip-path .2s;transition:clip-path .2s,-webkit-clip-path .2s;background:conic-gradient(#fff,50%,#f06);--mask:radial-gradient(closest-side,transparent 88.5%,#000 0);-webkit-mask-image:var(--mask);mask-image:var(--mask);animation:spin 1s linear infinite}.circle img{display:block;width:100%;height:100%}.lzd-gcp-load-more-wrapper{width:100vw;height:52px}.lzd-gcp-load-more-circle,.lzd-gcp-load-more-wrapper{display:flex;justify-content:center;align-items:center}.lzd-gcp-load-more-circle{background-color:#fff;height:40px;width:40px;border-radius:50%;position:relative}.lzd-gcp-load-more-circle-ext{width:95%;height:95%;position:absolute;background-color:hsla(0,0%,100%,0);border-radius:50%;z-index:1}.lzd-gcp-load-more-circle-loading{width:90%;height:90%;position:absolute;border-radius:50%;transition:-webkit-clip-path .2s;transition:clip-path .2s;transition:clip-path .2s,-webkit-clip-path .2s;background:conic-gradient(#fff,60%,#f06);animation:spin 1s linear infinite;will-change:transform}.lzd-gcp-load-more-wrapper img{width:80%;height:80%;background-color:#fff;border-radius:50%;position:relative}@keyframes spin{0%{transform:rotate(0deg)}to{transform:rotate(1turn)}}.__hide_scrollbar__::-webkit-scrollbar{display:none}.gcp-loading-wrapper{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;justify-content:center;align-items:center;width:51px;height:51px;background-color:#fff;border-radius:100%;z-index:999}.gcp-loading-daraz-icon{width:46px;height:46px}.gcp-loading-daraz-icon .st0{fill:#f57224}.gcp-loading-daraz-icon .st1{fill:url(#lzd-loader-spinner_1_)}.gcp-loading-daraz-icon .st2{-webkit-clip-path:url(#SVGID_2_);clip-path:url(#SVGID_2_)}.gcp-loading-daraz-icon .st3{-webkit-clip-path:url(#SVGID_4_);clip-path:url(#SVGID_4_);fill:#fff}.gcp-loading-daraz-icon .st4{-webkit-clip-path:url(#SVGID_6_);clip-path:url(#SVGID_6_)}.gcp-loading-daraz-icon .st5{-webkit-clip-path:url(#SVGID_8_);clip-path:url(#SVGID_8_);fill:#fff}.gcp-loading-daraz-icon .st6{fill:#fff}.gcp-loading-daraz-icon .loading-circle-daraz_normal{animation:spinner-rotate-daraz 1s ease-in-out infinite;transform-origin:center}.gcp-loading-daraz-icon .loading-circle-daraz,.gcp-loading-daraz-mybiz-icon .loading-circle-daraz-mybiz{animation:spinner-rotate-daraz .6s linear infinite;transform-origin:center center;transform-box:fill-box}@keyframes spinner-rotate-daraz{0%{transform:rotate(0)}to{transform:rotate(1turn)}}.rax-scrollview-vertical{display:flex;flex-direction:column}.rax-scrollview-horizontal{display:flex;flex-direction:row}.rax-scrollview-content-container-horizontal{flex-direction:column;flex-direction:row}.rax-scrollview-content-container-horizontal,.rax-scrollview-webcontainer{align-content:flex-start;border:0 solid #000;box-sizing:border-box;display:flex;flex-shrink:0;margin:0;min-width:0;padding:0}.rax-scrollview-webcontainer{display:block;flex-direction:column}</style><style id="css-container"></style><script>window.gcpMarks.styleLoaded = Date.now();</script></head><body class="gcp-daraz-page">
+
+
+
+    
+<script>
+try {
+  var isPrehot = window.location.href.indexOf('lzd_open_type=pre_hot') >= 0;
+  if (!isPrehot) {
+    function getURLParameters(search) {
+      var params = {};
+      search = search.substring(1); // remove the ?
+      var definitions = search.split('&');
+  
+      definitions.forEach(function(val, key) {
+        var parts = val.split('=', 2);
+        params[parts[0]] = parts[1];
+      });
+  
+      return params;
+    }
+    
+    var pathname = window.location.pathname;
+    var search = window.location.search;
+    var params = getURLParameters(search);
+    var wh_pid = params['wh_pid'] || '';
+    
+    if (pathname.includes('-mybiz') || (wh_pid && wh_pid.includes('-mybiz'))) {
+      var body = document.querySelector('body');
+      var bodyClass = body.className || '';
+      body.className = bodyClass.replace('gcp-daraz-page', 'gcp-daraz-mybiz-page');
+    }
+  }
+} catch (e) {
+  console.error(e);
+}
+</script><script>
+try {
+  var hidePCNavbar = window.location.search.indexOf('?lzd_pc_navbar_hidden=true') >= 0 || window.location.search.indexOf('&lzd_pc_navbar_hidden=true') >= 0;
+  if(hidePCNavbar) {
+      var autoShowStyleNode = document.createElement('style');
+      autoShowStyleNode.innerHTML = "#J_LzdSiteNav{ display: none } .desktop-footer{ display: none } #New_LzdSiteNav{ display: none } .new-desktop-footer{ display: none }";
+      document.head.appendChild(autoShowStyleNode);
+  }
+} catch (e) {
+  console.warn('[hide-pc-title-error]', e.message);
+}
+</script>
+        
+        
+        
+          
+  
+
+  
+  
+
+  
+
+  
+    
+  
+
+  
+    
+    
+    
+  
+
+  
+  
+
+  
+  
+
+  
+  
+
+  
+  
+
+  
+    
+      
+    
+  
+	
+  
+
+  
+  
+  
+	<script>
+    window.g_config = window.g_config || {};
+    window.g_config.wh_project = "daraz";
+    window.g_config.pageType = "default";
+    window.g_config.channel = "default";
+    window.g_config.language = "en";
+    window.g_config.regionID = "BD";
+    window.g_config.channelEnv = "product";
+    window.g_config.showPcSearchboxHotWords = false;
+    window.g_config.newPcHeadFoot = true;
+  </script><link rel="stylesheet" type="text/css" href="//g.lazcdn.com/g/psolution/lzd-head-foot/1.4.5/css/615.css"/><link rel="stylesheet" type="text/css" href="//g.lazcdn.com/g/psolution/lzd-head-foot/1.4.5/css/p_index-index.css"/>
+
+    <script>
+      console.log('[header debug data]:', 'header start');
+    </script>
+    <script>
+    (function() {
+      try {
+        if (window.aplusPageIdSetComplete || /AliApp/i.test(navigator.userAgent)) {
+          return;
+        }
+
+        var get_cookie = function (sName) {
+          var sRE = '(?:; )?' + sName + '=([^;]*);?';
+          var oRE = new RegExp(sRE);
+          if (oRE.test(document.cookie)) {
+          var str = decodeURIComponent(RegExp['$1']) || '';
+          if (str.trim().length > 0) {
+            return str;
+          } else {
+            return '-';
+          }
+          } else {
+            return '-';
+          }
+        };
+        var getRand = function () {
+          var page_id = get_cookie('cna') || '001';
+          page_id = page_id.toLowerCase().replace(/[^a-zd]/g, '');
+          page_id = page_id.substring(0, 16);
+          var d = (new Date()).getTime();
+          var randend = [
+            page_id,
+            d.toString(16)
+          ].join('');
+
+          for (var i = 1; i < 10; i++) {
+            var _r = parseInt(Math.round(Math.random() * 10000000000), 10).toString(16);
+            randend += _r;
+          }
+          randend = randend.substr(0, 42);
+          return randend;
+        };
+        var pageid = getRand();
+        var aq = (window.aplus_queue || (window.aplus_queue = []));
+        aq.push({
+          'action':'aplus.appendMetaInfo',
+          'arguments':['aplus-cpvdata', {"pageid":pageid}]
+        });
+        aq.push({
+          'action':'aplus.appendMetaInfo',
+          'arguments':['aplus-exdata',{"st_page_id":pageid}]
+        });
+        // 兼容老版本aplus
+        var gq = (window.goldlog_queue || (window.goldlog_queue = []));
+        gq.push({
+          'action':'goldlog.appendMetaInfo',
+          'arguments':['aplus-cpvdata', {"pageid":pageid}]
+        });
+        gq.push({
+          'action':'goldlog.appendMetaInfo',
+          'arguments':['aplus-exdata',{"st_page_id":pageid}]
+        });
+        window.aplusPageIdSetComplete = true;
+      } catch(err) {
+        console.error(err);
+      }
+    })();
+    </script>
+    
+		
+
+		
+			
+		
+
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+		
+
+		
+
+		
+
+		
+
+		
+		
+		
+
+	<div id="New_LzdSiteNav" class="site-nav J_NavScroll"><div id="topActionHeaderWrapper" class="lzd-header" data-spm="header" data-tag="links"><div id="topActionHeader" class="lzd-header-content-wrap J_NavScroll"><div class="lzd-header-content daraz-pc-theme-style"><div class="lzd-links-bar daraz-pc-theme-style" id="topActionLinks"><div class="links-list header-content BD en">
+		
+		
+	
+    
+      
+        <div class="top-links-item white" id="topActionDownload" data-spm-click="gostr=/lzdpub.header.tbar;locaid=app_download">
+          <span>Save More on App</span>
+          <div class="lzd-download-popup top-popup-wrap" id="lzdDownloadPopup">
+            <div class="top-popup-content lzd-download-content">
+              <div class="get-the-app-scope">
+                <div class="get-the-app">
+                  <div class="get-the-app-title">Download the App</div>
+
+                  <div class="get-the-app-promotion">
+                    
+                      <div class="get-the-app-lazada-qr-wrap">
+                        <img class="get-the-app-lazada-qr" src="https://gw.alicdn.com/imgextra/i1/O1CN01EJwZkh1TCWAEThhF0_!!6000000002346-0-tps-150-150.jpg" alt="">
+                      </div>
+                    
+
+                    <div class="promotion-text" >
+                      
+                      <a href="https://www.daraz.com.bd/mobile-apps/">
+                        <div class="get-the-app-download-text">
+                          
+                        </div>
+                      </a>
+                      
+                    </div>
+                  </div>
+
+                  
+                  <div class="app-stores">
+                    <a href="https://apps.apple.com/us/app/daraz-online-shopping-app/id978058048" class="store-link">
+                      <i class="app-apple"></i>
+                    </a>
+                    <a href="https://play.google.com/store/apps/details?id=com.daraz.android" class="store-link">
+                      <i class="app-google"></i>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      
+    
+	
+    
+      <div class="top-links-item" id="topActionSell">
+        <a class="white" href="https://sellercenter.daraz.com.bd/v2/seller/login"  data-spm-click="gostr=/lzdpub.header.tbar;locaid=sell_on">Become a Seller</a>
+      </div>
+    
+	
+   
+
+    
+      
+        <div class="top-links-item white" id="topActionCustomCare"  data-spm-click="gostr=/lzdpub.header.tbar;locaid=customer_care">
+          <span>Help &amp; Support</span>
+          <div class="lzd-customcare-popup top-popup-wrap">
+            <div class="top-popup-content l-customcare-content">
+              <ul class="care-list">
+                
+                  <li class="care-item">
+                    
+                      
+                        
+                        <a href="https://buyer-helpcenter.daraz.com.bd/s/page" class="care-item-anchor">
+                        
+                          <span class="care-icon help-center"></span>
+                          Help Center
+                        </a>
+                      
+                      
+                    
+                  </li>
+                
+                  <li class="care-item">
+                    
+                      
+                        
+                        <a href="https://ai.alimebot.daraz.com.bd/intl/index.htm?from=TwnJ1IESFu&amp;_lang=en-BD" class="care-item-anchor">
+                        
+                          <span class="care-icon chatbot"></span>
+                          Contact Customer Care
+                        </a>
+                      
+                      
+                    
+                  </li>
+                
+                  <li class="care-item">
+                    
+                      
+                        
+                        <a href="https://helpcenter.daraz.com.bd/page/knowledge?pageId=11&amp;category=1000001021" class="care-item-anchor">
+                        
+                          <span class="care-icon shipping-delivery"></span>
+                          Shipping &amp; Delivery
+                        </a>
+                      
+                      
+                    
+                  </li>
+                
+                  <li class="care-item">
+                    
+                      
+                        
+                        <a href="https://helpcenter.daraz.com.bd/page/knowledge?pageId=11&amp;category=1000001019" class="care-item-anchor">
+                        
+                          <span class="care-icon returns-refunds"></span>
+                          Order
+                        </a>
+                      
+                      
+                    
+                  </li>
+                
+                  <li class="care-item">
+                    
+                      
+                        
+                        <a href="https://helpcenter.daraz.com.bd/page/knowledge?pageId=11&amp;category=1000001020" class="care-item-anchor">
+                        
+                          <span class="care-icon order-payment"></span>
+                          Payment
+                        </a>
+                      
+                      
+                    
+                  </li>
+                
+                  <li class="care-item">
+                    
+                      
+                        
+                        <a href="https://www.daraz.com.bd/wow/i/bd/help-pages/how-to-return/" class="care-item-anchor">
+                        
+                          <span class="care-icon refund-money"></span>
+                          Returns &amp; Refunds
+                        </a>
+                      
+                      
+                    
+                  </li>
+                
+              </ul>
+            </div>
+          </div>
+
+        </div>
+      
+    
+	
+  
+	
+		<div class="top-links-item  white" id="anonLogin">
+			
+			
+			
+			<a class="white"  href="//member.daraz.com.bd/user/login" data-spm-click="gostr=/lzdpub.header.tbar;locaid=login">Login</a>
+		</div>
+	
+  <div class="top-links-item  white" id="anonSignup">
+    
+    
+    
+    <a class="white" href="https://member.daraz.com.bd/user/register" data-spm-click="gostr=/lzdpub.header.tbar;locaid=signup">Sign Up</a>
+  </div>
+	
+    <div class="top-links-item top-links-item-hidden" id="topActionUserAccont"  data-spm-click="gostr=/lzdpub.header.tbar;locaid=account">
+      <span id="myAccountTrigger" class="white top-links-item-text-limit"></span>
+
+      <div class="lzd-account-popup top-popup-wrap" id="lzdMyAccountPop">
+        <div class="top-popup-content lzd-account-content">
+          <ul class="account-list">
+            
+              <li class="account-item">
+                
+                
+                
+                  
+                  <a href="//member.daraz.com.bd/user/profile#/" class="account-item-anchor" id="account-popup-manage-account">
+                    <span class="account-icon test manage-account"></span>Manage My Account
+                  </a>
+                
+              </li>
+            
+              <li class="account-item">
+                
+                
+                
+                  <a href="//my.daraz.com.bd/customer/order/index/" class="account-item-anchor">
+                    <span class="account-icon test my-orders"></span>My Orders
+                  </a>
+                
+              </li>
+            
+              <li class="account-item">
+                
+                
+                
+                  <a href="//my.daraz.com.bd/wishlist/index" class="account-item-anchor">
+                    <span class="account-icon test wishlist"></span>My Wishlist &amp; Followed Stores
+                  </a>
+                
+              </li>
+            
+              <li class="account-item">
+                
+                
+                
+                  <a href="https://my.daraz.com.bd/customer/myReview/my-reviews" class="account-item-anchor">
+                    <span class="account-icon test my-reviews"></span>My Reviews
+                  </a>
+                
+              </li>
+            
+              <li class="account-item">
+                
+                
+                
+                  <a href="//my.daraz.com.bd/customer/returns/index?requestType=return" class="account-item-anchor">
+                    <span class="account-icon test returns"></span>My Returns &amp; Cancellations
+                  </a>
+                
+              </li>
+            
+              <li class="account-item">
+                
+                
+                
+                  
+                  <a href="//member.daraz.com.bd/user/logout" class="account-item-anchor" id="account-popup-logout">
+                    <span class="account-icon test logout"></span>Logout
+                  </a>
+                
+              </li>
+            
+          </ul>
+
+        </div>
+        </div>
+
+
+      </div>
+	
+  
+    <div class="top-links-item white" id="topActionSwitchLang" data-spm-click="gostr=/lzdpub.header.tbar;locaid=change_language">
+      <span>ভাষা</span>
+
+      
+      <div class="lzd-switch-popup top-popup-wrap" id="lzdSwitchPop">
+        <div class="top-popup-content lzd-switch-content">
+          
+            <div class="lzd-switch-item " data-lang="bn">
+              <span class="lzd-switch-icon-daraz lzd-switch-icon lzd-switch-icon-bn"></span>
+              BN / Bengali
+              
+            </div>
+          
+            <div class="lzd-switch-item currentSelected" data-lang="en">
+              <span class="lzd-switch-icon-daraz lzd-switch-icon lzd-switch-icon-en"></span>
+              EN / English
+              <div class="lzd-switch-checked"></div>
+            </div>
+          
+        </div>
+      </div>
+
+    </div>
+  
+	</div></div><div class="lzd-logo-bar default"><div class="logo-bar-content header-content">
+  
+    <div class="lzd-logo-content"><a href="https://www.daraz.com.bd/" data-spm="dhome"><img src="https://lzd-img-global.slatic.net/us/domino/3b870cb043c7f8a9741cbf66329e294e.png" alt="Online Shopping Daraz Logo" /></a></div>
+  
+	
+  <div class="lzd-nav-search"  data-spm="search">
+    <div id="button" data-spm-click="gostr=/lzdpub.header.search;locaid=d_go"></div>
+  </div>
+	
+  <div class="lzd-nav-cart">
+    
+    
+    <a href="https://cart.daraz.com.bd/cart" data-spm="dcart">
+      
+        <span class="cart-icon-daraz">
+          <svg width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M4.51345 5H1.33325V3H6.15306L7.21972 8.33333H30.5315L27.5012 25H8.51345L4.51345 5ZM7.61972 10.3333L10.1531 23H25.832L28.135 10.3333H7.61972Z" fill="white"/>
+          <path d="M11.9999 28C11.9999 28.7364 11.403 29.3333 10.6666 29.3333C9.93021 29.3333 9.33325 28.7364 9.33325 28C9.33325 27.2636 9.93021 26.6667 10.6666 26.6667C11.403 26.6667 11.9999 27.2636 11.9999 28Z" fill="white"/>
+          <path d="M25.3333 29.3333C26.0696 29.3333 26.6666 28.7364 26.6666 28C26.6666 27.2636 26.0696 26.6667 25.3333 26.6667C24.5969 26.6667 23.9999 27.2636 23.9999 28C23.9999 28.7364 24.5969 29.3333 25.3333 29.3333Z" fill="white"/>
+          </svg>
+        </span>
+      
+      <span class="cart-num daraz-pc-theme-style" id="topActionCartNumber"></span>
+    </a>
+  </div>
+	
+  <div class="lzd-header-banner" id="topActionLiveUpBanner">
+  
+  </div></div></div></div><div class="lzd-site-nav-menu lzd-site-nav-menu-active" data-config="{}"><div class="lzd-site-menu-nav-container"><div class="lzd-site-menu-nav-category">
+	<div class="lzd-site-menu-nav-category-label">
+		
+			<span class="lzd-site-menu-nav-category-text">Categories</span>
+		
+	</div>
+	</div>
+  <nav class="lzd-menu-labels" data-spm="menu">
+    
+    
+  </nav></div></div></div></div></div><script src="//g.lazcdn.com/g/mtb/lib-mtop/2.7.3/mtop.js"></script>
+	
+	<script src="https://g.lazcdn.com/g/lzd/assets/1.2.13/??react/16.8.0/react.production.min.js,react-dom/16.8.0/react-dom.production.min.js"></script><script src="//g.lazcdn.com/g/lzd/??polyfill/0.0.1/index.js"></script><script src="//g.lazcdn.com/g/lzd/assets/0.0.5/next/0.19.21/next.min.js"></script>
+    
+    
+    
+
+    
+	
+	
+	<script>
+		console.log('[header debug data]:', 'header end');
+	</script>
+	
+          
+        
+      <section id="content"><div class="mui-zebra-page" data-page-id="80330838" data-page-schema-version="b1cba593-b0a7-4a1f-956a-c935d76175eb"></div></section>
+
+
+
+    
+
+
+        
+      
+  
+  
+  
+  
+  
+  <script>
+(function() {
+  if (window.document.getElementById("beacon-aplus")) {
+    return;
+  }
+
+  with(document)with(body)with(insertBefore(createElement("script"),firstChild))setAttribute("exparams","cfgver=1.0&aplus",id="beacon-aplus",src="//g.lazcdn.com/res-d/alilog/mlog/aplus/202980191.js");
+})();
+</script><script>
+(function() {
+  var isDebug = window.location.href.includes('debug=true') || window.location.href.includes('wh_query=devtool');
+  var itraceImportingRate = '0.1';
+  var rate = Number(itraceImportingRate) || 0.5;
+
+  var shouldImportItrace;
+  var itraceWhitelistRegex = /\/member\/|\/payment\/|\/trade\/|\/voucher\/|\/promotion\/|\/reverse\/|\/paylater\/|\/paylater-test\/|\/cashloan\/|\/cashloan-test\/|\/credit-seller\/|\/credit-seller-test\/|\/lazpay-page-module\/|\/lazpay-warchest\/|\/ewallet-h5\/|\/lazpay-warchest\/|\/dg-fe\//;
+  var getUrlParam = function(name) {
+    var reg = new RegExp(`(^|&)${name}=([^&]*)(&|$)`);
+    var r = window.location.search.substr(1).match(reg);
+    if (r != null) {
+        return decodeURIComponent(r[2]);
+    }
+    return null;
+  }
+  window.gcpIsPageMustImportItrace = function() {
+    var whPid = getUrlParam('wh_pid');
+    return !!(whPid && itraceWhitelistRegex.test(whPid));
+  }
+  if (window.gcpIsPageMustImportItrace()) {
+    shouldImportItrace = true;
+  } else {
+    shouldImportItrace = window.location.href.includes('use_itrace_force=true') || Math.random() < rate;
+  }
+  
+  // 对强制加载itrace的页面进行单项采样
+  var reportAnywayResult = ((Date.now() % 100) < (rate * 100));
+  window.__gcpWpkSampleReport = function() {
+    if (!window.__wpk) {
+      return;
+    }
+    if (window.gcpIsPageMustImportItrace() && !reportAnywayResult) {
+      return;
+    }
+    window.__wpk.report(...arguments);
+  }
+
+  isDebug && console.log("[itrace-import-sampling] rate: " + rate + ", result: " + shouldImportItrace);
+  window.gcpIsDebug = isDebug;
+  window.gcpShouldImportItrace = shouldImportItrace;
+
+
+  // 初始化itrace
+  
+        
+        
+        
+          !function(e){"function"==typeof define&&define.amd?define(e):e()}(function(){"use strict";var e;!function(){var e="",o=document.head.querySelector('meta[name="itrace-bid"]')||document.head.querySelector('meta[name="wpk-pid"]')||document.head.querySelector('meta[name="wpk-bid"]');o&&o.getAttribute("content")&&(e=o.getAttribute("content"));var i=1,n=document.head.querySelector('meta[name="wpk-sampleRate"]');n&&n.getAttribute("content")&&(i=Number(n.getAttribute("content")));var r=window.gcpIsPageMustImportItrace&&window.gcpIsPageMustImportItrace(),t={id:"perf",collectResTiming:!0,maxLoadTiming:5e3};window.lazada_itrace_config&&(t=Object.assign(t,window.lazada_itrace_config.perfPlugin)),window.isTrace2=!0,window.__itrace_conf={bid:e,debug:!1,cluster:"intl",sampleRate:i,beforeSend:function(e){if(e&&3===e.category){var o=Date.now()%100,i=r?1:10;if(o>=i)return console.log("[lzd-itrace-solution] report is filtered","category:",e.category,"lastTwoDigits:",o,"threshold:",i),!1;console.log("[lzd-itrace-solution]report is passed","category:",e.category,"lastTwoDigits:",o,"threshold:",i)}return e},plugins:["flow","resource","jserror",{id:"blank",maxDepth:10,rootDom:function(){return document.getElementById("container")||document.getElementById("root")||document.body}},{id:"interface",enableXHR:!1,enableFetch:!1},t]}}(),e=["report","reportError","reportJSError","reportApi","reportApiError","reportBlankPage","reportPerf","reportFlow","setConfig"],window.__wpk={},e.forEach(function(e){window.__wpk[e]=function(){}}),e.forEach(function(e){Object.defineProperty(window.__wpk,e,{get:function(){return function(){window.__iTraceLogQueue||(window.__iTraceLogQueue=[]),"reportError"===e&&(e="reportJSError"),"reportApiError"===e&&(e="reportApi");var o=[e].concat(Array.prototype.slice.call(arguments));window.__iTraceLogQueue.push(o)}}})}),window.onerror=function(e,o,i,n,r){!window.__wpk.ready&&r&&window.__wpk.reportJSError(r,{stack:(r.stack||"").toString(),w_msg:e,w_file:o,w_line:i,w_col:n})},window.iLogger={},["iLoggerInit","iLoggerMtopPluginInit","iLoggerReportApi","iLoggerSelfDefineFSP","iLoggerIntegrate"].forEach(function(e){window.iLogger[e]=function(){if(window.iLogger.isReady&&"function"==typeof window.iLogger[e])window.iLogger[e].apply(null,arguments);else{window.__iTraceExpansionQueue||(window.__iTraceExpansionQueue=[]);var o=[e].concat(Array.prototype.slice.call(arguments));window.__iTraceExpansionQueue.push(o)}}}),function(){window.lzdiTraceLifeCircle={};var e={};["NativePrefetchEnd","FirstScreenRenderingStart","FirstScreenRenderingEnd","FSPStart","FSPEnd","FetchSSRDataStart","FetchSSRDataEnd","FetchFirstScreenDataStart","FetchFirstScreenDataEnd","PageRenderingEnd","lzdiTraceShareDidMountTime"].forEach(function(o){var i=function(){window.__iTraceLifeQueue||(window.__iTraceLifeQueue=[]);var e=[o].concat(Array.prototype.slice.call(arguments));window.__iTraceLifeQueue.push(e)};window.lzdiTraceLifeCircle[o]=i,e[o]=i}),window.clearTraceLifeQueue=function(){if(window.__iTraceLifeQueue){for(var o=window.__iTraceLifeQueue,i=0;i<o.length;i++){var n=o[i]||[],r=n.shift&&n.shift();window.lzdiTraceLifeCircle&&"function"==typeof window.lzdiTraceLifeCircle[r]&&e[r]!==window.lzdiTraceLifeCircle[r]&&window.lzdiTraceLifeCircle[r].apply(null,n)}window.__iTraceLifeQueue=[]}};var o=navigator.userAgent||"",i=/iPad|iPhone|iPod/.test(o)?"pagehide":"beforeunload";window.addEventListener(i,function(){window.clearTraceLifeQueue()})}(),function(){window.addEventListener("oniLoggerMtopPluginInit",function(e){o(e.detail)},!1);var e=!(window.lib&&window.lib.mtop);window.lib||(window.lib={}),e&&(e=!1,Object.defineProperty(window.lib,"mtop",{get:function(){return window.__lzdlib_mtop__},set:function(e){window.__lzdlib_mtop__=e,Object.defineProperty(window.lib.mtop,"middlewares",{get:function(){return window.__lzdlib_mtop_middlewares__},set:function(e){var o=new CustomEvent("oniLoggerMtopPluginInit",{detail:{}});window.__lzdlib_mtop_middlewares__=e,window.dispatchEvent(o)},configurable:!0,enumerable:!0})},configurable:!0,enumerable:!0}));var o=function(){var e;window.isMtopMiddlewareReady||(window,(e=window.lib||(window.lib={}))&&e.mtop&&!e.mtop.ERROR?(window.__iTraceMtopQueue||(window.__iTraceMtopQueue=[]),e.mtop.middlewares.push(function(e){var o=this.params,i=this.options,n=i.querystring,r=parseInt((void 0===n?{}:n).t)||Date.now(),t=void 0;return performance&&"function"==typeof performance.now&&(t=Math.floor(performance.now())-Math.floor(window.preLoadTime||0)),e().then(function(){var e=(i.results[0]||{}).stat,n=(void 0===e?{}:e).oneWayTime||Date.now()-r,a={params:o,options:i,spent:n,performanceNow:t};window.iLogger&&window.iLogger.mtopReport?window.iLogger.mtopReport(a):window.__iTraceMtopQueue.push(a)})}),window.isMtopMiddlewareReady=!0,console.log("[lzd-h5-itrace] add mtop middlewares success")):console.warn("[lzd-h5-itrace] Mtop 没有初始化，无法添加 Mtop Itrace 监控插件！请参考 Mtop 文档 http://gitlab.alibaba-inc.com/mtb/lib-mtop ",e))}}(),window.__itraceBundleReady=function(){console.log("--- itrace sdk onload ---"),window.__wpk=window.__itrace,window.__wpk.reportError=window.__wpk.reportJSError,window.__wpk.reportApiError=window.__wpk.reportApi,window.__wpk.setReady(),"function"==typeof window.onWpkReady&&window.onWpkReady()},window.__itraceExpansionReady=function(){console.log("--- itrace expansion onload ---");var e=window.__iTraceExpansionQueue||[];window.iLogger.isReady=!0,window.lzdFspTrackerPlugin&&(window.iLogger.fspTracker=window.lzdFspTrackerPlugin);for(var o=0;o<e.length;o++){var i=e[o]||[],n=i.shift();"function"==typeof window.iLogger[n]&&window.iLogger[n].apply(null,i)}window.clearTraceLifeQueue(),"function"==typeof window.onTraceExpansionReady&&window.onTraceExpansionReady()}});
+
+          
+        
+      
+  if (shouldImportItrace) {
+    // import itrace libs
+    function loadItraceAsync(itraceUrl, cbName) {
+      if (!itraceUrl) {
+        return;
+      }
+      var bodyEl = document.getElementsByTagName('body')[0];
+      var script = document.createElement('script');
+      script.crossOrigin = 'anonymous';
+      script.src = itraceUrl;
+      if (cbName) {
+        script.onload = window[cbName];
+      }
+      bodyEl.appendChild(script);
+    }
+    loadItraceAsync("//g.lazcdn.com/g/woodpeckerx/itrace-next/??itrace-jserror.iife.js,itrace-interface.iife.js,itrace-perf.iife.js,itrace-flow.iife.js,itrace-blank.iife.js,itrace-resource.iife.js,itrace.iife.js", "__itraceBundleReady");
+    loadItraceAsync("https://g.lazcdn.com/res-o/lzdfe/lzd-h5-itrace/index-module.js", "__itraceExpansionReady");
+  }
+})();
+</script><script>window.g_config = window.g_config || {};window.g_config.seed = window.g_config.seed || {"packages":{"@ali/pnpm-react@18":{"debug":true,"ignorePackageNameInUri":true,"version":"18.2.0","path":"//g.alicdn.com/code/npm/@ali/pnpm-react/18.2.0/","group":"tm","name":"@ali/pnpm-react@18","base":"//g.alicdn.com/code/npm/@ali/pnpm-react/18.2.0/"},"@ali/pnpm-react-dom@18":{"debug":true,"ignorePackageNameInUri":true,"version":"18.2.1","path":"//g.alicdn.com/code/npm/@ali/pnpm-react-dom/18.2.1/","group":"tm","name":"@ali/pnpm-react-dom@18","base":"//g.alicdn.com/code/npm/@ali/pnpm-react-dom/18.2.1/"},"@ali/gcom-lang-i18n":{"debug":true,"ignorePackageNameInUri":true,"version":"1.0.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lang-i18n/1.0.0/","group":"tm"},"@ali/lzdrwb-error-notice":{"debug":true,"ignorePackageNameInUri":true,"version":"0.0.6","path":"//g.alicdn.com/code/npm/@ali/lzdrwb-error-notice/0.0.6/","group":"tm","kangaroo":{"ssrEnabled":true}},"@ali/flute-i18n":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/flute-i18n/3.0.1/","version":"3.0.1"},"@ali/gcom-gcp-rax-link":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-gcp-rax-link/1.0.0/","version":"1.0.0"},"@ali/gcom-gcp-rax-text":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-gcp-rax-text/1.2.1/","version":"1.2.1"},"@ali/gcom-gcp-rax-view":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-gcp-rax-view/1.0.0/","version":"1.0.0"},"@ali/gcom-jsonp":{"debug":true,"ignorePackageNameInUri":true,"version":"1.3.0","path":"//g.alicdn.com/code/npm/@ali/gcom-jsonp/1.3.0/","group":"tm","name":"@ali/gcom-jsonp","base":"//g.alicdn.com/code/npm/@ali/gcom-jsonp/1.3.0/"},"@ali/gcom-lzd-base-component-badge":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-base-component-badge/2.0.2/","version":"2.0.2"},"@ali/gcom-lzd-base-component-benefit-v2":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-base-component-benefit-v2/1.0.5/","version":"1.0.5"},"@ali/gcom-lzd-base-component-button":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-base-component-button/1.0.7/","version":"1.0.7"},"@ali/gcom-lzd-base-component-dynamic-wrapper-v2":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-base-component-dynamic-wrapper-v2/1.0.1/","version":"1.0.1"},"@ali/gcom-lzd-base-component-evaluation2":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-base-component-evaluation2/0.1.15/","version":"0.1.15"},"@ali/gcom-lzd-base-component-jfy-product-card":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-base-component-jfy-product-card/0.0.8/","version":"0.0.8"},"@ali/gcom-lzd-base-component-jfy-with-long-press":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-base-component-jfy-with-long-press/0.0.4/","version":"0.0.4"},"@ali/gcom-lzd-base-component-price2":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-base-component-price2/0.1.7/","version":"0.1.7"},"@ali/gcom-lzd-base-component-product-image-v2":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-base-component-product-image-v2/1.0.10/","version":"1.0.10"},"@ali/gcom-lzd-base-component-title":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-base-component-title/0.0.2/","version":"0.0.2"},"@ali/gcom-lzd-base-component-title-bar":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-base-component-title-bar/2.0.2/","version":"2.0.2"},"@ali/gcom-lzd-base-component-toolkit":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-base-component-toolkit/0.0.2/","version":"0.0.2"},"@ali/gcom-lzd-common-info":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"modSpec":"1.0","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-common-info/1.0.0/","version":"1.0.0"},"@ali/gcom-lzd-cookie":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-cookie/1.7.0/","version":"1.7.0","name":"@ali/gcom-lzd-cookie","base":"//g.alicdn.com/code/npm/@ali/gcom-lzd-cookie/1.7.0/"},"@ali/gcom-lzd-device":{"debug":true,"ignorePackageNameInUri":true,"version":"0.0.1","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-device/0.0.1/","group":"tm","name":"@ali/gcom-lzd-device","base":"//g.alicdn.com/code/npm/@ali/gcom-lzd-device/0.0.1/"},"@ali/gcom-lzd-env":{"debug":true,"group":"tm","ignorePackageNameInUri":true,"path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-env/1.5.0/","version":"1.5.0","name":"@ali/gcom-lzd-env","base":"//g.alicdn.com/code/npm/@ali/gcom-lzd-env/1.5.0/"},"@ali/gcom-lzd-mtop":{"debug":true,"ignorePackageNameInUri":true,"version":"1.2.15","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-mtop/1.2.15/","group":"tm","name":"@ali/gcom-lzd-mtop","base":"//g.alicdn.com/code/npm/@ali/gcom-lzd-mtop/1.2.15/"},"@ali/gcom-lzd-push":{"debug":true,"ignorePackageNameInUri":true,"version":"0.0.16","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-push/0.0.16/","group":"tm","name":"@ali/gcom-lzd-push","base":"//g.alicdn.com/code/npm/@ali/gcom-lzd-push/0.0.16/"},"@ali/gcom-lzd-qs":{"debug":true,"ignorePackageNameInUri":true,"version":"1.3.4","path":"//g.alicdn.com/code/npm/@ali/gcom-lzd-qs/1.3.4/","group":"tm","name":"@ali/gcom-lzd-qs","base":"//g.alicdn.com/code/npm/@ali/gcom-lzd-qs/1.3.4/"},"@ali/gcom-lzd-rax-view":{"debug":true,"group":"tm","ignorePackage

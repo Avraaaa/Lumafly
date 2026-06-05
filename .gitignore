@@ -226,3 +226,5 @@ claude.md
 test.csv
 luxe-retail/*
 luxe-retail/
+.vercel
+.env*

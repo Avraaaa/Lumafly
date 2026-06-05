@@ -16,19 +16,40 @@ import { toast } from "sonner";
 
 const productSchema = z.object({
   name: z.string().min(1).max(500),
+  name_bn: z.string().max(500).optional().or(z.literal("")),
   sku: z.string().max(100).optional().or(z.literal("")),
   description: z.string().optional().or(z.literal("")),
   description_bn: z.string().optional().or(z.literal("")),
+  brand: z.string().max(200).optional().or(z.literal("")),
+  color: z.string().max(100).optional().or(z.literal("")),
+  materials: z.string().optional().or(z.literal("")),
   category_id: z.string().uuid().optional().or(z.literal("")),
   price: z.coerce.number().min(0),
   previous_price: z.coerce.number().min(0).optional().or(z.literal("")),
   cost_price: z.coerce.number().min(0).optional().or(z.literal("")),
   stock_qty: z.coerce.number().int().min(0).default(0),
+  sales_count: z.coerce.number().int().min(0).default(0),
+  recent_sales_7d: z.coerce.number().int().min(0).default(0),
+  recent_sales_30d: z.coerce.number().int().min(0).default(0),
+  review_count: z.coerce.number().int().min(0).default(0),
+  rating: z.coerce.number().min(0).max(5).optional().or(z.literal("")),
   weight: z.coerce.number().min(0).optional().or(z.literal("")),
   unit: z.string().max(20).optional().or(z.literal("")),
   shelf_life_days: z.coerce.number().int().min(0).optional().or(z.literal("")),
   expiry_date: z.string().optional().or(z.literal("")),
   is_active: z.boolean().default(true),
+}).superRefine((data, ctx) => {
+  if (
+    data.previous_price !== undefined &&
+    data.previous_price !== "" &&
+    data.previous_price < data.price
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Original price must be greater than or equal to current price",
+      path: ["previous_price"],
+    });
+  }
 });
 
 type ProductFormValues = z.input<typeof productSchema>;
@@ -46,14 +67,23 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
     resolver: zodResolver(productSchema),
     defaultValues: {
       name: initialData?.name || "",
+      name_bn: initialData?.name_bn || "",
       sku: initialData?.sku || "",
       description: initialData?.description || "",
       description_bn: initialData?.description_bn || "",
+      brand: initialData?.brand || "",
+      color: initialData?.color || "",
+      materials: initialData?.materials || "",
       category_id: initialData?.category_id || "",
       price: initialData?.price || 0,
       previous_price: initialData?.previous_price || "",
       cost_price: initialData?.cost_price || "",
       stock_qty: initialData?.stock_qty || 0,
+      sales_count: initialData?.sales_count || 0,
+      recent_sales_7d: initialData?.recent_sales_7d || 0,
+      recent_sales_30d: initialData?.recent_sales_30d || 0,
+      review_count: initialData?.review_count || 0,
+      rating: initialData?.rating ?? "",
       weight: initialData?.weight || "",
       unit: initialData?.unit || "",
       shelf_life_days: initialData?.shelf_life_days ?? "",
@@ -124,9 +154,14 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
       const payload = {
         ...data,
         sku: data.sku || undefined,
+        name_bn: data.name_bn || undefined,
+        brand: data.brand || undefined,
+        color: data.color || undefined,
+        materials: data.materials || undefined,
         category_id: data.category_id || undefined,
         previous_price: data.previous_price === "" ? undefined : data.previous_price,
         cost_price: data.cost_price === "" ? undefined : data.cost_price,
+        rating: data.rating === "" ? undefined : data.rating,
         weight: data.weight === "" ? undefined : data.weight,
         shelf_life_days: data.shelf_life_days === "" ? undefined : data.shelf_life_days,
         expiry_date: data.expiry_date || undefined,
@@ -158,9 +193,24 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
           {form.formState.errors.name && <p className="text-sm text-red-500">{t("validationNameRequired")}</p>}
         </div>
 
+        <div className="space-y-2 col-span-2">
+          <Label htmlFor="name_bn">{t("fieldNameBn")}</Label>
+          <Input id="name_bn" {...form.register("name_bn")} />
+        </div>
+
         <div className="space-y-2">
           <Label htmlFor="sku">{t("fieldSku")}</Label>
           <Input id="sku" {...form.register("sku")} />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="brand">{t("fieldBrand")}</Label>
+          <Input id="brand" {...form.register("brand")} />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="color">{t("fieldColor")}</Label>
+          <Input id="color" {...form.register("color")} />
         </div>
 
         <div className="space-y-2">
@@ -196,6 +246,7 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
         <div className="space-y-2">
           <Label htmlFor="previous_price">{t("fieldPreviousPrice")}</Label>
           <Input id="previous_price" type="number" step="0.01" {...form.register("previous_price")} />
+          {form.formState.errors.previous_price && <p className="text-sm text-red-500">{t("validationOriginalPrice")}</p>}
         </div>
 
         <div className="space-y-2">
@@ -211,6 +262,37 @@ export function ProductForm({ initialData }: { initialData?: Product }) {
         <div className="space-y-2 col-span-2">
           <Label htmlFor="description_bn">{t("fieldDescriptionBn")}</Label>
           <Input id="description_bn" {...form.register("description_bn")} />
+        </div>
+
+        <div className="space-y-2 col-span-2">
+          <Label htmlFor="materials">{t("fieldMaterials")}</Label>
+          <Input id="materials" {...form.register("materials")} />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="sales_count">{t("fieldSoldCount")}</Label>
+          <Input id="sales_count" type="number" {...form.register("sales_count")} />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="recent_sales_7d">{t("fieldRecentSales7d")}</Label>
+          <Input id="recent_sales_7d" type="number" {...form.register("recent_sales_7d")} />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="recent_sales_30d">{t("fieldRecentSales30d")}</Label>
+          <Input id="recent_sales_30d" type="number" {...form.register("recent_sales_30d")} />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="review_count">{t("fieldReviewCount")}</Label>
+          <Input id="review_count" type="number" {...form.register("review_count")} />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="rating">{t("fieldRating")}</Label>
+          <Input id="rating" type="number" step="0.1" {...form.register("rating")} />
+          {form.formState.errors.rating && <p className="text-sm text-red-500">{t("validationRating")}</p>}
         </div>
 
         <div className="space-y-2">

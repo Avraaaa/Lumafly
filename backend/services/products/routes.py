@@ -28,8 +28,16 @@ from backend.services.products.schemas import (
     ProductImageUpdate,
     ProductImageResponse,
 )
+from backend.services.products.normalization import (
+    normalize_product_values,
+    normalize_text,
+)
 
 router = APIRouter(tags=["products"])
+
+
+def product_validation_error(error: ValueError) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error))
 
 
 # -----------------------------------------------------------------------------
@@ -191,9 +199,10 @@ async def import_products(
 
     df.columns = df.columns.str.strip().str.lower()
 
-    missing = {"name", "price"} - set(df.columns)
-    if missing:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Missing required columns: {', '.join(sorted(missing))}")
+    missing = {"name"} - set(df.columns)
+    if missing or ("price" not in df.columns and "current_price" not in df.columns):
+        missing_fields = sorted(missing | ({"price"} if "price" not in df.columns and "current_price" not in df.columns else set()))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Missing required columns: {', '.join(missing_fields)}")
 
     if len(df) > _MAX_ROWS:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"File exceeds {_MAX_ROWS} row limit ({len(df)} rows found)")
@@ -203,24 +212,56 @@ async def import_products(
     rows_rejected = 0
     errors: dict[str, list[str]] = {}
 
-    validated: list[tuple[int, ProductCreate]] = []
+    allowed_import_columns = {
+        "category_id",
+        "sku",
+        "sku_number",
+        "name",
+        "name_bn",
+        "description",
+        "description_bn",
+        "product_description",
+        "brand",
+        "color",
+        "materials",
+        "category",
+        "price",
+        "current_price",
+        "previous_price",
+        "original_price",
+        "cost_price",
+        "stock_qty",
+        "sales_count",
+        "sold_count",
+        "recent_sales_7d",
+        "recent_sales_30d",
+        "view_count",
+        "view",
+        "review_count",
+        "rating",
+        "expiry_date",
+        "expire_date",
+        "shelf_life_days",
+        "weight",
+        "unit",
+        "tags",
+        "is_active",
+        "discount_percentage",
+    }
+    validated: list[tuple[int, ProductCreate, str | None]] = []
     for i, (_, row) in enumerate(df.iterrows()):
         row_num = i + 2  # 1-based + header row
         try:
             if pd.isna(row.get("name")):
                 raise ValueError("name is required")
-            row_data: dict = {"name": str(row["name"]).strip(), "price": row["price"]}
-            for col in ("sku", "description", "description_bn", "category", "unit"):
-                if col in df.columns and pd.notna(row.get(col)):
-                    row_data[col] = str(row[col]).strip() or None
-            for col in ("previous_price", "cost_price", "weight"):
-                if col in df.columns and pd.notna(row.get(col)):
-                    row_data[col] = row[col]
-            if "stock_qty" in df.columns and pd.notna(row.get("stock_qty")):
-                row_data["stock_qty"] = int(row["stock_qty"])
-            if "tags" in df.columns and pd.notna(row.get("tags")):
-                row_data["tags"] = [t.strip() for t in str(row["tags"]).split(",") if t.strip()]
-            validated.append((row_num, ProductCreate(**row_data)))
+            raw_data = {
+                col: row[col]
+                for col in allowed_import_columns
+                if col in df.columns and pd.notna(row.get(col))
+            }
+            image_url = normalize_text(row.get("image_url")) if "image_url" in df.columns and pd.notna(row.get("image_url")) else None
+            normalized_data = normalize_product_values(raw_data, stamp_changes=True)
+            validated.append((row_num, ProductCreate(**normalized_data), image_url))
         except ValidationError as e:
             rows_rejected += 1
             errors[str(row_num)] = [f"{'.'.join(str(loc_part) for loc_part in err['loc'])}: {err['msg']}" for err in e.errors()]
@@ -231,12 +272,22 @@ async def import_products(
             rows_rejected += 1
             errors[str(row_num)] = ["Could not parse row — check value types"]
 
-    for row_num, product_data in validated:
+    for row_num, product_data, image_url in validated:
         try:
             async with db.begin_nested():
                 new_prod = Product(shop_id=current_user.shop_id, **product_data.model_dump())
                 db.add(new_prod)
                 await db.flush()
+                if image_url:
+                    db.add(
+                        ProductImage(
+                            product_id=new_prod.id,
+                            storage_path=image_url,
+                            alt_text=new_prod.name,
+                            sort_order=0,
+                            is_primary=True,
+                        )
+                    )
             rows_inserted += 1
         except IntegrityError as e:
             rows_rejected += 1
@@ -319,10 +370,12 @@ async def create_product(
         if not (await db.execute(cat_stmt)).scalar_one_or_none():
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid category")
 
-    new_prod = Product(
-        shop_id=current_user.shop_id,
-        **data.model_dump()
-    )
+    try:
+        product_values = normalize_product_values(data.model_dump())
+    except ValueError as e:
+        raise product_validation_error(e)
+
+    new_prod = Product(shop_id=current_user.shop_id, **product_values)
     db.add(new_prod)
     try:
         await db.commit()
@@ -370,7 +423,10 @@ async def update_product(
         if not (await db.execute(cat_stmt)).scalar_one_or_none():
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid category")
 
-    update_data = data.model_dump(exclude_unset=True)
+    try:
+        update_data = normalize_product_values(data.model_dump(exclude_unset=True), existing=prod)
+    except ValueError as e:
+        raise product_validation_error(e)
     for key, value in update_data.items():
         setattr(prod, key, value)
         
@@ -402,6 +458,7 @@ async def archive_product(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
 
     prod.is_active = False
+    prod.archived_at = datetime.now(timezone.utc)
     prod.updated_at = datetime.now(timezone.utc)
     await db.commit()
     return None

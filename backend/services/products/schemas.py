@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class CategoryBase(BaseModel):
@@ -53,13 +53,23 @@ class ProductBase(BaseModel):
     category_id: Optional[UUID] = None
     sku: Optional[str] = Field(None, max_length=100)
     name: str = Field(..., max_length=500)
+    name_bn: Optional[str] = Field(None, max_length=500)
     description: Optional[str] = None
     description_bn: Optional[str] = None
+    brand: Optional[str] = Field(None, max_length=200)
+    color: Optional[str] = Field(None, max_length=100)
+    materials: Optional[str] = None
     category: Optional[str] = Field(None, max_length=200)
     price: Decimal = Field(..., ge=0)
     previous_price: Optional[Decimal] = Field(None, ge=0)
     cost_price: Optional[Decimal] = Field(None, ge=0)
+    discount_percentage: Optional[Decimal] = Field(None, ge=0, le=100)
     stock_qty: int = Field(0, ge=0)
+    sales_count: int = Field(0, ge=0)
+    recent_sales_7d: int = Field(0, ge=0)
+    recent_sales_30d: int = Field(0, ge=0)
+    review_count: int = Field(0, ge=0)
+    rating: Optional[Decimal] = Field(None, ge=0, le=5)
     expiry_date: Optional[date] = None
     shelf_life_days: Optional[int] = Field(None, ge=0)
     weight: Optional[Decimal] = Field(None, ge=0)
@@ -67,6 +77,24 @@ class ProductBase(BaseModel):
     comparison_data: Optional[dict] = None
     tags: Optional[list[str]] = None
     is_active: bool = True
+
+    @model_validator(mode="before")
+    @classmethod
+    def accept_week14_aliases(cls, data: object) -> object:
+        if isinstance(data, dict):
+            data = dict(data)
+            aliases = {
+                "current_price": "price",
+                "original_price": "previous_price",
+                "sold_count": "sales_count",
+                "expire_date": "expiry_date",
+                "product_description": "description",
+                "sku_number": "sku",
+            }
+            for source, target in aliases.items():
+                if source in data and target not in data:
+                    data[target] = data[source]
+        return data
 
     @field_validator("sku")
     def normalize_sku(cls, v: Optional[str]) -> Optional[str]:
@@ -85,6 +113,12 @@ class ProductBase(BaseModel):
 
         return v
 
+    @model_validator(mode="after")
+    def validate_price_relationship(self) -> "ProductBase":
+        if self.previous_price is not None and self.previous_price < self.price:
+            raise ValueError("original_price must be >= current_price")
+        return self
+
 
 class ProductCreate(ProductBase):
     pass
@@ -94,13 +128,23 @@ class ProductUpdate(BaseModel):
     category_id: Optional[UUID] = None
     sku: Optional[str] = Field(None, max_length=100)
     name: Optional[str] = Field(None, max_length=500)
+    name_bn: Optional[str] = Field(None, max_length=500)
     description: Optional[str] = None
     description_bn: Optional[str] = None
+    brand: Optional[str] = Field(None, max_length=200)
+    color: Optional[str] = Field(None, max_length=100)
+    materials: Optional[str] = None
     category: Optional[str] = Field(None, max_length=200)
     price: Optional[Decimal] = Field(None, ge=0)
     previous_price: Optional[Decimal] = Field(None, ge=0)
     cost_price: Optional[Decimal] = Field(None, ge=0)
+    discount_percentage: Optional[Decimal] = Field(None, ge=0, le=100)
     stock_qty: Optional[int] = Field(None, ge=0)
+    sales_count: Optional[int] = Field(None, ge=0)
+    recent_sales_7d: Optional[int] = Field(None, ge=0)
+    recent_sales_30d: Optional[int] = Field(None, ge=0)
+    review_count: Optional[int] = Field(None, ge=0)
+    rating: Optional[Decimal] = Field(None, ge=0, le=5)
     expiry_date: Optional[date] = None
     shelf_life_days: Optional[int] = Field(None, ge=0)
     weight: Optional[Decimal] = Field(None, ge=0)
@@ -108,6 +152,24 @@ class ProductUpdate(BaseModel):
     comparison_data: Optional[dict] = None
     tags: Optional[list[str]] = None
     is_active: Optional[bool] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def accept_week14_aliases(cls, data: object) -> object:
+        if isinstance(data, dict):
+            data = dict(data)
+            aliases = {
+                "current_price": "price",
+                "original_price": "previous_price",
+                "sold_count": "sales_count",
+                "expire_date": "expiry_date",
+                "product_description": "description",
+                "sku_number": "sku",
+            }
+            for source, target in aliases.items():
+                if source in data and target not in data:
+                    data[target] = data[source]
+        return data
 
     @field_validator("sku")
     def normalize_sku(cls, v: Optional[str]) -> Optional[str]:
@@ -157,6 +219,13 @@ class ProductResponse(ProductBase):
     shop_id: UUID
     view_count: int
     sales_count: int
+    recent_sales_7d: int
+    recent_sales_30d: int
+    review_count: int
+    rating: Optional[Decimal] = None
+    archived_at: Optional[datetime] = None
+    last_price_changed_at: Optional[datetime] = None
+    last_stock_updated_at: Optional[datetime] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
     images: list[ProductImageResponse] = []

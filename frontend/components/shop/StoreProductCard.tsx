@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { ShoppingCart } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { AddToCartButton } from "@/components/shop/AddToCartButton";
 import { TrackProductView } from "@/components/analytics/TrackProductView";
 import type { CatalogProduct } from "@/app/(public)/catalog-data";
 import { formatPrice, getPublicImageUrl } from "@/app/(public)/catalog-data";
+import { localizedText } from "@/lib/locale-utils";
 
 const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
 
@@ -30,9 +31,12 @@ export function StoreProductCard({
   campaignId?: string | null;
 }) {
   const t = useTranslations("product");
+  const locale = useLocale();
   const imageUrl = getPrimaryImage(product);
   const inStock = product.stock_qty > 0;
   const hasSale = Boolean(product.previous_price);
+  const discount = product.discount_percentage ? Math.round(product.discount_percentage) : null;
+  const displayName = localizedText(product.name, product.name_bn, locale) ?? product.name;
   const productHref = campaignHref(`/products/${product.id}`, campaignId);
 
   return (
@@ -46,19 +50,19 @@ export function StoreProductCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={imageUrl}
-            alt={product.images[0]?.alt_text || product.name}
+            alt={product.images[0]?.alt_text || displayName}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-content-muted">
-            {product.name}
+            {displayName}
           </div>
         )}
 
         <div className="absolute left-3 top-3 flex flex-col gap-1.5">
           {hasSale && (
             <span className="rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
-              {t("sale")}
+              {discount ? `-${discount}%` : t("sale")}
             </span>
           )}
           {!inStock && (
@@ -71,13 +75,13 @@ export function StoreProductCard({
 
       <div className="p-4">
         <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-content-muted">
-          {product.category_name || "MultiMart"}
+          {product.brand || product.category_name || "MultiMart"}
         </p>
         <Link
           href={productHref}
           className="line-clamp-1 font-heading text-sm font-semibold text-content transition-colors hover:text-primary"
         >
-          {product.name}
+          {displayName}
         </Link>
 
         <div className="mt-3 flex items-center justify-between gap-3">
@@ -102,7 +106,7 @@ export function StoreProductCard({
           <AddToCartButton
             item={{
               product_id: product.id,
-              name: product.name,
+              name: displayName,
               unit_price: product.price,
               quantity: 1,
               image_url: imageUrl,
@@ -111,7 +115,7 @@ export function StoreProductCard({
             }}
             disabled={!inStock}
             compact
-            ariaLabel={`Add ${product.name} to cart`}
+            ariaLabel={`Add ${displayName} to cart`}
           >
             <ShoppingCart size={18} />
           </AddToCartButton>

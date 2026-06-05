@@ -1,0 +1,9 @@
+{
+  "ret": [
+    "FAIL_SYS_USER_VALIDATE",
+    "RGV587_ERROR::SM::哎哟喂,被挤爆啦,请稍后重试"
+  ],
+  "data": {
+    "url": "https://www.daraz.com.bd:443//womens-bags/_____tmd_____/punish?x5secdata=xg0e91d708c2ea35b0na5115799fe9f2879b32969a81caaae65a1780397093a1984346082a973261593abaac3daa33b5ede7e8686e24c7044682d2f32cdbe59__bx__www.daraz.com.bd:443/womens-bags&x5step=2&action=captcha&pureCaptcha="
+  }
+}

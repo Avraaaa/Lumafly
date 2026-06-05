@@ -64,9 +64,13 @@ export function StoreProductDetail({
   const [activeTab, setActiveTab] = useState<Tab>("description");
   const [quantity, setQuantity] = useState(1);
   const inStock = product.stock_qty > 0;
-  const discount = product.previous_price
+  const discount = product.discount_percentage
+    ? Math.round(product.discount_percentage)
+    : product.previous_price
     ? Math.round((1 - product.price / product.previous_price) * 100)
     : null;
+  const displayName = localizedText(product.name, product.name_bn, locale) ?? product.name;
+  const rating = product.rating ?? 0;
   const selectedImage = images[activeImage];
 
   // Locale-aware description: show Bangla when available and locale=bn
@@ -88,7 +92,7 @@ export function StoreProductDetail({
     if (!inStock) return;
     addItem({
       product_id: product.id,
-      name: product.name,
+      name: displayName,
       unit_price: product.price,
       quantity,
       image_url: selectedImage?.url ?? null,
@@ -117,7 +121,7 @@ export function StoreProductDetail({
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-surface-low text-sm text-content-muted">
-              {product.name}
+              {displayName}
             </div>
           )}
 
@@ -161,25 +165,32 @@ export function StoreProductDetail({
               {product.category_name}
             </span>
           )}
-          {product.previous_price && <StoreBadge>{t("limitedOffer")}</StoreBadge>}
-        </div>
+        {product.previous_price && <StoreBadge>{t("limitedOffer")}</StoreBadge>}
+        {product.brand && <StoreBadge variant="default">{product.brand}</StoreBadge>}
+      </div>
 
-        <h1 className="font-heading text-3xl font-bold leading-tight tracking-tight text-content lg:text-4xl">
-          {product.name}
+      <h1 className="font-heading text-3xl font-bold leading-tight tracking-tight text-content lg:text-4xl">
+          {displayName}
         </h1>
 
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-0.5">
-            {[1, 2, 3, 4, 5].map((rating) => (
+            {[1, 2, 3, 4, 5].map((star) => (
               <Star
-                key={rating}
+                key={star}
                 size={16}
-                className="fill-amber-400 text-amber-400"
+                className={cn(
+                  star <= Math.round(rating)
+                    ? "fill-amber-400 text-amber-400"
+                    : "text-content-muted",
+                )}
               />
             ))}
           </div>
-          <span className="text-sm font-semibold text-content">5.0</span>
-          <span className="text-sm text-content-muted">{t("newArrival")}</span>
+          <span className="text-sm font-semibold text-content">{rating ? rating.toFixed(1) : t("newArrival")}</span>
+          {product.review_count > 0 && (
+            <span className="text-sm text-content-muted">({product.review_count})</span>
+          )}
           <span
             className={cn(
               "ml-2 text-xs font-semibold",
@@ -319,15 +330,25 @@ export function StoreProductDetail({
         )}
 
         {activeTab === "specs" && (
-          <div className="max-w-2xl text-sm text-content-muted">
+          <div className="grid max-w-2xl gap-2 text-sm text-content-muted sm:grid-cols-2">
             <p>{t("unit")}: {product.unit || "Standard unit"}</p>
             <p>{t("category")}: {product.category_name || "Uncategorized"}</p>
+            {product.brand && <p>Brand: {product.brand}</p>}
+            {product.color && <p>Color: {product.color}</p>}
+            {product.materials && <p>Materials: {product.materials}</p>}
+            {product.expiry_date && <p>Expiry: {new Date(product.expiry_date).toLocaleDateString()}</p>}
+            <p>Sold: {product.sold_count}</p>
+            <p>Reviews: {product.review_count}</p>
           </div>
         )}
 
         {activeTab === "reviews" && (
           <div className="max-w-2xl">
-            <p className="text-sm text-content-muted">{t("noReviews")}</p>
+            <p className="text-sm text-content-muted">
+              {product.review_count > 0
+                ? `${product.review_count} reviews, average rating ${rating.toFixed(1)}`
+                : t("noReviews")}
+            </p>
           </div>
         )}
       </div>

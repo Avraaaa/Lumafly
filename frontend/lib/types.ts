@@ -19,16 +19,26 @@ export interface ProductImage {
 export interface Product {
   id: string;
   name: string;
+  name_bn?: string | null;
   slug?: string;
   sku?: string | null;
   description?: string | null;
   description_bn?: string | null;
+  brand?: string | null;
+  color?: string | null;
+  materials?: string | null;
   category_id?: string | null;
   category?: string | null;
   price: number;
   previous_price?: number | null;
   cost_price?: number | null;
+  discount_percentage?: number | null;
   stock_qty: number;
+  sales_count: number;
+  recent_sales_7d: number;
+  recent_sales_30d: number;
+  review_count: number;
+  rating?: number | null;
   weight?: number | null;
   unit?: string | null;
   is_active: boolean;
@@ -37,6 +47,9 @@ export interface Product {
   tags?: string[];
   shelf_life_days?: number | null;
   expiry_date?: string | null;
+  archived_at?: string | null;
+  last_price_changed_at?: string | null;
+  last_stock_updated_at?: string | null;
 }
 
 export interface ProductListResponse {

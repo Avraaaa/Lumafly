@@ -1,0 +1,9 @@
+{
+  "ret": [
+    "FAIL_SYS_USER_VALIDATE",
+    "RGV587_ERROR::SM::哎哟喂,被挤爆啦,请稍后重试"
+  ],
+  "data": {
+    "url": "https://www.daraz.com.bd:443//mens-watches/_____tmd_____/punish?x5secdata=xg7bdd14403e0b543ana078cdfc20dffe2112d73de65582e11131780397092a1984346082a973261593abaac3daa33b7ed68fd450dd02579a75836cdb10b186__bx__www.daraz.com.bd:443/mens-watches&x5step=2&action=captcha&pureCaptcha="
+  }
+}

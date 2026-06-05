@@ -1,0 +1,815 @@
+# Implementation Roadmap — CloudCamp SME Intelligence Platform
+
+## Update Metadata
+
+- **Updated on:** 2026-06-05
+- **Purpose of update:** Extend the previous roadmap with richer product data, behavioral analytics, scraper + similarity matching, campaign tracking, improved engine feeds, finance planning tools, notifications, Bangla rendering fixes, permission management, and UI polish.
+- **Ordering rule for this version:** Admin roles and UI improvement are intentionally placed at the end, because the immediate priority is to make the data and intelligence engines correct first.
+- **Completion standard:** Strict. Mark an item complete only when the behavior is implemented end-to-end, tested from UI/API, and backed by real database state. Scaffolds, placeholder routes, mock-only charts, or disconnected UI do not count.
+
+---
+
+## Current Product Direction
+
+The platform is no longer just an SME dashboard with separate AI modules. The updated direction is:
+
+> **A data-driven SME intelligence platform where product data, customer behavior, chats, competitor prices, campaign tracking, inventory, expiry, and finance data continuously feed owner-approved pricing, marketing, and inventory decisions.**
+
+The guiding principle is:
+
+> **PostgreSQL stores the business truth. pgvector helps with semantic matching, retrieval, and explanation. AI recommends, the owner decides.**
+
+Structured fields such as price, stock, expiry date, sales, views, rating, discount, conversion rate, margin, and campaign ROI must remain relational and queryable. Embeddings should be used for semantic product matching, scraped competitor matching, customer question clustering, RAG explanations, and assistant retrieval.
+
+---
+
+## Phase Summary
+
+| Phase | Status | Focus | Key Deliverables |
+|-------|--------|-------|------------------|
+| Phase 1 | Completed / keep stable | Foundation + MVP | Auth, product CRUD, public storefront, RAG, chatbot, analytics, approval queue |
+| Phase 2 | Mostly completed / harden | Intelligence modules | Orders, customers, inventory, pricing, marketing, finance |
+| Phase 3 | New priority | Product + analytics data foundation | Enriched product fields, product edit bug fix, customer behavior tracking, chat feature extraction |
+| Phase 4 | New priority | Scraper + similarity engine | Daraz/Pickaboo integration, scraped product normalization, vector matching, competitor confidence scoring |
+| Phase 5 | New priority | Engine integration | Pricing, marketing, and inventory engines use enriched product + customer + competitor data |
+| Phase 6 | New priority | Finance planning + communication | Finance calendar/cashflow tools, email/WhatsApp notifications, Bangla rendering fixes |
+| Phase 7 | Last | Admin roles and permissions | Permission matrix, role-specific access, approval thresholds, audit trail |
+| Phase 8 | Last | UI polish | Dashboard visual hierarchy, approval cards, responsive polish, charts and empty states |
+
+---
+
+# Phase 1: Foundation + MVP
+
+## Week 1: Project Bootstrap
+
+- [x] FastAPI backend skeleton
+- [x] SQLAlchemy models and Alembic migration setup
+- [x] Supabase Auth integration
+- [x] Next.js storefront + admin shell
+- [x] Supabase client setup
+- [x] Customer/admin portal separation
+
+## Week 2: Product Management
+
+- [x] Product CRUD endpoints and admin UI
+- [x] Category management
+- [x] Image upload through Supabase Storage
+- [x] CSV/Excel bulk import with validation
+- [x] Product list/detail pages in admin dashboard
+
+## Week 3: Public Storefront
+
+- [x] Product catalog
+- [x] Product detail pages with images
+- [x] Search and category navigation
+- [x] Responsive storefront layout
+- [x] Cart and checkout flow
+
+## Week 4: RAG Engine
+
+- [x] Product catalog embedding pipeline
+- [x] pgvector retrieval
+- [x] Admin business assistant
+- [x] Customer-service chatbot with product/catalog sandboxing
+
+## Week 5: AI Features
+
+- [x] Business assistant RAG chain
+- [x] Customer-service chatbot chain
+- [x] Conversation persistence
+- [x] Admin chat viewer
+
+## Week 6: Analytics + Approval Queue
+
+- [x] Basic analytics event tracking
+- [x] Dashboard KPI cards
+- [x] Approval queue backend and UI
+- [x] WebSocket notification foundation
+
+**Phase 1 exit criteria:** Owner can add products, see them on the public site, ask AI questions, customers can browse and chat, analytics are tracked, and AI suggestions can flow through the approval queue.
+
+---
+
+# Phase 2: Existing Intelligence Modules
+
+## Week 7-8: Orders + Customers
+
+- [x] Order management
+- [x] Cart + checkout
+- [x] Customer profile creation
+- [x] Customer management admin pages
+- [x] Customer segmentation
+- [x] Customer order history
+
+## Week 9: Competitor Scraping
+
+- [ ] Daraz scraper adapter merged into backend service
+- [ ] Pickaboo scraper adapter merged into backend service
+- [ ] Scraper output normalized into competitor product schema
+- [ ] Similarity matching connected to pricing engine
+- [ ] Scheduled scraping or manual trigger with job history
+
+**Note:** Real scraper integration remains a major open item. The previous pricing demos relied on seeded competitor data. The updated roadmap moves this to Phase 4 with semantic matching.
+
+## Week 10: Inventory Engine
+
+- [x] Stock monitoring
+- [x] Low-stock alerts
+- [x] Expiry alert foundation
+- [x] AI reorder suggestions
+- [x] Suggestions routed to approval queue
+- [x] Manual stock adjustment
+
+## Week 11: Pricing Engine
+
+- [x] Competitor price comparison views
+- [x] Variance scoring
+- [x] Pricing suggestions
+- [x] Price impact simulator
+- [x] Pricing dashboard
+- [x] Direction-aware pricing tiers
+
+## Week 12: Marketing Engine
+
+- [x] Campaign CRUD
+- [x] Campaign suggestion generation
+- [x] Marketing copy generation
+- [x] Campaign tracking foundation
+- [x] Marketing dashboard page
+
+## Week 13: Finance Engine
+
+- [x] Revenue/cost tracking from orders
+- [x] Product-level profitability
+- [x] Monthly P&L reports
+- [x] BD VAT estimate
+- [x] Manual expense CRUD
+- [x] Finance dashboard page
+
+---
+
+# Phase 3: Product + Analytics Data Foundation
+
+## Week 14: Enriched Product Data Model
+
+### Goal
+
+Make every product useful for pricing, marketing, inventory, finance, customer service, and competitor matching.
+
+### Product fields to support
+
+- [x] `sku`
+- [x] `name`
+- [x] `name_bn`
+- [x] `description`
+- [x] `description_bn`
+- [x] `brand`
+- [x] `category_id`
+- [x] `color`
+- [x] `materials`
+- [x] `image_url` or primary image relation
+- [x] `current_price`
+- [x] `original_price`
+- [x] `cost_price`
+- [x] `discount_percentage`, computed from original/current price
+- [x] `stock_qty`
+- [x] `sold_count`
+- [x] `recent_sales_7d`
+- [x] `recent_sales_30d`
+- [x] `view_count`
+- [x] `review_count`
+- [x] `rating`
+- [x] `expiry_date`, nullable
+- [x] `is_active`
+- [x] `archived_at`
+- [x] `last_price_changed_at`
+- [x] `last_stock_updated_at`
+
+### Implementation tasks
+
+- [x] Add missing database columns through Alembic migration.
+- [x] Update Pydantic create/update/import schemas.
+- [x] Extend CSV/Excel import to accept the new fields.
+- [x] Normalize color, brand, material, expiry date, price, and SKU values.
+- [x] Calculate `discount_percentage` automatically whenever price changes.
+- [x] Update admin product create/edit forms.
+- [x] Update public product pages to show relevant fields.
+- [x] Ensure `expiry_date` is optional and category-aware.
+- [x] Add validation: `current_price >= 0`, `original_price >= current_price` when original price exists, `stock_qty >= 0`, `rating between 0 and 5`.
+
+### Acceptance criteria
+
+- [x] Product import accepts enriched fields.
+- [x] Product edit preserves all existing values unless intentionally changed.
+- [x] Discount percentage is computed consistently.
+- [x] Products without expiry dates do not trigger expiry alerts.
+- [x] Products with expiry dates appear correctly in inventory expiry views.
+
+---
+
+## Week 15: Fix Edited Product Disappearing Bug
+
+### Goal
+
+Ensure edited products remain visible in admin product pages and public catalog when active.
+
+### Likely bug causes to check
+
+- [ ] Edit endpoint accidentally clears `shop_id`.
+- [ ] Edit form sends `is_active=false` unintentionally.
+- [ ] Edit form sends invalid or empty `category_id`.
+- [ ] Product slug changes but list/detail pages still use old slug.
+- [ ] Admin list filters out products after edit because of archived/draft status.
+- [ ] Image update breaks product-image relationship.
+- [ ] Next.js cache or stale query hides the updated product.
+- [ ] Product search/filter state remains active after edit.
+
+### Implementation tasks
+
+- [ ] Add backend regression test: create product -> update product -> list products -> product still appears.
+- [ ] Add backend regression test: active product remains visible in public catalog after edit.
+- [ ] Add API guard so update cannot clear `shop_id`.
+- [ ] Preserve `is_active` unless explicitly changed.
+- [ ] Preserve category/image relations unless explicitly changed.
+- [ ] After product update, redirect to `/admin/products?highlight=<product_id>`.
+- [ ] Add UI toast confirming product update and visibility status.
+
+### Acceptance criteria
+
+- Editing name, price, stock, category, color, image, or description does not remove the product from admin list.
+- Active edited products remain visible on the storefront.
+- Archived products are intentionally hidden and visibly marked as archived in admin.
+
+---
+
+## Week 16: Customer Behavior + Chat Context Analytics
+
+### Goal
+
+Turn customer actions and questions into structured signals that can feed pricing, marketing, inventory, and the business assistant.
+
+### Events to track
+
+- [ ] `page_view`
+- [ ] `product_view`
+- [ ] `search`
+- [ ] `category_view`
+- [ ] `add_to_cart`
+- [ ] `remove_from_cart`
+- [ ] `checkout_started`
+- [ ] `order_completed`
+- [ ] `campaign_impression`
+- [ ] `campaign_click`
+- [ ] `campaign_conversion`
+- [ ] `chat_started`
+- [ ] `chat_message`
+- [ ] `chat_escalated`
+
+### Chat context to save
+
+- [ ] `session_id`
+- [ ] `customer_id`, nullable
+- [ ] `current_url`
+- [ ] `page_type`
+- [ ] `product_id`, nullable
+- [ ] `sku`, nullable
+- [ ] `category_id`, nullable
+- [ ] `referrer`
+- [ ] `locale`
+- [ ] `device_type`
+- [ ] `message_text`
+- [ ] `bot_response`
+- [ ] `timestamp`
+
+### Chat feature extraction
+
+For each relevant customer message, extract:
+
+- [ ] `intent`, such as pre-purchase question, complaint, comparison, delivery question, return question
+- [ ] `feature_topic`, such as price, discount, size, color, quality, battery, warranty, ingredients, expiry, compatibility, delivery, return policy
+- [ ] `sentiment`
+- [ ] `purchase_stage`, such as browsing, considering, ready_to_buy, support_after_purchase
+- [ ] `confidence`
+- [ ] `mentioned_skus`
+- [ ] `mentioned_features`
+
+### Analytics aggregates
+
+- [ ] Top viewed products
+- [ ] Frequently bought products
+- [ ] High-view low-sale products
+- [ ] Low-view high-rating products
+- [ ] Frequently searched terms
+- [ ] Frequently asked product features by SKU
+- [ ] Add-to-cart conversion by product
+- [ ] Product conversion rate by time window
+- [ ] Recent sales: 7-day and 30-day
+- [ ] Customer segment behavior by category/product
+
+### Acceptance criteria
+
+- Admin can see which products are frequently viewed and bought.
+- Admin can see which product features customers ask about most.
+- Pricing, marketing, and inventory engines can consume these analytics through service functions, not direct duplicate queries.
+- Customer chatbot remains sandboxed and does not expose admin/finance/private customer data.
+
+---
+
+# Phase 4: Scraper + Similarity Engine
+
+## Week 17: Daraz/Pickaboo Scraper Integration
+
+### Goal
+
+Merge existing Daraz and Pickaboo scrapers into the backend so competitor data becomes a real input for pricing and marketing.
+
+### Implementation tasks
+
+- [ ] Create scraper adapter interface: `search_products(query, category, limit)` and `scrape_product(url)`.
+- [ ] Add Daraz adapter.
+- [ ] Add Pickaboo adapter.
+- [ ] Normalize scraped fields into one schema.
+- [ ] Store scraper jobs with status, platform, query, category, started_at, completed_at, error JSON.
+- [ ] Store competitor product records separately from price snapshots.
+- [ ] Store price snapshots every time a competitor product is scraped.
+- [ ] Add manual admin action: scrape competitors for this product.
+- [ ] Add safe rate limiting and retry/backoff.
+- [ ] Add robots/terms awareness note in scraper docs.
+
+### Scraped fields
+
+- [ ] `platform`
+- [ ] `title`
+- [ ] `brand`
+- [ ] `seller`
+- [ ] `category`
+- [ ] `price`
+- [ ] `original_price`
+- [ ] `discount_percentage`
+- [ ] `stock_status`
+- [ ] `rating`
+- [ ] `review_count`
+- [ ] `sold_count`, if available
+- [ ] `image_url`
+- [ ] `product_url`
+- [ ] `scraped_at`
+- [ ] `raw_payload`
+
+### Acceptance criteria
+
+- Admin can trigger competitor scraping for one product or category.
+- Scrape result is stored and visible in admin.
+- Scraped products are not trusted until matched and confidence-scored.
+
+---
+
+## Week 18: Product Similarity + Competitor Matching
+
+### Goal
+
+Match own products with scraped competitor products accurately enough for pricing suggestions.
+
+### Matching score components
+
+- [ ] Embedding similarity between own product and scraped product text.
+- [ ] Product name token overlap.
+- [ ] Brand match.
+- [ ] Category match.
+- [ ] Feature overlap.
+- [ ] Price sanity check.
+- [ ] Optional later: image similarity.
+
+### Confidence tiers
+
+- [ ] `< 0.70` reject automatically.
+- [ ] `0.70 - 0.84` mark as needs review.
+- [ ] `>= 0.85` allow pricing engine to use as high-confidence evidence.
+
+### Implementation tasks
+
+- [ ] Create `similarity` or `matching` service.
+- [ ] Vectorize own enriched products.
+- [ ] Vectorize scraped competitor products.
+- [ ] Add metadata filters: platform, category, brand, price range, scraped_at.
+- [ ] Save match result with confidence score and reason.
+- [ ] Build admin match review page.
+- [ ] Allow owner/staff to verify, reject, or manually link competitor products.
+
+### Acceptance criteria
+
+- Pricing engine only uses competitor matches above the configured confidence threshold.
+- Low-confidence matches never produce automatic suggestions.
+- Admin can see why two products were matched.
+
+---
+
+# Phase 5: Engine Integration and Intelligence Hardening
+
+## Week 19: Product and Competitor Embedding Refresh
+
+### Goal
+
+Keep the semantic index useful for assistant answers, product matching, marketing suggestions, and customer question retrieval.
+
+### What to embed
+
+- [ ] Enriched own product text: SKU, name, category, brand, color, material, description, tags, key features.
+- [ ] Scraped competitor product text: platform, title, brand, category, seller, features.
+- [ ] Customer question summaries by SKU and feature topic.
+- [ ] Campaign summaries and performance notes.
+- [ ] Inventory/pricing recommendation summaries for future assistant context.
+
+### What not to rely on embeddings for
+
+- [ ] Price arithmetic
+- [ ] Stock arithmetic
+- [ ] Expiry comparisons
+- [ ] Rating filters
+- [ ] Sales counts
+- [ ] Views and conversion calculations
+
+These must remain relational calculations.
+
+### Acceptance criteria
+
+- Product update triggers embedding refresh.
+- Scraper result triggers competitor embedding refresh.
+- Assistant can retrieve product/customer/competitor context.
+- Engines use structured data first, embeddings second.
+
+---
+
+## Week 20: Pricing Engine Upgrade
+
+### Goal
+
+Use enriched product data, customer analytics, and competitor matches to make safer pricing suggestions.
+
+### Inputs
+
+- [ ] Current price
+- [ ] Original price
+- [ ] Cost price
+- [ ] Margin
+- [ ] Stock quantity
+- [ ] Recent sales 7d/30d
+- [ ] Views
+- [ ] Add-to-cart rate
+- [ ] Conversion rate
+- [ ] Customer price questions
+- [ ] Competitor median price
+- [ ] Competitor low/high price
+- [ ] Match confidence
+- [ ] Rating/review count
+- [ ] Expiry status
+
+### Rules
+
+- [ ] Never suggest a price below cost unless explicitly marked as clearance/expiry liquidation.
+- [ ] Avoid discounting high-sales low-stock products.
+- [ ] Treat high views + many price questions + low conversion as price-friction signal.
+- [ ] Treat high views + few price questions + low conversion as possible product-page/trust issue, not always pricing.
+- [ ] Treat low-confidence competitor matches as evidence only, not final decision.
+- [ ] Include expected impact and risk level.
+
+### Acceptance criteria
+
+- Pricing suggestions include evidence, confidence, expected revenue/profit impact, and risk warning.
+- Suggestions that reduce profit are marked risky and require owner approval.
+- Pricing simulator uses the same input window as the suggestion engine.
+
+---
+
+## Week 21: Marketing Engine Upgrade
+
+### Goal
+
+Make marketing recommendations use campaign attribution, product analytics, customer questions, inventory, expiry, and margin.
+
+### Inputs
+
+- [ ] Views by product
+- [ ] Sales by product
+- [ ] Conversion rate
+- [ ] Search terms
+- [ ] Chat feature topics by SKU
+- [ ] Customer segment behavior
+- [ ] Stock quantity
+- [ ] Expiry status
+- [ ] Rating/reviews
+- [ ] Competitor price position
+- [ ] Campaign performance history
+
+### Suggestions to support
+
+- [ ] High views + low sales: improve offer, product page, trust, price, or campaign targeting.
+- [ ] High rating + low views: discovery campaign.
+- [ ] Near expiry + enough stock: clearance campaign.
+- [ ] Frequently asked feature: campaign copy should highlight that feature.
+- [ ] High sales + low stock: avoid promotion until restocked.
+- [ ] Competitor cheaper: suggest bundle/value messaging instead of blind discount.
+- [ ] Segment-specific campaigns based on customer behavior.
+
+### Campaign tracking
+
+- [ ] Generate campaign links with `cc_campaign`, `utm_source`, `utm_medium`, and `utm_campaign`.
+- [ ] Track impressions, clicks, product views, add-to-cart, checkout started, conversions, revenue, and profit.
+- [ ] Compare campaign period with 7-day and 30-day baseline.
+- [ ] Calculate CTR, conversion rate, revenue, gross profit, campaign cost, ROAS, ROI, and incremental profit.
+- [ ] Show underperforming campaigns and suggested corrective action.
+
+### Acceptance criteria
+
+- Marketing suggestions never ignore stock, expiry, or margin.
+- Campaign performance is measured through real analytics events.
+- Campaign cards show baseline vs campaign-period performance.
+
+---
+
+## Week 22: Inventory Engine Expiry Upgrade
+
+### Goal
+
+Make expiry handling reliable and category-aware.
+
+### Expiry statuses
+
+- [ ] `not_applicable`: expiry date is null
+- [ ] `expired`: expiry date before today
+- [ ] `critical_expiry`: 0-7 days
+- [ ] `expiring_soon`: 8-30 days
+- [ ] `watch`: 31-60 days
+- [ ] `safe`: more than 60 days
+
+### Implementation tasks
+
+- [ ] Add category rules for expiry relevance.
+- [ ] Do not show expiry alerts for electronics/clothing/accessories unless expiry is manually set.
+- [ ] Remove expired products from normal storefront selling, or mark unavailable depending on category.
+- [ ] Generate clearance suggestions for expiring products with enough stock.
+- [ ] Block reorder suggestions for products that are expired or nearly expired unless explicitly needed.
+- [ ] Add expiry-aware marketing suggestions.
+
+### Acceptance criteria
+
+- Expired products are clearly visible in inventory admin.
+- Near-expiry products produce actionable suggestions.
+- Products without expiry dates are not falsely flagged.
+
+---
+
+# Phase 6: Finance Planning, Notifications, and Bangla Fixes
+
+## Week 23: Finance Calendar and Planning Tools
+
+### Goal
+
+Make the finance tab more useful than static revenue tables.
+
+### Tools to add
+
+- [ ] Finance calendar for tax/VAT, rent, payroll, supplier payments, loan payments, campaign budget dates, and subscription renewals.
+- [ ] Cash flow timeline showing expected incoming and outgoing money.
+- [ ] Expense schedule for recurring and one-time expenses.
+- [ ] Campaign budget timeline with planned spend, actual spend, revenue, and profit.
+- [ ] Inventory purchase planning timeline.
+- [ ] Product profitability table with margin and units sold.
+- [ ] Campaign profitability report.
+- [ ] Aged receivables/payables, if credit orders or supplier bills are added.
+- [ ] PDF/Excel export for monthly reports.
+
+### Acceptance criteria
+
+- Finance dashboard shows not only what happened, but also upcoming money obligations.
+- Calendar items are tied to real finance/expense/campaign records.
+- Exported reports clearly label estimates and assumptions.
+
+---
+
+## Week 24: Email and WhatsApp Notifications
+
+### Goal
+
+Push important business alerts outside the dashboard.
+
+### Notification provider design
+
+```txt
+NotificationService
+  -> WebSocketProvider
+  -> EmailProvider
+  -> WhatsAppProvider
+```
+
+### Events to notify
+
+- [ ] Low stock
+- [ ] Out of stock
+- [ ] Expiry alert
+- [ ] Campaign started
+- [ ] Campaign underperforming
+- [ ] Pricing suggestion ready
+- [ ] Inventory suggestion ready
+- [ ] Approval pending
+- [ ] Order paid
+- [ ] Customer escalation
+- [ ] Daily business summary
+
+### Implementation tasks
+
+- [ ] Add notification templates.
+- [ ] Add user notification preferences.
+- [ ] Add email provider first.
+- [ ] Add WhatsApp provider abstraction after email.
+- [ ] Store delivery status and failure reason.
+- [ ] Keep WebSocket notifications for in-dashboard real time alerts.
+
+### Acceptance criteria
+
+- Owner can receive important alerts by email.
+- WhatsApp can be added without rewriting all notification logic.
+- Notification preferences prevent spam.
+
+---
+
+## Week 25: Bangla Rendering and Localization Fixes
+
+### Goal
+
+Make Bangla work consistently across admin and public pages.
+
+### Implementation tasks
+
+- [ ] Audit all pages for hardcoded English labels.
+- [ ] Add missing translation keys for products, inventory, pricing, finance, marketing, customers, conversations, approvals, notifications, and roles.
+- [ ] Translate status labels such as critical, overpriced, underpriced, low stock, expiring, pending, approved, rejected, scheduled.
+- [ ] Add proper Bangla font fallback.
+- [ ] Localize currency as BDT.
+- [ ] Localize date and number formatting.
+- [ ] Use `name_bn`, `description_bn`, and category Bangla fields where available.
+- [ ] Keep fallback to English when Bangla field is missing.
+- [ ] Fix layout overflow caused by Bangla text length.
+
+### Acceptance criteria
+
+- Changing language affects all major admin and storefront pages.
+- Product/category/status labels render correctly in Bangla.
+- Bangla text does not break cards, tables, or approval details.
+
+---
+
+# Phase 7: Admin Roles and Permissions
+
+## Week 26: Role and Permission Management
+
+### Goal
+
+Move from broad roles to a permission-aware admin system.
+
+### Roles
+
+- [ ] Owner
+- [ ] Manager
+- [ ] Inventory Staff
+- [ ] Marketing Staff
+- [ ] Finance Staff
+- [ ] Support Staff
+- [ ] Viewer
+- [ ] Customer
+
+### Permission areas
+
+- [ ] Products
+- [ ] Orders
+- [ ] Customers
+- [ ] Inventory
+- [ ] Pricing
+- [ ] Marketing
+- [ ] Finance
+- [ ] Conversations
+- [ ] Approvals
+- [ ] Settings
+- [ ] Notifications
+- [ ] Scraper jobs
+
+### Permission actions
+
+- [ ] Read
+- [ ] Create
+- [ ] Update
+- [ ] Delete/archive
+- [ ] Approve
+- [ ] Export
+- [ ] Manage settings
+
+### Approval thresholds
+
+- [ ] Price below cost requires Owner.
+- [ ] Discount above configured threshold requires Owner.
+- [ ] Campaign budget above configured threshold requires Owner.
+- [ ] Large stock adjustment requires Owner or Manager.
+- [ ] Finance export requires Owner or Finance Staff.
+
+### Implementation tasks
+
+- [ ] Add permission matrix.
+- [ ] Add route-level backend permission checks.
+- [ ] Add frontend nav hiding based on permissions.
+- [ ] Add disabled states with explanation for unauthorized actions.
+- [ ] Add audit trail for sensitive actions.
+- [ ] Add owner-only settings page for role assignment.
+
+### Acceptance criteria
+
+- Staff only see and do what their role allows.
+- Sensitive AI recommendations require the correct approver.
+- Every approval or risky action is audit logged.
+
+---
+
+# Phase 8: UI Improvement and Demo Polish
+
+## Week 27: Admin Dashboard UI Improvement
+
+### Goal
+
+Make the platform feel like a practical ERP/commerce admin tool instead of a prototype.
+
+### UI principles
+
+- [ ] Use color intentionally for status, risk, and priority.
+- [ ] Avoid random gradients or over-rounded AI-looking cards.
+- [ ] Keep tables dense but readable.
+- [ ] Make AI recommendations explain evidence, impact, and risk.
+- [ ] Use charts only where they clarify trends.
+- [ ] Add useful empty states.
+- [ ] Keep Bangla text responsive.
+
+### Pages to polish first
+
+- [ ] Dashboard overview
+- [ ] Approval queue
+- [ ] Products
+- [ ] Inventory
+- [ ] Pricing
+- [ ] Marketing
+- [ ] Finance
+- [ ] Customer conversations
+
+### Approval queue redesign
+
+Each suggestion card should show:
+
+- [ ] Recommendation title
+- [ ] Module: pricing, marketing, inventory, finance
+- [ ] Reason
+- [ ] Evidence
+- [ ] Expected impact
+- [ ] Risk
+- [ ] Source data
+- [ ] Approve / Edit / Reject / Schedule actions
+
+### Dashboard improvements
+
+- [ ] KPI cards with trend indicators.
+- [ ] Action center for urgent items.
+- [ ] Top viewed products.
+- [ ] High view / low sale products.
+- [ ] Low-stock and expiring products.
+- [ ] Campaign performance summary.
+- [ ] Finance summary from finance service, not mock values.
+- [ ] AI business summary with citations to internal numbers.
+
+### Acceptance criteria
+
+- UI feels consistent across modules.
+- Approval queue is readable without raw JSON.
+- Dashboard data matches the underlying module pages.
+- Demo flow is understandable in 3 minutes.
+
+---
+
+# Updated Priority Order
+
+1. Fix edited products disappearing.
+2. Add enriched product fields and import support.
+3. Fix expiry logic in inventory.
+4. Add customer behavior and chat feature analytics.
+5. Add campaign attribution and baseline tracking.
+6. Vectorize enriched product/customer/scraped competitor text.
+7. Merge Daraz/Pickaboo scrapers.
+8. Implement product similarity matching.
+9. Upgrade pricing engine with richer signals.
+10. Upgrade marketing engine with analytics + attribution.
+11. Upgrade inventory engine with expiry-aware actions.
+12. Add finance calendar and planning tools.
+13. Add email/WhatsApp notification providers.
+14. Fix Bangla rendering and localization coverage.
+15. Add admin roles and permission management.
+16. Polish UI and demo experience.
+
+---
+
+# Demo Narrative After These Updates
+
+> The owner adds or imports products with price, stock, expiry, SKU, images, rating, reviews, and product details. Customers browse, search, chat, and buy. The system tracks which products are viewed, which are bought, what features customers ask about, and which campaigns convert. Scrapers collect competitor products from Daraz and Pickaboo, then the similarity engine matches them to our own products. Pricing, marketing, and inventory engines combine all of this evidence to create suggestions. Every risky decision goes to the owner through the approval queue. The platform becomes an AI-powered business command center for SMEs, not just a storefront.

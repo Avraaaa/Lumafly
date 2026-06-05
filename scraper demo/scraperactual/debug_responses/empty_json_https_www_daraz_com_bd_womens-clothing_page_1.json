@@ -1,0 +1,9 @@
+{
+  "ret": [
+    "FAIL_SYS_USER_VALIDATE",
+    "RGV587_ERROR::SM::哎哟喂,被挤爆啦,请稍后重试"
+  ],
+  "data": {
+    "url": "https://www.daraz.com.bd:443//womens-clothing/_____tmd_____/punish?x5secdata=xg07a2cbb29dbdd683na2e9b484f259801874620a8e38462d2931780397093a1984346082a973261593abaac3daa33ba2eeb5d19be6e0f9c9451a8fcb1ba490__bx__www.daraz.com.bd:443/womens-clothing&x5step=2&action=captcha&pureCaptcha="
+  }
+}
