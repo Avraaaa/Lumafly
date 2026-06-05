@@ -17,13 +17,15 @@ Usage:
   py scraper.py --categories skin-care hair-care
   py scraper.py --categories smartphones laptops --max-pages 5
   py scraper.py --delay-min 1 --delay-max 2
-  py scraper.py --output daraz_products.json
+  py scraper.py --rate-limit 5 --debug-output scraper_debug.log
+  py scraper.py --output products_data.json
 
 Install:
   pip install requests tqdm questionary
 """
 
 import argparse
+from collections import deque
 import json
 import random
 import re
@@ -52,6 +54,9 @@ except ImportError:
 
 CATEGORIES_FILE = Path("categories.json")
 NON_JSON = object()
+DEFAULT_RATE_LIMIT_REQUESTS = 5
+DEFAULT_RATE_LIMIT_SECONDS = 60.0
+DEBUG_LOG_FILE: Path | None = None
 
 try:
     with CATEGORIES_FILE.open("r", encoding="utf-8") as f:
@@ -107,11 +112,83 @@ MENU_STYLE = Style([
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+def setup_debug_log(path: str | None) -> None:
+    """Start a fresh debug log file for this run."""
+    global DEBUG_LOG_FILE
+
+    if not path:
+        DEBUG_LOG_FILE = None
+        return
+
+    DEBUG_LOG_FILE = Path(path)
+    DEBUG_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    DEBUG_LOG_FILE.write_text(
+        f"Daraz scraper debug log started at {datetime.now(timezone.utc).isoformat()}\n",
+        encoding="utf-8",
+    )
+
+
+def write_debug_log(message: str) -> None:
+    if DEBUG_LOG_FILE is None:
+        return
+
+    timestamp = datetime.now(timezone.utc).isoformat()
+    with DEBUG_LOG_FILE.open("a", encoding="utf-8") as f:
+        f.write(f"[{timestamp}] {message}\n")
+
+
 def log(message: str) -> None:
     if HAS_TQDM:
         tqdm.write(message)
     else:
         print(message)
+
+    write_debug_log(message)
+
+
+class RateLimiter:
+    """Simple rolling-window limiter for all outgoing HTTP requests."""
+
+    def __init__(self, max_requests: int = DEFAULT_RATE_LIMIT_REQUESTS, period_seconds: float = DEFAULT_RATE_LIMIT_SECONDS):
+        if max_requests < 1:
+            raise ValueError("max_requests must be at least 1")
+        if period_seconds <= 0:
+            raise ValueError("period_seconds must be positive")
+
+        self.max_requests = max_requests
+        self.period_seconds = period_seconds
+        self._request_times: deque[float] = deque()
+
+    def wait(self) -> None:
+        while True:
+            now = time.monotonic()
+
+            while self._request_times and now - self._request_times[0] >= self.period_seconds:
+                self._request_times.popleft()
+
+            if len(self._request_times) < self.max_requests:
+                self._request_times.append(now)
+                return
+
+            oldest = self._request_times[0]
+            sleep_for = max(0.0, self.period_seconds - (now - oldest)) + 0.05
+            log(
+                f"    ⏳ Rate limit reached "
+                f"({self.max_requests} requests / {int(self.period_seconds)}s). "
+                f"Sleeping {sleep_for:.1f}s..."
+            )
+            time.sleep(sleep_for)
+
+
+def rate_limited_get(
+    session: requests.Session,
+    rate_limiter: RateLimiter,
+    url: str,
+    **kwargs,
+) -> requests.Response:
+    rate_limiter.wait()
+    log(f"    ⇢ GET {url}")
+    return session.get(url, **kwargs)
 
 
 def safe_filename(text: str, max_len: int = 90) -> str:
@@ -158,7 +235,7 @@ def build_api_url(base_url: str, page: int) -> str:
     ))
 
 
-def warm_up_session(session: requests.Session, base_url: str) -> None:
+def warm_up_session(session: requests.Session, base_url: str, rate_limiter: RateLimiter) -> None:
     """
     Some Daraz catalog searches return HTML unless the session first visits
     the normal page and receives cookies.
@@ -167,7 +244,9 @@ def warm_up_session(session: requests.Session, base_url: str) -> None:
         return
 
     try:
-        session.get(
+        rate_limited_get(
+            session,
+            rate_limiter,
             base_url,
             headers={
                 **HTML_HEADERS,
@@ -306,24 +385,75 @@ def parse_items(data: dict, category: str) -> list[dict]:
         rating = parse_float(item.get("ratingScore"))
         review_count = parse_number(item.get("review"))
 
+        product_id = item.get("itemId") or extract_product_id(url)
+        product_name = item.get("name") or None
+        sold_count = parse_number(
+            item.get("itemSoldCntShow")
+            or item.get("soldCount")
+            or item.get("tradeCount")
+            or item.get("orders")
+        )
+        in_stock = item.get("inStock", True)
+        stock_status = "in_stock" if in_stock else "out_of_stock"
+
         products.append({
-            "product_id": item.get("itemId") or extract_product_id(url),
-            "product_name": item.get("name") or None,
+            # Core identity
+            "platform": "daraz",
+            "product_id": str(product_id) if product_id is not None else None,
+            "sku": str(product_id) if product_id is not None else None,
+            "sku_number": str(product_id) if product_id is not None else None,
+            "name": product_name,
+            "name_bn": None,
+            "product_name": product_name,  # backward-compatible alias
+            "title": product_name,
             "product_url": url or None,
+
+            # Classification
             "category": category,
+            "categories": [category] if category else [],
             "brand": item.get("brandName") or None,
             "seller": item.get("sellerName") or None,
             "location": item.get("location") or None,
+
+            # Pricing
+            "price": current_price,
             "current_price": current_price,
             "original_price": original_price,
-            "discount_pct": discount_pct,
-            "sold_count": None,
+            "discount_percentage": discount_pct,
+            "discount_pct": discount_pct,  # backward-compatible alias
+
+            # Inventory / sales
+            "stock_qty": None,
+            "stock_status": stock_status,
+            "in_stock": in_stock,
+            "sold_count": sold_count,
+            "recent_sales_7d": None,
+            "recent_sales_30d": None,
+            "view_count": None,
+            "view": None,
+
+            # Reviews
             "rating": rating,
             "review_count": review_count,
-            "in_stock": item.get("inStock", True),
-            "is_sponsored": item.get("isSponsored", False),
+
+            # Product details; listing JSON usually does not expose these reliably.
+            "expiry_date": None,
+            "expire_date": None,
+            "color": None,
+            "materials": None,
+            "product_dimension": None,
+            "description": item.get("description") or product_name,
+            "description_bn": None,
+            "product_description": item.get("description") or product_name,
+
+            # Media and metadata
             "image_url": item.get("image") or None,
+            "image_urls": [item.get("image")] if item.get("image") else [],
+            "is_sponsored": item.get("isSponsored", False),
+            "creation_date": None,
+            "upload_date": None,
             "scraped_at": datetime.now(timezone.utc).isoformat(),
+            "raw_payload": item,
         })
 
     return products
@@ -331,32 +461,109 @@ def parse_items(data: dict, category: str) -> list[dict]:
 
 # ── Persistence ───────────────────────────────────────────────────────────────
 
-def dedupe_products(products: list[dict]) -> tuple[list[dict], int]:
-    seen: set[str] = set()
-    unique: list[dict] = []
+def product_key(product: dict) -> str | None:
+    """Stable key used for dedupe/merge across repeated scraper runs."""
+    platform = str(product.get("platform") or "daraz")
+    product_id = product.get("product_id") or product.get("sku") or product.get("sku_number")
+    product_url = product.get("product_url")
 
-    for product in products:
-        key = str(product.get("product_id") or product.get("product_url") or "")
+    if product_id:
+        return f"{platform}:id:{product_id}"
+    if product_url:
+        return f"{platform}:url:{product_url}"
+    return None
 
-        if not key:
-            unique.append(product)
+
+def load_existing_products(output_file: str) -> list[dict]:
+    """Load existing product data so a new run appends/updates instead of wiping it."""
+    path = Path(output_file)
+
+    if not path.exists():
+        return []
+
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+    except json.JSONDecodeError as e:
+        backup = path.with_suffix(path.suffix + f".corrupt_{int(time.time())}.bak")
+        path.rename(backup)
+        log(f"⚠ Existing output JSON was invalid. Moved it to {backup}")
+        write_debug_log(f"JSON decode error in {path}: {e}")
+        return []
+
+    if isinstance(data, list):
+        return [p for p in data if isinstance(p, dict)]
+
+    if isinstance(data, dict):
+        for key in ("products_data", "products", "items", "data"):
+            value = data.get(key)
+            if isinstance(value, list):
+                return [p for p in value if isinstance(p, dict)]
+
+    log(f"⚠ Existing output file {output_file} was not a product list. Starting with an empty list.")
+    return []
+
+
+def merge_products(existing: list[dict], incoming: list[dict]) -> tuple[list[dict], int, int]:
+    """
+    Merge incoming scrape results into existing data.
+
+    Existing records are preserved. If the same product appears again, new non-empty
+    values update the old record, while older fields that the listing page cannot
+    scrape, such as color/materials/dimensions, are not erased.
+    """
+    merged: list[dict] = []
+    index: dict[str, int] = {}
+    inserted = 0
+    updated = 0
+
+    for product in existing:
+        key = product_key(product)
+        if key and key in index:
+            current = merged[index[key]]
+            current.update({k: v for k, v in product.items() if v not in (None, "", [])})
             continue
 
-        if key not in seen:
-            seen.add(key)
-            unique.append(product)
+        if key:
+            index[key] = len(merged)
+        merged.append(product)
 
+    for product in incoming:
+        key = product_key(product)
+        if key and key in index:
+            old = merged[index[key]]
+            first_scraped_at = old.get("first_scraped_at") or old.get("scraped_at")
+            updated_record = old.copy()
+            updated_record.update({k: v for k, v in product.items() if v not in (None, "", [])})
+            if first_scraped_at:
+                updated_record["first_scraped_at"] = first_scraped_at
+            updated_record["last_seen_at"] = product.get("scraped_at") or datetime.now(timezone.utc).isoformat()
+            merged[index[key]] = updated_record
+            updated += 1
+        else:
+            if product.get("scraped_at"):
+                product.setdefault("first_scraped_at", product["scraped_at"])
+                product.setdefault("last_seen_at", product["scraped_at"])
+            if key:
+                index[key] = len(merged)
+            merged.append(product)
+            inserted += 1
+
+    return merged, inserted, updated
+
+
+def save_json(products: list[dict], output_file: str) -> None:
+    path = Path(output_file)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    with path.open("w", encoding="utf-8") as f:
+        json.dump(products, f, ensure_ascii=False, indent=2)
+
+
+def dedupe_products(products: list[dict]) -> tuple[list[dict], int]:
+    unique, inserted, updated = merge_products([], products)
     dropped = len(products) - len(unique)
     return unique, dropped
-
-
-def save_json(products: list[dict], output_file: str) -> int:
-    unique, dropped = dedupe_products(products)
-
-    with open(output_file, "w", encoding="utf-8") as f:
-        json.dump(unique, f, ensure_ascii=False, indent=2)
-
-    return dropped
 
 
 def save_failures(failures: list[dict], path: str = "failures.json") -> None:
@@ -374,6 +581,7 @@ def save_failures(failures: list[dict], path: str = "failures.json") -> None:
 
 def fetch_page(
     session: requests.Session,
+    rate_limiter: RateLimiter,
     base_url: str,
     page: int,
     debug_non_json: bool = True,
@@ -390,14 +598,14 @@ def fetch_page(
 
     try:
         # Warm cookies for catalog search pages
-        warm_up_session(session, base_url)
+        warm_up_session(session, base_url, rate_limiter)
 
         headers = {
             **HEADERS,
             "Referer": base_url,
         }
 
-        resp = session.get(api_url, headers=headers, timeout=45)
+        resp = rate_limited_get(session, rate_limiter, api_url, headers=headers, timeout=45)
         resp.raise_for_status()
 
         content_type = resp.headers.get("content-type", "").lower()
@@ -448,11 +656,17 @@ def scrape(
     delay_max: float,
     output_file: str,
     failures_file: str,
+    rate_limit: int,
 ) -> tuple[list[dict], list[dict]]:
-    all_products: list[dict] = []
+    all_products: list[dict] = load_existing_products(output_file)
+    starting_count = len(all_products)
     failures: list[dict] = []
 
     session = requests.Session()
+    rate_limiter = RateLimiter(max_requests=rate_limit, period_seconds=DEFAULT_RATE_LIMIT_SECONDS)
+
+    if starting_count:
+        log(f"📁 Loaded {starting_count} existing product(s) from {output_file}; new results will be merged, not wiped.")
 
     for cat_name, base_url in categories.items():
         print(f"\n📦 Category: {cat_name}")
@@ -468,7 +682,7 @@ def scrape(
             if not HAS_TQDM:
                 print(f"  → Page {pg}")
 
-            data = fetch_page(session, base_url, pg)
+            data = fetch_page(session, rate_limiter, base_url, pg)
 
             # Retry only retryable failures.
             # NON_JSON is deterministic enough to skip retries.
@@ -478,7 +692,7 @@ def scrape(
 
                 log(f"    ↻ Retrying in {wait}s...")
                 time.sleep(wait)
-                data = fetch_page(session, base_url, pg)
+                data = fetch_page(session, rate_limiter, base_url, pg)
 
             if data is NON_JSON:
                 log(f"  ✗ Skipping page {pg}: category URL does not expose JSON API")
@@ -505,12 +719,14 @@ def scrape(
                 continue
 
             products = parse_items(data, cat_name)
-            all_products.extend(products)
-
-            dropped = save_json(all_products, output_file)
+            all_products, inserted, updated = merge_products(all_products, products)
+            save_json(all_products, output_file)
 
             if products:
-                log(f"  ✓ {len(products)} products (total: {len(all_products)}, {dropped} dupes dropped)")
+                log(
+                    f"  ✓ {len(products)} products found "
+                    f"(+{inserted} new, {updated} updated, total saved: {len(all_products)})"
+                )
             else:
                 log(f"  ⚠ 0 products found on page {pg}")
 
@@ -527,13 +743,27 @@ def scrape(
 
 def print_field_coverage(products: list[dict]) -> None:
     fields = [
-        "product_name",
-        "current_price",
-        "discount_pct",
+        "product_id",
+        "sku",
+        "name",
+        "category",
+        "brand",
+        "seller",
+        "price",
+        "original_price",
+        "discount_percentage",
+        "stock_qty",
+        "sold_count",
         "rating",
         "review_count",
-        "brand",
-        "location",
+        "expiry_date",
+        "color",
+        "materials",
+        "product_dimension",
+        "description",
+        "image_url",
+        "view_count",
+        "product_url",
     ]
 
     total = len(products)
@@ -589,14 +819,27 @@ def parse_args() -> argparse.Namespace:
 
     parser.add_argument(
         "--output",
-        default="daraz_products.json",
-        help="Output JSON file",
+        default="products_data.json",
+        help="Output JSON file. Existing products in this file are preserved and merged.",
     )
 
     parser.add_argument(
         "--failures-output",
         default="failures.json",
         help="Failures JSON file",
+    )
+
+    parser.add_argument(
+        "--rate-limit",
+        type=int,
+        default=DEFAULT_RATE_LIMIT_REQUESTS,
+        help="Maximum HTTP requests per minute. Default: 5",
+    )
+
+    parser.add_argument(
+        "--debug-output",
+        default="scraper_debug.log",
+        help="File where debug output/logs are written. Use an empty string to disable.",
     )
 
     return parser.parse_args()
@@ -633,6 +876,11 @@ def main() -> None:
     if args.delay_min > args.delay_max:
         raise SystemExit("--delay-min cannot be greater than --delay-max.")
 
+    if args.rate_limit < 1:
+        raise SystemExit("--rate-limit must be at least 1 request per minute.")
+
+    setup_debug_log(args.debug_output)
+
     categories = choose_categories(args)
     max_pages = args.max_pages if args.max_pages is not None else interactive_pick_pages(default=3)
 
@@ -643,7 +891,9 @@ def main() -> None:
     print(f"   Categories : {list(categories.keys())}")
     print(f"   Pages/cat  : {max_pages}")
     print(f"   Delay      : {args.delay_min}–{args.delay_max}s")
+    print(f"   Rate limit : {args.rate_limit} request(s)/minute")
     print(f"   Output     : {args.output}")
+    print(f"   Debug log  : {args.debug_output or 'disabled'}")
     print()
 
     started = time.time()
@@ -655,13 +905,14 @@ def main() -> None:
         delay_max=args.delay_max,
         output_file=args.output,
         failures_file=args.failures_output,
+        rate_limit=args.rate_limit,
     )
 
     unique_products, dropped = dedupe_products(products)
     elapsed = time.time() - started
 
     print(f"\n✅ Done in {elapsed:.1f}s")
-    print(f"   Products scraped : {len(unique_products)}")
+    print(f"   Products saved   : {len(unique_products)}")
 
     if dropped:
         print(f"   Dupes dropped    : {dropped}")

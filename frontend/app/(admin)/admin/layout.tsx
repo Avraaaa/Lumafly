@@ -56,6 +56,7 @@ export default async function AdminLayout({
           <NavLink href="/admin/conversations">{t("nav.conversations")}</NavLink>
           <NavLink href="/admin/approvals">{t("nav.approvals")}</NavLink>
           <NavLink href="/admin/analytics">{t("nav.analytics")}</NavLink>
+          <NavLink href="/admin/scraping">{t("nav.scraping")}</NavLink>
         </nav>
         <div className="border-t border-sidebar-border px-4 py-3 text-xs text-sidebar-foreground/60 truncate">
           {user.email}

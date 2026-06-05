@@ -30,19 +30,19 @@ def upgrade() -> None:
 
     # GIN index on analytics_events.metadata (the SQL column name)
     op.execute(
-        "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_analytics_metadata_gin "
+        "CREATE INDEX IF NOT EXISTS idx_analytics_metadata_gin "
         "ON analytics_events USING gin(metadata)"
     )
 
-    # GIN index on chat_messages.metadata_json
+    # GIN index on chat_messages.metadata (SQL column name; Python attr is metadata_json)
     op.execute(
-        "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_chat_message_metadata_gin "
-        "ON chat_messages USING gin(metadata_json)"
+        "CREATE INDEX IF NOT EXISTS idx_chat_message_metadata_gin "
+        "ON chat_messages USING gin(metadata)"
     )
 
 
 def downgrade() -> None:
-    op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_chat_message_metadata_gin")
-    op.execute("DROP INDEX CONCURRENTLY IF EXISTS idx_analytics_metadata_gin")
+    op.execute("DROP INDEX IF EXISTS idx_chat_message_metadata_gin")
+    op.execute("DROP INDEX IF EXISTS idx_analytics_metadata_gin")
     op.drop_index("idx_analytics_session_event", table_name="analytics_events")
     op.drop_index("idx_analytics_product_event", table_name="analytics_events")

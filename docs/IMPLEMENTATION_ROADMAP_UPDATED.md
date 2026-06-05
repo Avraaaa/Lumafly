@@ -319,47 +319,54 @@ For each relevant customer message, extract:
 
 ## Week 17: Daraz/Pickaboo Scraper Integration
 
+**Completed: 2026-06-05**
+
 ### Goal
 
 Merge existing Daraz and Pickaboo scrapers into the backend so competitor data becomes a real input for pricing and marketing.
 
 ### Implementation tasks
 
-- [ ] Create scraper adapter interface: `search_products(query, category, limit)` and `scrape_product(url)`.
-- [ ] Add Daraz adapter.
-- [ ] Add Pickaboo adapter.
-- [ ] Normalize scraped fields into one schema.
-- [ ] Store scraper jobs with status, platform, query, category, started_at, completed_at, error JSON.
-- [ ] Store competitor product records separately from price snapshots.
-- [ ] Store price snapshots every time a competitor product is scraped.
-- [ ] Add manual admin action: scrape competitors for this product.
-- [ ] Add safe rate limiting and retry/backoff.
-- [ ] Add robots/terms awareness note in scraper docs.
+- [x] Create scraper adapter interface: `search_products(query, category, limit)` and `scrape_product(url)`.
+- [x] Add Daraz adapter (`DarazScraper` — async httpx port of standalone scraper.py).
+- [x] Add Pickaboo adapter (`PickabooScraper` — httpx + BeautifulSoup HTML scraper).
+- [x] Normalize scraped fields into one schema (`ScrapedProduct` dataclass in `normalizer.py`).
+- [x] Store scraper jobs with status, platform, query, category, started_at, completed_at, error JSON.
+- [x] Store competitor product records separately from price snapshots.
+- [x] Store price snapshots every time a competitor product is scraped.
+- [x] Add manual admin action: scrape competitors for this product (`POST /api/scraping/jobs/product/{id}`).
+- [x] Add safe rate limiting and retry/backoff (`AsyncRateLimiter` + exponential backoff for 429).
+- [x] Add robots/terms awareness note in scraper docs (module-level docstrings in daraz.py, pickaboo.py).
+- [x] Add `ScrapeBlockedError` / `ScraperRateLimitedError` exception types.
+- [x] Add per-platform circuit breaker (30-minute cooldown on block).
+- [x] Add concurrent job guard (409 if same platform already running).
+- [x] Add `blocked` status to `scrape_jobs` CHECK constraint.
+- [x] Alembic migration `20260605_0008` applied.
 
 ### Scraped fields
 
-- [ ] `platform`
-- [ ] `title`
-- [ ] `brand`
-- [ ] `seller`
-- [ ] `category`
-- [ ] `price`
-- [ ] `original_price`
-- [ ] `discount_percentage`
-- [ ] `stock_status`
-- [ ] `rating`
-- [ ] `review_count`
-- [ ] `sold_count`, if available
-- [ ] `image_url`
-- [ ] `product_url`
-- [ ] `scraped_at`
-- [ ] `raw_payload`
+- [x] `platform`
+- [x] `title` (stored as `external_name`)
+- [x] `brand`
+- [x] `seller` (stored as `external_seller`)
+- [x] `category`
+- [x] `price`
+- [x] `original_price`
+- [x] `discount_percentage`
+- [x] `stock_status`
+- [x] `rating`
+- [x] `review_count`
+- [x] `sold_count`
+- [x] `image_url`
+- [x] `product_url` (stored as `external_url`)
+- [x] `scraped_at`
+- [x] `raw_payload`
 
 ### Acceptance criteria
 
-- Admin can trigger competitor scraping for one product or category.
-- Scrape result is stored and visible in admin.
-- Scraped products are not trusted until matched and confidence-scored.
+- [x] Admin can trigger competitor scraping for one product or category.
+- [x] Scrape result is stored and visible in admin (`/admin/scraping`).
+- [x] Scraped products are not trusted until matched and confidence-scored (match_confidence stays NULL, product_id stays NULL until Week 18).
 
 ---
 

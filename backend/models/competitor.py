@@ -22,7 +22,10 @@ class Platform(Base):
 
 class CompetitorProduct(Base, UUIDPrimaryKey, TimestampMixin):
     __tablename__ = "competitor_products"
-    __table_args__ = (Index("idx_competitor_products_product", "product_id"),)
+    __table_args__ = (
+        Index("idx_competitor_products_product", "product_id"),
+        Index("idx_competitor_products_platform_url", "platform_id", "external_url"),
+    )
 
     product_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"))
     platform_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("platforms.id"))
@@ -31,6 +34,20 @@ class CompetitorProduct(Base, UUIDPrimaryKey, TimestampMixin):
     external_seller: Mapped[Optional[str]] = mapped_column(String(255))
     match_confidence: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 4))
     is_verified: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+
+    # Scraped structured fields (populated from scraper, not from product matching)
+    brand: Mapped[Optional[str]] = mapped_column(String(200))
+    category: Mapped[Optional[str]] = mapped_column(String(200))
+    price: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    original_price: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    discount_percentage: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2))
+    stock_status: Mapped[Optional[str]] = mapped_column(String(30))
+    rating: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2))
+    review_count: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
+    sold_count: Mapped[Optional[int]] = mapped_column(Integer)
+    image_url: Mapped[Optional[str]] = mapped_column(String(1000))
+    scraped_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    raw_payload: Mapped[Optional[dict]] = mapped_column(JSONB)
 
 
 class PriceSnapshot(Base, UUIDPrimaryKey):
@@ -50,11 +67,18 @@ class PriceSnapshot(Base, UUIDPrimaryKey):
 class ScrapeJob(Base, UUIDPrimaryKey, TimestampMixin):
     __tablename__ = "scrape_jobs"
     __table_args__ = (
-        CheckConstraint("status IN ('pending', 'running', 'completed', 'failed')", name="ck_scrape_jobs_status"),
+        CheckConstraint(
+            "status IN ('pending', 'running', 'completed', 'failed', 'blocked')",
+            name="ck_scrape_jobs_status",
+        ),
     )
 
     platform_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("platforms.id"))
+    shop_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("shops.id", ondelete="SET NULL"))
+    triggered_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     status: Mapped[str] = mapped_column(String(20), server_default="pending", nullable=False)
+    query: Mapped[Optional[str]] = mapped_column(String(500))
+    category: Mapped[Optional[str]] = mapped_column(String(200))
     products_scraped: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
     errors: Mapped[Optional[dict]] = mapped_column(JSONB)
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
