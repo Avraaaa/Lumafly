@@ -17,6 +17,7 @@ from backend.models.analytics import AnalyticsEvent
 from backend.models.marketing import MarketingCampaign
 from backend.models.order import Order, OrderItem
 from backend.models.recommendation import ApprovalQueue
+from backend.services.analytics.service import get_chat_feature_topics_by_sku
 
 logger = logging.getLogger(__name__)
 
@@ -390,10 +391,67 @@ def _empty_performance() -> dict[str, Any]:
     return {
         "views": 0,
         "clicks": 0,
+        "add_to_carts": 0,
+        "checkouts": 0,
         "conversions": 0,
         "revenue": 0.0,
+        "ctr": 0.0,
         "conversion_rate": 0.0,
     }
+
+
+_UNDERPERFORMING_THRESHOLDS = {
+    # (ctr_pct_min, conversion_rate_min) — anything below either triggers the tier
+    "critical": (0.5, 0.3),
+    "weak": (1.5, 1.0),
+    "average": (3.0, 2.0),
+}
+
+_CORRECTIVE_ACTIONS: dict[str, str] = {
+    "no_data": "No event data yet — add UTM tracking or launch the campaign to collect signals.",
+    "critical_ctr": (
+        "CTR is critically low: the ad creative or headline is not resonating. "
+        "A/B test a new image and rewrite the key message to focus on a single benefit."
+    ),
+    "critical_conv": (
+        "Clicks are coming in but nobody is buying. Check the landing page for friction: "
+        "slow load time, unclear CTA, or a price mismatch with the ad copy."
+    ),
+    "weak_ctr": (
+        "CTR is below average. Try carousel/video formats and tighten the target audience "
+        "to reduce wasted impressions."
+    ),
+    "weak_conv": (
+        "Conversion rate is below average. Consider adding social proof (reviews), "
+        "a limited-time offer, or a free delivery threshold to improve checkout confidence."
+    ),
+    "healthy": "Campaign is performing at or above benchmark — maintain current settings.",
+}
+
+
+def _classify_campaign_performance(metrics: dict[str, Any]) -> dict[str, str]:
+    """Return {performance_tier, corrective_action} for a campaign's metrics."""
+    views = int(metrics.get("views") or 0)
+    clicks = int(metrics.get("clicks") or 0)
+    conversions = int(metrics.get("conversions") or 0)
+    ctr = float(metrics.get("ctr") or 0.0)
+    conv_rate = float(metrics.get("conversion_rate") or 0.0)
+
+    if views == 0 and clicks == 0:
+        return {"performance_tier": "no_data", "corrective_action": _CORRECTIVE_ACTIONS["no_data"]}
+
+    crit_ctr, crit_conv = _UNDERPERFORMING_THRESHOLDS["critical"]
+    weak_ctr, weak_conv = _UNDERPERFORMING_THRESHOLDS["weak"]
+
+    if ctr < crit_ctr and views >= 20:
+        return {"performance_tier": "critical", "corrective_action": _CORRECTIVE_ACTIONS["critical_ctr"]}
+    if conv_rate < crit_conv and clicks >= 10:
+        return {"performance_tier": "critical", "corrective_action": _CORRECTIVE_ACTIONS["critical_conv"]}
+    if ctr < weak_ctr and views >= 10:
+        return {"performance_tier": "weak", "corrective_action": _CORRECTIVE_ACTIONS["weak_ctr"]}
+    if conv_rate < weak_conv and clicks >= 5:
+        return {"performance_tier": "weak", "corrective_action": _CORRECTIVE_ACTIONS["weak_conv"]}
+    return {"performance_tier": "healthy", "corrective_action": _CORRECTIVE_ACTIONS["healthy"]}
 
 
 def _calculate_conversion_rate(views: int, clicks: int, conversions: int) -> float:
@@ -481,7 +539,9 @@ async def get_campaign_performance(db: AsyncSession, shop_id: UUID) -> dict[str,
                 COUNT(*) FILTER (
                     WHERE event_type IN ('page_view', 'campaign_view', 'product_view')
                 )::int AS views,
-                COUNT(*) FILTER (WHERE event_type = 'campaign_click')::int AS clicks
+                COUNT(*) FILTER (WHERE event_type = 'campaign_click')::int AS clicks,
+                COUNT(*) FILTER (WHERE event_type = 'add_to_cart')::int AS add_to_carts,
+                COUNT(*) FILTER (WHERE event_type IN ('checkout_start', 'checkout'))::int AS checkouts
             FROM attributed_events
             WHERE campaign_id IS NOT NULL
             GROUP BY campaign_id
@@ -495,6 +555,8 @@ async def get_campaign_performance(db: AsyncSession, shop_id: UUID) -> dict[str,
             **_empty_performance(),
             "views": int(row["views"] or 0),
             "clicks": int(row["clicks"] or 0),
+            "add_to_carts": int(row["add_to_carts"] or 0),
+            "checkouts": int(row["checkouts"] or 0),
         }
 
     conversion_result = await db.execute(
@@ -539,11 +601,17 @@ async def get_campaign_performance(db: AsyncSession, shop_id: UUID) -> dict[str,
         metrics["revenue"] = float(row["revenue"] or 0)
 
     for metrics in out.values():
+        views = int(metrics["views"])
+        clicks = int(metrics["clicks"])
+        metrics["ctr"] = round(clicks / views * 100, 2) if views > 0 else 0.0
         metrics["conversion_rate"] = _calculate_conversion_rate(
-            int(metrics["views"]),
-            int(metrics["clicks"]),
+            views,
+            clicks,
             int(metrics["conversions"]),
         )
+        classification = _classify_campaign_performance(metrics)
+        metrics["performance_tier"] = classification["performance_tier"]
+        metrics["corrective_action"] = classification["corrective_action"]
 
     return out
 
@@ -994,6 +1062,51 @@ async def get_marketing_intelligence_context(db: AsyncSession, shop_id: UUID) ->
         {"shop_id": str(shop_id)},
     )
 
+    # Competitor price position: our products priced above verified competitor median
+    competitor_cheaper = await db.execute(
+        text("""
+            WITH latest_snaps AS (
+                SELECT DISTINCT ON (cp.id)
+                    cp.product_id,
+                    cp.match_confidence,
+                    ps.price AS comp_price
+                FROM competitor_products cp
+                JOIN price_snapshots ps ON ps.competitor_product_id = cp.id
+                WHERE cp.match_confidence >= 0.70
+                  AND ps.in_stock = TRUE
+                ORDER BY cp.id, ps.scraped_at DESC
+            ),
+            comp_median AS (
+                SELECT
+                    product_id,
+                    COUNT(*)::int AS competitor_count,
+                    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY comp_price) AS median_price
+                FROM latest_snaps
+                GROUP BY product_id
+                HAVING COUNT(*) >= 2
+            )
+            SELECT
+                p.id::text AS product_id,
+                p.name,
+                p.sku,
+                p.price::numeric AS our_price,
+                cm.median_price::numeric AS competitor_median,
+                cm.competitor_count,
+                ROUND(((p.price - cm.median_price) / NULLIF(cm.median_price, 0)) * 100, 1) AS gap_pct
+            FROM comp_median cm
+            JOIN products p ON p.id = cm.product_id
+            WHERE p.shop_id = CAST(:shop_id AS uuid)
+              AND p.is_active = TRUE
+              AND p.price > cm.median_price * 1.05
+            ORDER BY gap_pct DESC
+            LIMIT 6
+        """),
+        {"shop_id": str(shop_id)},
+    )
+
+    # Top feature topics customers ask about (shop-wide, last 30 days)
+    feature_topics = await get_chat_feature_topics_by_sku(db, shop_id, days=30, limit=8)
+
     return {
         "top_viewed_products": [dict(row) for row in top_views.mappings().all()],
         "recent_search_terms": [dict(row) for row in search_terms.mappings().all()],
@@ -1011,6 +1124,8 @@ async def get_marketing_intelligence_context(db: AsyncSession, shop_id: UUID) ->
         "near_expiry_products": [dict(row) for row in near_expiry.mappings().all()],
         "high_rating_low_views": [dict(row) for row in high_rating_low_views.mappings().all()],
         "high_sales_low_stock": [dict(row) for row in high_sales_low_stock.mappings().all()],
+        "competitor_cheaper_products": [dict(row) for row in competitor_cheaper.mappings().all()],
+        "top_feature_topics": feature_topics,
     }
 
 
@@ -1130,7 +1245,25 @@ def _build_suggestion_prompt(
         for p in high_sales_ls[:6]:
             lines.append(f"- {p['name']} | stock: {p['stock_qty']} | sold: {p['sales_count']}")
         lines.append("  -> Avoid promoting these products with discounts. Consider inventory urgency messaging instead.")
-    # TODO: re-enable competitor price signal after product matching completes
+    competitor_cheaper = intelligence.get("competitor_cheaper_products") or []
+    if competitor_cheaper:
+        lines.append("\n=== PRODUCTS PRICED ABOVE COMPETITOR MEDIAN (price-sensitive opportunity) ===")
+        for p in competitor_cheaper[:6]:
+            lines.append(
+                f"- {p['name']} | our price: {p['our_price']} BDT | competitor median: {p['competitor_median']} BDT"
+                f" | gap: +{p['gap_pct']}% | {p['competitor_count']} competitors"
+            )
+        lines.append(
+            "  -> For these products, avoid pure discount campaigns — instead highlight unique value, bundle with "
+            "complementary items, or use 'quality guarantee' messaging to justify the premium."
+        )
+    feature_topics = intelligence.get("top_feature_topics") or []
+    if feature_topics:
+        lines.append("\n=== TOP PRODUCT FEATURES CUSTOMERS ASK ABOUT (use in ad copy) ===")
+        for ft in feature_topics[:8]:
+            sku_note = f" (SKU: {ft['sku']})" if ft.get("sku") else ""
+            lines.append(f"- {ft['topic']}{sku_note}: mentioned {ft.get('count', 0)}x in customer chats")
+        lines.append("  -> Incorporate these features prominently in campaign key messages and creatives.")
     lines.append(
         "\nIMPORTANT: Make campaigns diverse - suggest at least one social media campaign, "
         "one direct customer engagement campaign (WhatsApp or SMS), and one in-store or discount campaign."

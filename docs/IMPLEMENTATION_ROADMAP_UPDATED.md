@@ -492,7 +492,7 @@ Use enriched product data, customer analytics, and competitor matches to make sa
 
 ---
 
-## Week 21: Marketing Engine Upgrade
+## Week 21: Marketing Engine Upgrade ✅ Completed
 
 ### Goal
 
@@ -500,35 +500,35 @@ Make marketing recommendations use campaign attribution, product analytics, cust
 
 ### Inputs
 
-- [ ] Views by product
-- [ ] Sales by product
-- [ ] Conversion rate
-- [ ] Search terms
-- [ ] Chat feature topics by SKU
-- [ ] Customer segment behavior
-- [ ] Stock quantity
-- [ ] Expiry status
-- [ ] Rating/reviews
-- [ ] Competitor price position
-- [ ] Campaign performance history
+- [x] Views by product
+- [x] Sales by product
+- [x] Conversion rate
+- [x] Search terms
+- [x] Chat feature topics by SKU
+- [x] Customer segment behavior
+- [x] Stock quantity
+- [x] Expiry status
+- [x] Rating/reviews
+- [x] Competitor price position
+- [x] Campaign performance history
 
 ### Suggestions to support
 
-- [ ] High views + low sales: improve offer, product page, trust, price, or campaign targeting.
-- [ ] High rating + low views: discovery campaign.
-- [ ] Near expiry + enough stock: clearance campaign.
-- [ ] Frequently asked feature: campaign copy should highlight that feature.
-- [ ] High sales + low stock: avoid promotion until restocked.
-- [ ] Competitor cheaper: suggest bundle/value messaging instead of blind discount.
-- [ ] Segment-specific campaigns based on customer behavior.
+- [x] High views + low sales: improve offer, product page, trust, price, or campaign targeting.
+- [x] High rating + low views: discovery campaign.
+- [x] Near expiry + enough stock: clearance campaign.
+- [x] Frequently asked feature: campaign copy should highlight that feature.
+- [x] High sales + low stock: avoid promotion until restocked.
+- [x] Competitor cheaper: suggest bundle/value messaging instead of blind discount.
+- [x] Segment-specific campaigns based on customer behavior.
 
 ### Campaign tracking
 
-- [ ] Generate campaign links with `cc_campaign`, `utm_source`, `utm_medium`, and `utm_campaign`.
-- [ ] Track impressions, clicks, product views, add-to-cart, checkout started, conversions, revenue, and profit.
-- [ ] Compare campaign period with 7-day and 30-day baseline.
-- [ ] Calculate CTR, conversion rate, revenue, gross profit, campaign cost, ROAS, ROI, and incremental profit.
-- [ ] Show underperforming campaigns and suggested corrective action.
+- [x] Generate campaign links with `cc_campaign`, `utm_source`, `utm_medium`, and `utm_campaign`.
+- [x] Track impressions, clicks, product views, add-to-cart, checkout started, conversions, revenue, and profit.
+- [x] Compare campaign period with 7-day and 30-day baseline.
+- [x] Calculate CTR, conversion rate, revenue, gross profit, campaign cost, ROAS, ROI, and incremental profit.
+- [x] Show underperforming campaigns and suggested corrective action.
 
 ### Acceptance criteria
 

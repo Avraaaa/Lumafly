@@ -63,6 +63,7 @@ import type {
   CampaignLink,
   MarketingSummary,
   CampaignCopyVariant,
+  PerformanceTier,
   Product,
 } from "@/lib/types";
 
@@ -317,6 +318,28 @@ function PriorityBadge({ priority, label }: { priority: string; label?: string }
   return (
     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${PRIORITY_COLORS[priority] ?? PRIORITY_COLORS.normal}`}>
       {label ?? priority}
+    </span>
+  );
+}
+
+const PERFORMANCE_TIER_STYLES: Record<PerformanceTier, string> = {
+  no_data:  "bg-gray-50 text-gray-500 ring-gray-400/20",
+  critical: "bg-red-50 text-red-700 ring-red-600/20",
+  weak:     "bg-yellow-50 text-yellow-700 ring-yellow-600/20",
+  healthy:  "bg-green-50 text-green-700 ring-green-600/20",
+};
+
+const PERFORMANCE_TIER_LABELS: Record<PerformanceTier, string> = {
+  no_data:  "No data",
+  critical: "Underperforming",
+  weak:     "Below average",
+  healthy:  "Healthy",
+};
+
+function PerformanceTierBadge({ tier }: { tier: PerformanceTier }) {
+  return (
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${PERFORMANCE_TIER_STYLES[tier]}`}>
+      {PERFORMANCE_TIER_LABELS[tier]}
     </span>
   );
 }
@@ -880,8 +903,18 @@ export default function MarketingPage() {
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 text-[11px] text-muted-foreground">
-                          {c.performance.views} views / {c.performance.conversions} conv
+                        <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[11px] text-muted-foreground">
+                            {c.performance.views}v / {c.performance.clicks}cl / {c.performance.conversions} conv
+                          </span>
+                          {c.performance.ctr > 0 && (
+                            <span className="text-[10px] text-muted-foreground">
+                              CTR {c.performance.ctr}%
+                            </span>
+                          )}
+                          {c.performance.performance_tier && c.performance.performance_tier !== "no_data" && (
+                            <PerformanceTierBadge tier={c.performance.performance_tier} />
+                          )}
                         </div>
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
@@ -1028,14 +1061,28 @@ export default function MarketingPage() {
                               )}
                             </div>
                             <div>
-                              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-1">{t("directAttribution")}</p>
+                              <div className="flex items-center justify-between mb-1 gap-2 flex-wrap">
+                                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("directAttribution")}</p>
+                                {c.performance.performance_tier && (
+                                  <PerformanceTierBadge tier={c.performance.performance_tier} />
+                                )}
+                              </div>
                               <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                                 <span>{t("colViews")}: {c.performance.views}</span>
                                 <span>{t("colClicks")}: {c.performance.clicks}</span>
+                                <span>CTR: {c.performance.ctr ?? 0}%</span>
+                                <span>Add to cart: {c.performance.add_to_carts ?? 0}</span>
+                                <span>Checkouts: {c.performance.checkouts ?? 0}</span>
                                 <span>{t("colConversions")}: {c.performance.conversions}</span>
                                 <span>{t("colRevenue")}: {formatMoney(c.performance.revenue)}</span>
                                 <span>{t("colRate")}: {c.performance.conversion_rate}%</span>
                               </div>
+                              {c.performance.corrective_action && c.performance.performance_tier !== "healthy" && c.performance.performance_tier !== "no_data" && (
+                                <div className="mt-2 rounded-md bg-yellow-50 border border-yellow-200 px-3 py-2 text-xs text-yellow-800">
+                                  <span className="font-semibold">Suggestion: </span>
+                                  {c.performance.corrective_action}
+                                </div>
+                              )}
                               {c.lift && <LiftPanel liftData={c.lift} />}
                               <FinancialsPanel financials={c.financials} />
                             </div>

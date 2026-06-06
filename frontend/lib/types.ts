@@ -270,12 +270,19 @@ export interface Campaign {
   updated_at: string;
 }
 
+export type PerformanceTier = "no_data" | "critical" | "weak" | "healthy";
+
 export interface CampaignPerformance {
   views: number;
   clicks: number;
+  add_to_carts: number;
+  checkouts: number;
   conversions: number;
   revenue: number;
+  ctr: number;
   conversion_rate: number;
+  performance_tier?: PerformanceTier;
+  corrective_action?: string;
 }
 
 export interface CampaignListResponse {
