@@ -6,6 +6,8 @@ import {
   ArrowUp,
   BarChart3,
   CheckCircle,
+  Eye,
+  FileJson,
   Loader2,
   RefreshCw,
   Scale,
@@ -38,9 +40,10 @@ import {
   getPricingAnalysis,
   getPricingSuggestions,
   loadPricingDemoData,
+  importScrapedJson,
   simulatePriceChange,
   type CompetitorPriceItem,
-  type DemandSource,
+
   type PricingAnalysisItem,
   type PricingAnalysisSummary,
   type PricingInventoryVerdict,
@@ -59,6 +62,7 @@ const TIER_STYLES: Record<PricingTier, string> = {
   underpriced: "bg-blue-50 text-blue-700 ring-blue-600/20",
   critical_underpriced: "bg-purple-50 text-purple-700 ring-purple-600/20",
   low_confidence: "bg-slate-50 text-slate-500 ring-slate-400/20",
+  weak_match: "bg-yellow-50 text-yellow-700 ring-yellow-600/20",
 };
 
 function getTierLabel(tier: PricingTier, tLabels: ReturnType<typeof useTranslations>): string {
@@ -129,35 +133,6 @@ function getPricingErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Pricing request failed";
 }
 
-function DemandSourceBadge({
-  baseline,
-  source,
-  label,
-}: {
-  baseline: number;
-  source: DemandSource | string;
-  label: string;
-}) {
-  const isDemo = source === "demo_default";
-  const isEstimate = source === "product_sales_count_estimate" || source === "category_average";
-  return (
-    <div className="sm:col-span-2 space-y-1">
-      <p className="text-xs text-muted-foreground">
-        <span className="font-medium">Baseline demand:</span>{" "}
-        {baseline} units/month · {label}
-      </p>
-      {isDemo ? (
-        <p className="text-xs text-amber-600 font-medium">
-          Demo fallback — no real sales data found. Add real orders for accurate simulation.
-        </p>
-      ) : isEstimate ? (
-        <p className="text-xs text-muted-foreground/70">
-          Low confidence estimate — based on historical averages, not recent orders.
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 function KpiCard({
   label,
@@ -388,6 +363,20 @@ export default function PricingPage() {
     });
   }
 
+  function handleImportScrapedJson() {
+    startTransition(async () => {
+      setMessage(null);
+      setError(null);
+      try {
+        const result = await importScrapedJson();
+        setMessage(result.message);
+        load();
+      } catch (err: unknown) {
+        setError(getPricingErrorMessage(err));
+      }
+    });
+  }
+
   function handleGenerateSuggestions() {
     startTransition(async () => {
       setMessage(null);
@@ -492,28 +481,41 @@ export default function PricingPage() {
 
   function handleJumpToSimulation(suggestion: PricingSuggestion) {
     const d = suggestion.details;
-    if (d?.product_id) {
-      setSelectedProductId(String(d.product_id));
-      if (d.recommended_price) {
-        setProposedPrice(String(toNumber(d.recommended_price as string | number)));
-      }
-      setSimulation(null);
-      // Optional: scroll to the simulator section
-      setTimeout(() => {
-        document.getElementById("simulator-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }, 50);
+    if (!d?.product_id) return;
+    const productId = String(d.product_id);
+    const item = items.find((i) => i.product_id === productId);
+    const price = d.recommended_price
+      ? toNumber(d.recommended_price as string | number)
+      : toNumber(item?.our_price);
+    setSelectedProductId(productId);
+    setProposedPrice(String(price));
+    setSimulation(null);
+    setTimeout(() => {
+      document.getElementById("simulator-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+    if (price > 0 && productId) {
+      startTransition(async () => {
+        setError(null);
+        try {
+          const result = await simulatePriceChange(productId, price);
+          setSimulation(result);
+        } catch {
+          // user can still click Simulate manually
+        }
+      });
     }
   }
 
-  function handleReviewData(productId: string) {
-    setReviewProductId(productId);
-    setIsCompetitorsExpanded(true);
-    setTimeout(() => {
-      document.getElementById("competitor-feed-section")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 50);
+  function handleJumpToSuggestion(productId: string) {
+    const cardId = `suggestion-card-${productId}`;
+    const el = document.getElementById(cardId);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("ring-2", "ring-blue-400");
+      setTimeout(() => el.classList.remove("ring-2", "ring-blue-400"), 1500);
+    } else {
+      document.getElementById("pending-suggestions-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
   function handleSimulate() {
@@ -549,6 +551,10 @@ export default function PricingPage() {
           <Button variant="outline" size="sm" onClick={handleLoadDemoData} disabled={isPending}>
             {isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}
             {t("btnLoadDemo")}
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleImportScrapedJson} disabled={isPending}>
+            {isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileJson className="mr-1 h-4 w-4" />}
+            Import Scraped JSON
           </Button>
           {suggestions.length > 0 && (
             <Button
@@ -717,7 +723,7 @@ export default function PricingPage() {
                         <td className="px-4 py-3">
                           <div className="font-medium">{item.product_name}</div>
                           <div className="text-xs text-muted-foreground">
-                            {item.sku ?? "-"} · {item.valid_competitor_count ?? item.competitor_count} valid competitors
+                            {item.sku ?? "-"} · {item.valid_competitor_count ?? item.competitor_count} {t("colCompetitors")}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-right">{formatMoney(item.our_price)}</td>
@@ -735,18 +741,18 @@ export default function PricingPage() {
                           <TierBadge tier={item.variance_tier} label={getTierLabel(item.variance_tier, tLabels)} />
                         </td>
                         <td className="hidden px-4 py-3 text-xs text-muted-foreground lg:table-cell">
-                          {item.suggested_action === "review_matches" ? (
+                          <div className="flex items-center gap-1">
+                            <span>{ACTION_LABELS[item.suggested_action] ?? item.suggested_action}</span>
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleReviewData(item.product_id)}
-                              className="h-7 px-2 text-xs text-blue-700 hover:bg-blue-50 hover:text-blue-800"
+                              onClick={() => handleJumpToSuggestion(item.product_id)}
+                              title={t("btnReviewCompetitors")}
+                              className="h-6 w-6 p-0 text-muted-foreground hover:text-blue-700 hover:bg-blue-50"
                             >
-                              Review Data
+                              <Eye className="h-3.5 w-3.5" />
                             </Button>
-                          ) : (
-                            ACTION_LABELS[item.suggested_action] ?? item.suggested_action
-                          )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -823,11 +829,6 @@ export default function PricingPage() {
             ) : null}
             {simulation ? (
               <div className="grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
-                <DemandSourceBadge
-                  baseline={simulation.baseline_units}
-                  source={simulation.demand_source}
-                  label={simulation.demand_source_label}
-                />
                 <Metric
                   label="Projected Units"
                   value={`${simulation.baseline_units} → ${simulation.estimated_units}`}
@@ -868,7 +869,7 @@ export default function PricingPage() {
         </div>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3" id="pending-suggestions-section">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-base font-semibold">{t("pendingSuggestionsTitle")}</h3>
           <span className="text-xs text-muted-foreground">{suggestions.length} pending</span>
@@ -889,11 +890,15 @@ export default function PricingPage() {
               return (
                 <div
                   key={suggestion.id}
-                  className={`rounded-lg border p-4 ${PRIORITY_COLORS[suggestion.priority] ?? PRIORITY_COLORS.normal}`}
+                  id={`suggestion-card-${d.product_id}`}
+                  className={`rounded-lg border p-4 transition-shadow ${PRIORITY_COLORS[suggestion.priority] ?? PRIORITY_COLORS.normal}`}
                 >
                   <div className="flex items-start justify-between gap-3 mb-3">
-                    <p className="text-sm font-semibold leading-snug">{suggestion.summary}</p>
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <p className="text-sm font-semibold leading-snug">{d.product_name ?? suggestion.summary}</p>
+                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                      {d.variance_tier ? (
+                        <TierBadge tier={d.variance_tier as PricingTier} label={getTierLabel(d.variance_tier as PricingTier, tLabels)} />
+                      ) : null}
                       {d.confidence ? (
                         <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ${confidenceColors[d.confidence] ?? confidenceColors.low}`}>
                           {d.confidence} confidence

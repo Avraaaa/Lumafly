@@ -52,6 +52,7 @@ class CompetitorProduct(Base, UUIDPrimaryKey, TimestampMixin):
     # Matching fields (populated by matching service in Week 18)
     match_reason: Mapped[Optional[dict]] = mapped_column(JSONB)
     matched_by: Mapped[Optional[str]] = mapped_column(String(20))  # auto|verified|rejected|manual
+    matched_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class CompetitorEmbedding(Base, UUIDPrimaryKey):

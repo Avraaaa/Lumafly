@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -16,6 +17,7 @@ from backend.services.scraper.runner import (
     run_scrape_job,
 )
 from backend.services.scraper.schemas import (
+    CompetitorProductListResponse,
     CompetitorProductResponse,
     PlatformStatusResponse,
     ScrapeJobListResponse,
@@ -24,6 +26,7 @@ from backend.services.scraper.schemas import (
     TriggerScrapeRequest,
 )
 from backend.services.scraper.service import (
+    count_competitor_products,
     count_jobs,
     create_scrape_job,
     get_active_job_for_platform,
@@ -31,9 +34,14 @@ from backend.services.scraper.service import (
     get_or_create_platform,
     list_competitor_products,
     list_jobs,
+    run_import_json_job,
 )
 
 router = APIRouter(tags=["scraper"])
+
+_JSON_DATA_PATH = (
+    Path(__file__).resolve().parents[3] / "scraper demo" / "scraperactual" / "products_data.json"
+)
 
 
 def _require_shop(user: User) -> uuid.UUID:
@@ -174,17 +182,15 @@ async def get_scrape_job_status(
     return job
 
 
-@router.get("/competitors", response_model=list[CompetitorProductResponse])
+@router.get("/competitors", response_model=CompetitorProductListResponse)
 async def list_scraped_competitors(
-    limit: int = Query(50, ge=1, le=200),
+    limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
     platform: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_role("owner", "staff", "viewer")),
 ):
-    """
-    List scraped competitor products (all unmatched to own products until Week 18).
-    """
+    """List scraped competitor products with total count for pagination."""
     _require_shop(user)
 
     platform_id: Optional[int] = None
@@ -199,7 +205,8 @@ async def list_scraped_competitors(
             platform_id = p.id
 
     items = await list_competitor_products(db, limit=limit, offset=offset, platform_id=platform_id)
-    return items
+    total = await count_competitor_products(db, platform_id=platform_id)
+    return CompetitorProductListResponse(items=items, total=total)
 
 
 @router.get("/status", response_model=list[PlatformStatusResponse])
@@ -216,3 +223,26 @@ async def get_scraper_status(
         )
         for platform in ("daraz", "pickaboo", "chaldal")
     ]
+
+
+@router.post("/import-json", status_code=status.HTTP_202_ACCEPTED)
+async def import_scraped_json(
+    user: User = Depends(require_role("owner", "staff")),
+):
+    """Import products_data.json into competitor_products + price_snapshots.
+
+    Returns immediately — import runs in the background (6 000+ items).
+    After it completes, call POST /matching/run to link competitors to your
+    own products, then POST /pricing/generate-suggestions for variance scores.
+    """
+    _require_shop(user)
+    if not _JSON_DATA_PATH.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="products_data.json not found at expected path",
+        )
+    asyncio.create_task(run_import_json_job(_JSON_DATA_PATH))
+    return {
+        "status": "started",
+        "message": "Import running in background (~30 seconds). Once done, run 'Run Matching' on the Matching page — then competitor data will appear here.",
+    }

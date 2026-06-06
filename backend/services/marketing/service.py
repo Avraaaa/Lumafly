@@ -6,6 +6,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
+from urllib.parse import urlencode
 from uuid import UUID
 
 from sqlalchemy import case, func, select, text
@@ -127,25 +128,26 @@ async def _fetch_scope_metrics(
 
 
 async def _capture_baseline(db: AsyncSession, campaign: MarketingCampaign) -> None:
-    """Store a before-campaign metrics snapshot in campaign.config['_baseline']."""
+    """Store before-campaign metrics snapshot with both 30d and 7d windows in campaign.config['_baseline']."""
     now = datetime.now(timezone.utc)
     window_end = campaign.starts_at or now
     if window_end.tzinfo is None:
         window_end = window_end.replace(tzinfo=timezone.utc)
-    window_start = window_end - timedelta(days=BASELINE_WINDOW_DAYS)
 
     cfg = campaign.config or {}
     raw_ids = cfg.get("product_ids") or []
     product_ids = [str(pid) for pid in raw_ids if _UUID_RE.match(str(pid))]
     scope = "specific_products" if product_ids else "shop_wide"
+    pids = product_ids if product_ids else None
 
     try:
-        metrics = await _fetch_scope_metrics(
-            db,
-            campaign.shop_id,
-            product_ids if product_ids else None,
-            window_start,
-            window_end,
+        metrics_30d = await _fetch_scope_metrics(
+            db, campaign.shop_id, pids,
+            window_end - timedelta(days=30), window_end,
+        )
+        metrics_7d = await _fetch_scope_metrics(
+            db, campaign.shop_id, pids,
+            window_end - timedelta(days=7), window_end,
         )
     except Exception as exc:
         logger.warning("Failed to capture campaign baseline for %s: %s", campaign.id, exc)
@@ -154,26 +156,48 @@ async def _capture_baseline(db: AsyncSession, campaign: MarketingCampaign) -> No
     updated_config = dict(cfg)
     updated_config["_baseline"] = {
         "captured_at": now.isoformat(),
-        "window_days": BASELINE_WINDOW_DAYS,
-        "window_start": window_start.isoformat(),
-        "window_end": window_end.isoformat(),
         "scope": scope,
         "product_ids": product_ids,
-        **metrics,
+        "window_end": window_end.isoformat(),
+        "30d": {
+            "window_days": 30,
+            "window_start": (window_end - timedelta(days=30)).isoformat(),
+            **metrics_30d,
+        },
+        "7d": {
+            "window_days": 7,
+            "window_start": (window_end - timedelta(days=7)).isoformat(),
+            **metrics_7d,
+        },
     }
     campaign.config = updated_config
 
 
 async def compute_campaign_lift(db: AsyncSession, campaign: MarketingCampaign) -> dict[str, Any] | None:
-    """Compute before/after lift vs the stored baseline. Returns None if no baseline."""
+    """Compute before/after lift vs stored baselines. Returns {lift_30d, lift_7d} or None."""
     cfg = campaign.config or {}
-    baseline = cfg.get("_baseline")
-    if not baseline:
+    baseline_raw = cfg.get("_baseline")
+    if not baseline_raw:
         return None
 
+    # Detect new nested format (has "30d" key) vs old flat format
+    if "30d" in baseline_raw:
+        scope = baseline_raw.get("scope", "shop_wide")
+        product_ids = baseline_raw.get("product_ids") or []
+        window_end_str = baseline_raw.get("window_end", "")
+        b30 = baseline_raw.get("30d") or {}
+        b7 = baseline_raw.get("7d")
+    else:
+        # Old flat format — treat as 30d only
+        scope = baseline_raw.get("scope", "shop_wide")
+        product_ids = baseline_raw.get("product_ids") or []
+        window_end_str = baseline_raw.get("window_end", "")
+        b30 = baseline_raw
+        b7 = None
+
     try:
-        period_start = datetime.fromisoformat(baseline["window_end"])
-    except (KeyError, ValueError):
+        period_start = datetime.fromisoformat(window_end_str)
+    except (ValueError, TypeError):
         return None
     if period_start.tzinfo is None:
         period_start = period_start.replace(tzinfo=timezone.utc)
@@ -186,53 +210,159 @@ async def compute_campaign_lift(db: AsyncSession, campaign: MarketingCampaign) -
             ends = ends.replace(tzinfo=timezone.utc)
         period_end = min(now, ends)
 
-    baseline_days = float(baseline.get("window_days", BASELINE_WINDOW_DAYS))
     campaign_days = max((period_end - period_start).total_seconds() / 86400, 0.0)
-    product_ids = baseline.get("product_ids") or []
+    pids = product_ids if product_ids else None
 
     if campaign_days > 0:
         try:
-            current = await _fetch_scope_metrics(
-                db,
-                campaign.shop_id,
-                product_ids if product_ids else None,
-                period_start,
-                period_end,
-            )
+            current = await _fetch_scope_metrics(db, campaign.shop_id, pids, period_start, period_end)
         except Exception as exc:
             logger.warning("Failed to compute campaign lift for %s: %s", campaign.id, exc)
             return None
     else:
         current = {"views": 0, "orders": 0, "units_sold": 0, "revenue": 0.0}
 
-    def _pct(b_val: float, c_val: float) -> float | None:
-        b_pd = b_val / max(baseline_days, 1)
-        c_pd = c_val / max(campaign_days, 0.5)
-        if b_pd <= 0:
-            return None
-        return round(((c_pd - b_pd) / b_pd) * 100, 1)
+    def _build_lift(baseline: dict) -> dict:
+        baseline_days = float(baseline.get("window_days", BASELINE_WINDOW_DAYS))
 
-    b_rev_pd = baseline["revenue"] / max(baseline_days, 1)
-    c_rev_pd = current["revenue"] / max(campaign_days, 0.5)
-    est_incremental = round((c_rev_pd - b_rev_pd) * campaign_days, 2)
+        def _pct(b_val: float, c_val: float) -> float | None:
+            b_pd = b_val / max(baseline_days, 1)
+            c_pd = c_val / max(campaign_days, 0.5)
+            if b_pd <= 0:
+                return None
+            return round(((c_pd - b_pd) / b_pd) * 100, 1)
+
+        b_rev_pd = baseline["revenue"] / max(baseline_days, 1)
+        c_rev_pd = current["revenue"] / max(campaign_days, 0.5)
+        est_incremental = round((c_rev_pd - b_rev_pd) * campaign_days, 2)
+        return {
+            "scope": scope,
+            "baseline_days": baseline_days,
+            "campaign_days_elapsed": round(campaign_days, 1),
+            "views_before": baseline["views"],
+            "views_after": current["views"],
+            "views_pct_change": _pct(baseline["views"], current["views"]),
+            "orders_before": baseline["orders"],
+            "orders_after": current["orders"],
+            "orders_pct_change": _pct(baseline["orders"], current["orders"]),
+            "units_before": baseline["units_sold"],
+            "units_after": current["units_sold"],
+            "revenue_before": baseline["revenue"],
+            "revenue_after": current["revenue"],
+            "revenue_pct_change": _pct(baseline["revenue"], current["revenue"]),
+            "estimated_incremental_revenue": est_incremental,
+            "note": "Estimated lift: observed change in product metrics, not causal attribution.",
+        }
+
+    lift_30d = _build_lift(b30) if b30 and "views" in b30 else None
+    lift_7d = _build_lift(b7) if b7 and "views" in b7 else None
+    return {"lift_30d": lift_30d, "lift_7d": lift_7d}
+
+
+def _derive_medium(campaign_type: str) -> str:
+    if campaign_type in ("facebook_ads", "google_ads"):
+        return "paid"
+    if campaign_type in ("whatsapp", "sms"):
+        return "messaging"
+    if campaign_type == "in_store":
+        return "offline"
+    return "campaign"
+
+
+def generate_campaign_link(campaign: MarketingCampaign, base_url: str = "https://yourshop.com") -> dict[str, Any]:
+    slug = re.sub(r"[^a-z0-9]+", "_", (campaign.name or "campaign").lower()).strip("_") or "campaign"
+    medium = _derive_medium(campaign.type or "general")
+    cfg = campaign.config or {}
+    raw_src = str(cfg.get("platform") or campaign.type or "campaign")
+    source = re.sub(r"[^a-z0-9]+", "_", raw_src.lower()).strip("_").split("_")[0] or "campaign"
+    params = {
+        "utm_source": source,
+        "utm_medium": medium,
+        "utm_campaign": slug,
+        "cc_campaign": str(campaign.id),
+    }
+    return {
+        "campaign_id": str(campaign.id),
+        "full_url": f"{base_url}?{urlencode(params)}",
+        "utm_source": source,
+        "utm_medium": medium,
+        "utm_campaign": slug,
+        "cc_campaign": str(campaign.id),
+    }
+
+
+async def compute_campaign_financials(
+    db: AsyncSession, campaign: MarketingCampaign
+) -> dict[str, Any]:
+    """Compute ROAS, ROI, and gross profit for the campaign period."""
+    result: dict[str, Any] = {"gross_profit": None, "campaign_cost": None, "roas": None, "roi": None, "has_cost_data": False}
+
+    if not campaign.starts_at or campaign.budget is None:
+        return result
+
+    starts = campaign.starts_at
+    if starts.tzinfo is None:
+        starts = starts.replace(tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
+    ends = campaign.ends_at
+    if ends:
+        if ends.tzinfo is None:
+            ends = ends.replace(tzinfo=timezone.utc)
+        period_end = min(now, ends)
+    else:
+        period_end = now
+
+    cfg = campaign.config or {}
+    raw_ids = cfg.get("product_ids") or []
+    product_ids = [str(pid) for pid in raw_ids if _UUID_RE.match(str(pid))]
+    product_filter = "AND oi.product_id = ANY(CAST(:pids AS uuid[]))" if product_ids else ""
+
+    params: dict[str, Any] = {
+        "shop_id": str(campaign.shop_id),
+        "starts": starts,
+        "ends": period_end,
+    }
+    if product_ids:
+        params["pids"] = "{" + ",".join(product_ids) + "}"
+
+    try:
+        rows = await db.execute(
+            text(f"""
+                SELECT
+                    COALESCE(SUM(
+                        oi.quantity * (oi.unit_price - COALESCE(oi.cost_price, oi.unit_price * 0.6))
+                    ), 0)::numeric AS gross_profit,
+                    BOOL_OR(oi.cost_price IS NOT NULL) AS has_real_cost,
+                    COALESCE(SUM(oi.total), 0)::numeric AS revenue
+                FROM order_items oi
+                JOIN orders o ON o.id = oi.order_id
+                WHERE o.shop_id = CAST(:shop_id AS uuid)
+                  AND o.created_at >= :starts
+                  AND o.created_at < :ends
+                  AND o.status NOT IN ('cancelled', 'returned')
+                  AND o.payment_status = 'paid'
+                  {product_filter}
+            """),
+            params,
+        )
+        row = rows.mappings().one()
+        gross_profit = float(row["gross_profit"])
+        revenue = float(row["revenue"])
+        has_cost_data = bool(row["has_real_cost"])
+    except Exception as exc:
+        logger.warning("Failed to compute financials for campaign %s: %s", campaign.id, exc)
+        return result
+
+    campaign_cost = float(campaign.budget)
+    roas = round(revenue / campaign_cost, 2) if campaign_cost > 0 else None
+    roi = round((gross_profit - campaign_cost) / campaign_cost, 2) if campaign_cost > 0 else None
 
     return {
-        "scope": baseline.get("scope", "shop_wide"),
-        "baseline_days": baseline_days,
-        "campaign_days_elapsed": round(campaign_days, 1),
-        "views_before": baseline["views"],
-        "views_after": current["views"],
-        "views_pct_change": _pct(baseline["views"], current["views"]),
-        "orders_before": baseline["orders"],
-        "orders_after": current["orders"],
-        "orders_pct_change": _pct(baseline["orders"], current["orders"]),
-        "units_before": baseline["units_sold"],
-        "units_after": current["units_sold"],
-        "revenue_before": baseline["revenue"],
-        "revenue_after": current["revenue"],
-        "revenue_pct_change": _pct(baseline["revenue"], current["revenue"]),
-        "estimated_incremental_revenue": est_incremental,
-        "note": "Estimated lift: observed change in product metrics, not causal attribution.",
+        "gross_profit": round(gross_profit, 2),
+        "campaign_cost": campaign_cost,
+        "roas": roas,
+        "roi": roi,
+        "has_cost_data": has_cost_data,
     }
 
 
@@ -799,6 +929,71 @@ async def get_marketing_intelligence_context(db: AsyncSession, shop_id: UUID) ->
         {"shop_id": str(shop_id)},
     )
 
+    near_expiry = await db.execute(
+        text("""
+            SELECT id::text AS product_id, name, sku, expiry_date::text AS expiry_date,
+                   stock_qty, price::numeric AS price
+            FROM products
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND is_active = true
+              AND expiry_date IS NOT NULL
+              AND expiry_date BETWEEN NOW() AND NOW() + INTERVAL '30 days'
+              AND stock_qty > 5
+            ORDER BY expiry_date ASC
+            LIMIT 8
+        """),
+        {"shop_id": str(shop_id)},
+    )
+
+    high_rating_low_views = await db.execute(
+        text("""
+            WITH avg_views AS (
+                SELECT COALESCE(AVG(cnt), 0)::float AS avg_cnt
+                FROM (
+                    SELECT COUNT(*)::int AS cnt
+                    FROM analytics_events
+                    WHERE shop_id = CAST(:shop_id AS uuid)
+                      AND event_type = 'product_view'
+                      AND created_at >= NOW() - INTERVAL '30 days'
+                    GROUP BY product_id
+                ) sub
+            )
+            SELECT p.id::text AS product_id, p.name, p.sku, p.rating::numeric AS rating,
+                   p.stock_qty, COALESCE(vc.view_count, 0)::int AS view_count
+            FROM products p
+            CROSS JOIN avg_views av
+            LEFT JOIN (
+                SELECT product_id, COUNT(*)::int AS view_count
+                FROM analytics_events
+                WHERE shop_id = CAST(:shop_id AS uuid)
+                  AND event_type = 'product_view'
+                  AND created_at >= NOW() - INTERVAL '30 days'
+                GROUP BY product_id
+            ) vc ON vc.product_id = p.id
+            WHERE p.shop_id = CAST(:shop_id AS uuid)
+              AND p.is_active = true
+              AND p.rating >= 3.5
+              AND COALESCE(vc.view_count, 0) < GREATEST(av.avg_cnt * 0.5, 3)
+            ORDER BY p.rating DESC
+            LIMIT 8
+        """),
+        {"shop_id": str(shop_id)},
+    )
+
+    high_sales_low_stock = await db.execute(
+        text("""
+            SELECT id::text AS product_id, name, sku, stock_qty, sales_count
+            FROM products
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND is_active = true
+              AND stock_qty <= 15
+              AND sales_count >= 5
+            ORDER BY sales_count DESC
+            LIMIT 8
+        """),
+        {"shop_id": str(shop_id)},
+    )
+
     return {
         "top_viewed_products": [dict(row) for row in top_views.mappings().all()],
         "recent_search_terms": [dict(row) for row in search_terms.mappings().all()],
@@ -813,6 +1008,9 @@ async def get_marketing_intelligence_context(db: AsyncSession, shop_id: UUID) ->
         "top_conversation_keywords": [
             {"keyword": row["kw"], "count": row["cnt"]} for row in kw_rows.mappings().all()
         ],
+        "near_expiry_products": [dict(row) for row in near_expiry.mappings().all()],
+        "high_rating_low_views": [dict(row) for row in high_rating_low_views.mappings().all()],
+        "high_sales_low_stock": [dict(row) for row in high_sales_low_stock.mappings().all()],
     }
 
 
@@ -914,6 +1112,25 @@ def _build_suggestion_prompt(
         lines.append("\n=== LOW STOCK PRODUCTS TO AVOID PROMOTING HEAVILY ===")
         for p in low_stock[:6]:
             lines.append(f"- {p['name']} | stock: {p['stock_qty']}")
+    near_expiry = intelligence.get("near_expiry_products") or []
+    if near_expiry:
+        lines.append("\n=== NEAR-EXPIRY PRODUCTS (expire within 30 days, have stock) ===")
+        for p in near_expiry[:6]:
+            lines.append(f"- {p['name']} | expiry: {p['expiry_date']} | stock: {p['stock_qty']} | price: {p['price']} BDT")
+        lines.append("  -> Consider urgency-driven clearance campaign for these items.")
+    high_rating_lv = intelligence.get("high_rating_low_views") or []
+    if high_rating_lv:
+        lines.append("\n=== HIGH-RATED BUT LOW-VISIBILITY PRODUCTS (discovery opportunity) ===")
+        for p in high_rating_lv[:6]:
+            lines.append(f"- {p['name']} | rating: {p['rating']} | views (30d): {p['view_count']}")
+        lines.append("  -> These products deserve more visibility — consider a discovery/boost campaign.")
+    high_sales_ls = intelligence.get("high_sales_low_stock") or []
+    if high_sales_ls:
+        lines.append("\n=== HIGH-DEMAND LOW-STOCK PRODUCTS (do NOT discount — protect stock) ===")
+        for p in high_sales_ls[:6]:
+            lines.append(f"- {p['name']} | stock: {p['stock_qty']} | sold: {p['sales_count']}")
+        lines.append("  -> Avoid promoting these products with discounts. Consider inventory urgency messaging instead.")
+    # TODO: re-enable competitor price signal after product matching completes
     lines.append(
         "\nIMPORTANT: Make campaigns diverse - suggest at least one social media campaign, "
         "one direct customer engagement campaign (WhatsApp or SMS), and one in-store or discount campaign."
@@ -1041,6 +1258,76 @@ def _parse_suggestions(
             "priority": "normal",
         },
     ]
+    # New signal-driven rules
+    near_expiry = intelligence.get("near_expiry_products") or []
+    high_rating_lv = intelligence.get("high_rating_low_views") or []
+    high_sales_ls = intelligence.get("high_sales_low_stock") or []
+    # IDs to avoid discounting
+    avoid_ids = {p["product_id"] for p in high_sales_ls}
+
+    if near_expiry:
+        exp_name = near_expiry[0]["name"]
+        exp_date = near_expiry[0].get("expiry_date", "soon")
+        result.append({
+            "name": f"Expiry Clearance — {exp_name}",
+            "type": "flash_sale",
+            "platform": "Facebook & WhatsApp",
+            "target_audience": "all customers within delivery range",
+            "key_message": f"Grab {exp_name} at a discount — expires {exp_date}. Don't let it go to waste!",
+            "execution_steps": [
+                f"Post urgency-driven content on Facebook for {exp_name} with expiry date visible.",
+                "Offer 20–30% discount for orders placed within 48 hours.",
+                "Broadcast to WhatsApp Business list with a direct order link.",
+                "Stop promotion 24 hours before expiry to allow fulfilment time.",
+            ],
+            "suggested_budget_bdt": 1500,
+            "expected_outcome": "Sell 70%+ of near-expiry stock within 48 hours, reduce waste loss",
+            "priority": "high",
+        })
+
+    if high_rating_lv:
+        disc_name = high_rating_lv[0]["name"]
+        disc_rating = high_rating_lv[0].get("rating", "4+")
+        # Only suggest if this product isn't already high-demand + low-stock
+        if high_rating_lv[0].get("product_id") not in avoid_ids:
+            result.append({
+                "name": f"Discovery Boost — {disc_name}",
+                "type": "general",
+                "platform": "Facebook & Instagram / Google Ads",
+                "target_audience": "new customers and people interested in similar products",
+                "key_message": f"Rated {disc_rating}/5 by customers — but not many people know about {disc_name} yet.",
+                "execution_steps": [
+                    f"Create a 'customer favourite' post highlighting {disc_name}'s high rating.",
+                    "Boost the post to lookalike audiences of your existing buyers for 5 days.",
+                    "Share 1-2 authentic customer reviews in the post copy.",
+                    "Link directly to the product page to reduce friction.",
+                ],
+                "suggested_budget_bdt": 1800,
+                "expected_outcome": "3x increase in product page views, 10-15 new first-time orders within 7 days",
+                "priority": "normal",
+            })
+
+    if high_sales_ls:
+        protect_name = high_sales_ls[0]["name"]
+        result.append({
+            "name": f"Restock Alert — {protect_name}",
+            "type": "general",
+            "platform": "WhatsApp + Facebook",
+            "target_audience": "customers who previously ordered or viewed this product",
+            "key_message": f"{protect_name} is almost sold out — secure yours before stock runs out.",
+            "execution_steps": [
+                f"Post a low-stock urgency message for {protect_name} on Facebook.",
+                "Send WhatsApp broadcast to previous buyers: 'Limited stock remaining — order now to avoid disappointment.'",
+                "Do NOT offer a discount — demand is already high.",
+                "After restocking, send a 'back in stock' broadcast to customers who inquired.",
+            ],
+            "suggested_budget_bdt": 800,
+            "expected_outcome": "Sell out remaining stock within 3 days, collect waitlist for restock",
+            "priority": "normal",
+        })
+
+    # TODO: re-enable competitor price suggestion rule after product matching completes
+
     for item in result:
         item["data_signals"] = {
             "top_search": demand_phrase,

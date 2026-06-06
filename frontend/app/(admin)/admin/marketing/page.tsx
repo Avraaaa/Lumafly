@@ -51,13 +51,16 @@ import {
   clearSuggestions,
   generateCampaignCopy,
   getMarketingSummary,
+  getCampaignLink,
 } from "@/lib/api/marketing";
 import { listApprovals, approveItem, rejectItem, listProducts } from "@/lib/api/client";
 import { formatMoney } from "@/components/admin/store-format";
 import { translateCampaignStatus, translateCampaignType } from "@/lib/i18n-labels";
 import type {
   Campaign,
-  CampaignLift,
+  CampaignLiftData,
+  CampaignFinancials,
+  CampaignLink,
   MarketingSummary,
   CampaignCopyVariant,
   Product,
@@ -118,25 +121,19 @@ function fmtPct(v: number | null): string {
   return `${sign}${v.toFixed(1)}%`;
 }
 
-function LiftPanel({ lift }: { lift: CampaignLift }) {
-  const scopeLabel =
-    lift.scope === "specific_products" ? "specific products" : "shop-wide";
-
-  type LiftRow = { label: string; before: number | string; after: number | string; pct: number | null; money?: boolean };
+function LiftTable({ lift }: { lift: NonNullable<CampaignLiftData["lift_30d"]> }) {
+  const scopeLabel = lift.scope === "specific_products" ? "specific products" : "shop-wide";
+  type LiftRow = { label: string; before: number; after: number; pct: number | null; money?: boolean };
   const rows: LiftRow[] = [
     { label: "Product Views", before: lift.views_before, after: lift.views_after, pct: lift.views_pct_change },
     { label: "Orders", before: lift.orders_before, after: lift.orders_after, pct: lift.orders_pct_change },
     { label: "Units Sold", before: lift.units_before, after: lift.units_after, pct: null },
     { label: "Revenue (৳)", before: lift.revenue_before, after: lift.revenue_after, pct: lift.revenue_pct_change, money: true },
   ];
-
   return (
-    <div className="mt-3 rounded-md border border-border bg-muted/30 p-3">
-      <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Estimated Lift — Observed Change
-        </p>
-        <span className="text-[11px] text-muted-foreground capitalize">{scopeLabel}</span>
+    <>
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-[10px] text-muted-foreground capitalize">{scopeLabel}</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-xs border-collapse">
@@ -156,7 +153,7 @@ function LiftPanel({ lift }: { lift: CampaignLift }) {
                   {r.money ? formatMoney(r.before) : r.before.toLocaleString()}
                 </td>
                 <td className="py-1 pr-3 text-right tabular-nums">
-                  {r.money ? formatMoney(r.after) : (r.after as number).toLocaleString()}
+                  {r.money ? formatMoney(r.after) : r.after.toLocaleString()}
                 </td>
                 <td className={`py-1 text-right tabular-nums font-medium ${
                   r.pct === null ? "text-muted-foreground" :
@@ -178,7 +175,91 @@ function LiftPanel({ lift }: { lift: CampaignLift }) {
           </span>
         </p>
       )}
-      <p className="mt-2 text-[10px] text-muted-foreground italic">{lift.note}</p>
+      <p className="mt-1 text-[10px] text-muted-foreground italic">{lift.note}</p>
+    </>
+  );
+}
+
+function LiftPanel({ liftData }: { liftData: CampaignLiftData }) {
+  const hasBoth = Boolean(liftData.lift_30d && liftData.lift_7d);
+  const [window, setWindow] = useState<"30d" | "7d">("30d");
+  const activeLift = window === "7d" ? liftData.lift_7d : liftData.lift_30d;
+  if (!activeLift) return null;
+
+  return (
+    <div className="mt-3 rounded-md border border-border bg-muted/30 p-3">
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Estimated Lift — Observed Change
+        </p>
+        {hasBoth && (
+          <div className="flex gap-1">
+            {(["7d", "30d"] as const).map((w) => (
+              <button
+                key={w}
+                onClick={() => setWindow(w)}
+                className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
+                  window === w
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-background text-muted-foreground border-border hover:border-primary/50"
+                }`}
+              >
+                {w} baseline
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <LiftTable lift={activeLift} />
+    </div>
+  );
+}
+
+function FinancialsPanel({ financials }: { financials: CampaignFinancials | null | undefined }) {
+  if (!financials || financials.campaign_cost === null) return null;
+
+  const roasColor = financials.roas !== null
+    ? financials.roas >= 2 ? "text-green-600" : financials.roas >= 1 ? "text-yellow-600" : "text-red-500"
+    : "text-muted-foreground";
+
+  return (
+    <div className="mt-3 rounded-md border border-border bg-muted/30 p-3">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+        Financials
+      </p>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
+        <div>
+          <p className="text-muted-foreground">ROAS</p>
+          <p className={`font-semibold tabular-nums ${roasColor}`}>
+            {financials.roas !== null ? `${financials.roas}x` : "N/A"}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted-foreground">ROI</p>
+          <p className={`font-semibold tabular-nums ${
+            financials.roi !== null
+              ? financials.roi >= 0 ? "text-green-600" : "text-red-500"
+              : "text-muted-foreground"
+          }`}>
+            {financials.roi !== null ? `${(financials.roi * 100).toFixed(0)}%` : "N/A"}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted-foreground">Gross Profit</p>
+          <p className="font-semibold tabular-nums">
+            {financials.gross_profit !== null ? formatMoney(financials.gross_profit) : "N/A"}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted-foreground">Campaign Cost</p>
+          <p className="font-semibold tabular-nums">{formatMoney(financials.campaign_cost)}</p>
+        </div>
+      </div>
+      {!financials.has_cost_data && (
+        <p className="mt-1.5 text-[10px] text-muted-foreground italic">
+          Gross profit estimated (cost_price not set — using 60% of unit price as proxy)
+        </p>
+      )}
     </div>
   );
 }
@@ -260,10 +341,6 @@ function optionalConfigValue(value: unknown) {
   return value == null || value === "" ? undefined : value;
 }
 
-function campaignTrackingPath(campaignId: string) {
-  return `/shop?cc_campaign=${campaignId}`;
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function MarketingPage() {
@@ -291,6 +368,7 @@ export default function MarketingPage() {
 
   const [processing, setProcessing] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [campaignLinks, setCampaignLinks] = useState<Record<string, CampaignLink>>({});
 
   const [form, setForm] = useState({
     name: "",
@@ -546,6 +624,12 @@ export default function MarketingPage() {
         next.delete(id);
       } else {
         next.add(id);
+        // Lazily fetch the UTM link the first time a row is expanded
+        if (!campaignLinks[id]) {
+          getCampaignLink(id).then((link) => {
+            setCampaignLinks((prev) => ({ ...prev, [id]: link }));
+          }).catch(() => {});
+        }
       }
       return next;
     });
@@ -783,7 +867,19 @@ export default function MarketingPage() {
                       </TableCell>
                       <TableCell className="text-sm">{translateCampaignType(tLabels, c.type)}</TableCell>
                       <TableCell>
-                        <StatusBadge status={c.status} label={translateCampaignStatus(tLabels, c.status)} />
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <StatusBadge status={c.status} label={translateCampaignStatus(tLabels, c.status)} />
+                          {c.status === "active" &&
+                            c.financials?.roas !== undefined &&
+                            c.financials.roas !== null &&
+                            c.financials.roas < 1.0 &&
+                            c.starts_at &&
+                            (Date.now() - new Date(c.starts_at).getTime()) > 3 * 86400_000 && (
+                            <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium bg-yellow-50 text-yellow-700 ring-1 ring-yellow-600/20">
+                              ⚠ low ROAS
+                            </span>
+                          )}
+                        </div>
                         <div className="mt-1 text-[11px] text-muted-foreground">
                           {c.performance.views} views / {c.performance.conversions} conv
                         </div>
@@ -884,17 +980,33 @@ export default function MarketingPage() {
                                   ? `${(c.config.product_ids as string[]).length} specific product${(c.config.product_ids as string[]).length > 1 ? "s" : ""}`
                                   : "All products"}
                               </p>
-                              <p className="text-muted-foreground">
+                              <div className="text-muted-foreground">
                                 <span className="font-medium text-foreground">{t("colTrackingLink")}:</span>{" "}
-                                <a
-                                  href={campaignTrackingPath(c.id)}
-                                  className="text-primary underline underline-offset-2"
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  {campaignTrackingPath(c.id)}
-                                </a>
-                              </p>
+                                {campaignLinks[c.id] ? (
+                                  <span className="flex items-center gap-1 mt-0.5 flex-wrap">
+                                    <a
+                                      href={campaignLinks[c.id].full_url}
+                                      className="text-primary underline underline-offset-2 break-all text-xs"
+                                      target="_blank"
+                                      rel="noreferrer"
+                                    >
+                                      {campaignLinks[c.id].full_url}
+                                    </a>
+                                    <button
+                                      title="Copy link"
+                                      onClick={() => {
+                                        navigator.clipboard.writeText(campaignLinks[c.id].full_url);
+                                        toast.success("Link copied");
+                                      }}
+                                      className="shrink-0 rounded p-0.5 hover:bg-muted transition-colors"
+                                    >
+                                      <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                                    </button>
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground italic">Loading link…</span>
+                                )}
+                              </div>
                               {Array.isArray(c.config.execution_steps) && (c.config.execution_steps as string[]).length > 0 && (
                                 <div>
                                   <p className="font-medium text-foreground">{t("colHowToRun")}:</p>
@@ -924,7 +1036,8 @@ export default function MarketingPage() {
                                 <span>{t("colRevenue")}: {formatMoney(c.performance.revenue)}</span>
                                 <span>{t("colRate")}: {c.performance.conversion_rate}%</span>
                               </div>
-                              {c.lift && <LiftPanel lift={c.lift} />}
+                              {c.lift && <LiftPanel liftData={c.lift} />}
+                              <FinancialsPanel financials={c.financials} />
                             </div>
                             {Object.keys(c.results ?? {}).length > 0 && (
                               <div>

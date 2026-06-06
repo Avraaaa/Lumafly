@@ -75,6 +75,11 @@ class CompetitorProductResponse(BaseModel):
     created_at: datetime
 
 
+class CompetitorProductListResponse(BaseModel):
+    items: list[CompetitorProductResponse]
+    total: int
+
+
 class PlatformStatusResponse(BaseModel):
     platform: str
     cooldown_until: Optional[str]

@@ -229,6 +229,28 @@ export interface CampaignLift {
   note: string;
 }
 
+export interface CampaignLiftData {
+  lift_30d: CampaignLift | null;
+  lift_7d: CampaignLift | null;
+}
+
+export interface CampaignFinancials {
+  gross_profit: number | null;
+  campaign_cost: number | null;
+  roas: number | null;
+  roi: number | null;
+  has_cost_data: boolean;
+}
+
+export interface CampaignLink {
+  campaign_id: string;
+  full_url: string;
+  utm_source: string;
+  utm_medium: string;
+  utm_campaign: string;
+  cc_campaign: string;
+}
+
 export interface Campaign {
   id: string;
   shop_id: string;
@@ -241,7 +263,8 @@ export interface Campaign {
   budget: string | null;
   results: Record<string, unknown>;
   performance: CampaignPerformance;
-  lift: CampaignLift | null;
+  lift: CampaignLiftData | null;
+  financials?: CampaignFinancials | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;

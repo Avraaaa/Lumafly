@@ -47,6 +47,7 @@ class CompetitorMatchResponse(BaseModel):
     image_url: Optional[str]
     platform_id: Optional[int]
     product_id: Optional[UUID]
+    product_name: Optional[str] = None
     match_confidence: Optional[Decimal]
     match_reason: Optional[dict[str, Any]]
     matched_by: Optional[str]

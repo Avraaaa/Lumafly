@@ -45,7 +45,9 @@ class Settings(BaseSettings):
     #     "text-embedding-004",
     # ]
 
-    model_config = {"env_file": BACKEND_DIR / ".env", "env_file_encoding": "utf-8"}
+    hf_token: str = ""
+
+    model_config = {"env_file": BACKEND_DIR / ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
 
 
 @lru_cache

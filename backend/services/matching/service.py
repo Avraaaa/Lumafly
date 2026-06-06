@@ -8,9 +8,9 @@ Matches scraped competitor products to own products using:
   - Price sanity check penalty (-0.15 if ratio > 3x)
 
 Confidence tiers:
-  >= 0.85 → high_confidence  (pricing engine uses directly)
-  0.70–0.84 → needs_review   (stored, requires human verify before pricing)
-  < 0.70 → no match
+  >= 0.72 → high_confidence  (pricing engine uses directly)
+  0.60–0.71 → needs_review   (stored, requires human verify before pricing)
+  < 0.60 → no match
 
 matched_by lifecycle:
   'auto'      → system matched, above threshold
@@ -37,8 +37,8 @@ from backend.rag.engine import RAGEngine
 
 MODEL_VERSION = "all-MiniLM-L6-v2"
 
-HIGH_CONFIDENCE_THRESHOLD = Decimal("0.85")
-NEEDS_REVIEW_THRESHOLD = Decimal("0.70")
+HIGH_CONFIDENCE_THRESHOLD = Decimal("0.72")   # aligns with script --min-auto-score default
+NEEDS_REVIEW_THRESHOLD    = Decimal("0.60")   # aligns with script --candidate-score default
 BRAND_BONUS = 0.10
 CATEGORY_BONUS = 0.08
 PRICE_PENALTY = 0.15
@@ -207,7 +207,7 @@ async def find_product_matches(
                 p.id::text AS product_id,
                 p.name AS product_name,
                 p.sku,
-                p.current_price,
+                p.price AS current_price,
                 p.brand AS product_brand,
                 p.category AS product_category_name,
                 1 - (me.embedding <=> CAST(:query_vec AS vector)) AS embedding_score
@@ -423,9 +423,10 @@ async def list_matches(
     tier: str = "all",
     limit: int = 50,
     offset: int = 0,
-) -> list[CompetitorProduct]:
+) -> tuple[list[CompetitorProduct], dict[str, str]]:
     """
     List competitor products filtered by match tier.
+    Returns (items, product_name_map) — the map keys are product_id strings.
     Tiers: all | high_confidence | needs_review | unmatched | rejected
     """
     q = select(CompetitorProduct)
@@ -453,7 +454,17 @@ async def list_matches(
 
     q = q.order_by(CompetitorProduct.match_confidence.desc().nullslast()).limit(limit).offset(offset)
     result = await db.execute(q)
-    return list(result.scalars().all())
+    matches = list(result.scalars().all())
+
+    product_ids = [m.product_id for m in matches if m.product_id is not None]
+    name_map: dict[str, str] = {}
+    if product_ids:
+        name_rows = await db.execute(
+            select(Product.id, Product.name).where(Product.id.in_(product_ids))
+        )
+        name_map = {str(r.id): r.name for r in name_rows}
+
+    return matches, name_map
 
 
 async def count_matches_by_tier(db: AsyncSession) -> dict[str, int]:
@@ -461,8 +472,8 @@ async def count_matches_by_tier(db: AsyncSession) -> dict[str, int]:
     rows = await db.execute(
         text("""
             SELECT
-                SUM(CASE WHEN product_id IS NOT NULL AND match_confidence >= 0.85 THEN 1 ELSE 0 END) AS high_confidence,
-                SUM(CASE WHEN product_id IS NOT NULL AND match_confidence >= 0.70 AND match_confidence < 0.85 AND matched_by != 'rejected' THEN 1 ELSE 0 END) AS needs_review,
+                SUM(CASE WHEN product_id IS NOT NULL AND match_confidence >= 0.72 THEN 1 ELSE 0 END) AS high_confidence,
+                SUM(CASE WHEN product_id IS NOT NULL AND match_confidence >= 0.60 AND match_confidence < 0.72 AND matched_by != 'rejected' THEN 1 ELSE 0 END) AS needs_review,
                 SUM(CASE WHEN product_id IS NULL AND (matched_by IS NULL OR matched_by != 'rejected') THEN 1 ELSE 0 END) AS unmatched,
                 SUM(CASE WHEN matched_by = 'rejected' THEN 1 ELSE 0 END) AS rejected
             FROM competitor_products

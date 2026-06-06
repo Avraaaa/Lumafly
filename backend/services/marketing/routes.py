@@ -14,9 +14,11 @@ from backend.services.marketing.service import (
     VALID_STATUSES,
     VALID_TYPES,
     campaign_to_response,
+    compute_campaign_financials,
     compute_campaign_lift,
     create_campaign,
     delete_campaign,
+    generate_campaign_link,
     generate_copy,
     generate_suggestions,
     clear_suggestions,
@@ -123,7 +125,7 @@ async def get_campaign_route(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_role("owner", "staff", "viewer")),
 ):
-    """Retrieve a single campaign."""
+    """Retrieve a single campaign with lift, financials, and performance."""
     shop_id = _require_shop(user)
     try:
         campaign = await get_campaign(db, shop_id, campaign_id)
@@ -131,7 +133,26 @@ async def get_campaign_route(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
     performance = await get_campaign_performance(db, shop_id)
     lift = await compute_campaign_lift(db, campaign)
-    return campaign_to_response(campaign, performance.get(str(campaign.id)), lift)
+    financials = await compute_campaign_financials(db, campaign)
+    resp = campaign_to_response(campaign, performance.get(str(campaign.id)), lift)
+    resp["financials"] = financials
+    return resp
+
+
+@router.get("/campaigns/{campaign_id}/link")
+async def get_campaign_link(
+    campaign_id: UUID,
+    base_url: str = Query("https://yourshop.com"),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role("owner", "staff", "viewer")),
+):
+    """Generate a UTM-tagged tracking link for the campaign."""
+    shop_id = _require_shop(user)
+    try:
+        campaign = await get_campaign(db, shop_id, campaign_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    return generate_campaign_link(campaign, base_url)
 
 
 @router.put("/campaigns/{campaign_id}")
@@ -169,7 +190,10 @@ async def update_status_route(
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     lift = await compute_campaign_lift(db, campaign)
-    return campaign_to_response(campaign, None, lift)
+    financials = await compute_campaign_financials(db, campaign)
+    resp = campaign_to_response(campaign, None, lift)
+    resp["financials"] = financials
+    return resp
 
 
 @router.delete("/campaigns/{campaign_id}", status_code=status.HTTP_204_NO_CONTENT)

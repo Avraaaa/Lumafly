@@ -85,17 +85,22 @@ export async function getScrapeJob(jobId: string): Promise<ScrapeJob> {
   return fetchWithAuth<ScrapeJob>(`/scraping/jobs/${jobId}`);
 }
 
+export interface CompetitorListResponse {
+  items: CompetitorProduct[];
+  total: number;
+}
+
 export async function listCompetitorProducts(params?: {
   limit?: number;
   offset?: number;
   platform?: string;
-}): Promise<CompetitorProduct[]> {
+}): Promise<CompetitorListResponse> {
   const q = new URLSearchParams();
   if (params?.limit !== undefined) q.set("limit", String(params.limit));
   if (params?.offset !== undefined) q.set("offset", String(params.offset));
   if (params?.platform) q.set("platform", params.platform);
   const qs = q.toString();
-  return fetchWithAuth<CompetitorProduct[]>(`/scraping/competitors${qs ? `?${qs}` : ""}`);
+  return fetchWithAuth<CompetitorListResponse>(`/scraping/competitors${qs ? `?${qs}` : ""}`);
 }
 
 export async function getScraperStatus(): Promise<PlatformStatus[]> {

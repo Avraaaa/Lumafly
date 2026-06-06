@@ -475,7 +475,8 @@
       "critical": "জরুরি",
       "critical_overpriced": "অতিরিক্ত বেশি মূল্য",
       "critical_underpriced": "অতিরিক্ত কম মূল্য",
-      "low_confidence": "কম নিশ্চয়তা"
+      "low_confidence": "কম নিশ্চয়তা",
+      "weak_match": "দুর্বল মিল"
     },
     "customerSegment": {
       "new": "নতুন",
@@ -624,7 +625,9 @@
     "verdictUnsafeLowMargin": "অনিরাপদ — কম মার্জিন",
     "verdictNotRecommendedOverstock": "প্রস্তাবিত নয় — অতিরিক্ত স্টকের ঝুঁকি",
     "verdictNotRecommendedExpiry": "প্রস্তাবিত নয় — মেয়াদ শেষের ঝুঁকি",
-    "verdictMixedImpact": "মিশ্র প্রভাব — ট্রেডঅফ পর্যালোচনা করুন"
+    "verdictMixedImpact": "মিশ্র প্রভাব — ট্রেডঅফ পর্যালোচনা করুন",
+    "colCompetitors": "প্রতিযোগী",
+    "btnReviewCompetitors": "পর্যালোচনা"
   },
   "adminFinance": {
     "title": "অর্থ ব্যবস্থাপনা",

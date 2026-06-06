@@ -2,6 +2,7 @@ import { fetchWithAuth } from "@/lib/api/client";
 import type {
   Campaign,
   CampaignCopyResponse,
+  CampaignLink,
   CampaignListResponse,
   MarketingSummary,
 } from "@/lib/types";
@@ -90,4 +91,9 @@ export async function clearSuggestions() {
   return fetchWithAuth<null>("/marketing/suggest", {
     method: "DELETE",
   });
+}
+
+export async function getCampaignLink(campaignId: string, baseUrl?: string) {
+  const q = baseUrl ? `?base_url=${encodeURIComponent(baseUrl)}` : "";
+  return fetchWithAuth<CampaignLink>(`/marketing/campaigns/${campaignId}/link${q}`);
 }

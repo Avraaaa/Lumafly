@@ -22,7 +22,7 @@ import {
   runBatchMatching,
   verifyMatch,
 } from "@/lib/api/matching";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, generatePricingSuggestions } from "@/lib/api/client";
 
 // ── Status helpers ────────────────────────────────────────────────────────────
 
@@ -144,6 +144,7 @@ export default function ScrapingPage() {
 
   // Scraped competitors
   const [competitors, setCompetitors] = useState<CompetitorProduct[]>([]);
+  const [competitorTotal, setCompetitorTotal] = useState(0);
   const [competitorsLoading, setCompetitorsLoading] = useState(true);
 
   // Platform status
@@ -155,6 +156,7 @@ export default function ScrapingPage() {
   const [matchCounts, setMatchCounts] = useState({ high_confidence: 0, needs_review: 0, unmatched: 0, rejected: 0 });
   const [matchesLoading, setMatchesLoading] = useState(true);
   const [runningMatch, setRunningMatch] = useState(false);
+  const [computingVariance, setComputingVariance] = useState(false);
   const [linkingId, setLinkingId] = useState<string | null>(null);
   const [linkProductId, setLinkProductId] = useState("");
 
@@ -171,7 +173,9 @@ export default function ScrapingPage() {
 
   const loadCompetitors = async () => {
     try {
-      setCompetitors(await listCompetitorProducts({ limit: 100 }));
+      const res = await listCompetitorProducts({ limit: 100 });
+      setCompetitors(res.items);
+      setCompetitorTotal(res.total);
     } catch { /* silently ignore */ }
     finally { setCompetitorsLoading(false); }
   };
@@ -246,6 +250,16 @@ export default function ScrapingPage() {
     } finally { setRunningMatch(false); }
   };
 
+  const handleComputeVariance = async () => {
+    setComputingVariance(true);
+    try {
+      const res = await generatePricingSuggestions();
+      toast.success(res.message || "Variance scores computed. Check the Pricing page.");
+    } catch {
+      toast.error("Failed to compute variance scores.");
+    } finally { setComputingVariance(false); }
+  };
+
   const handleVerify = async (id: string) => {
     try {
       await verifyMatch(id);
@@ -308,7 +322,7 @@ export default function ScrapingPage() {
       {activeTab === "overview" && (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {[
-            { label: "Scraped Products", value: competitors.length },
+            { label: "Scraped Products", value: competitorTotal },
             { label: "High-confidence Matches", value: matchCounts.high_confidence, color: "text-green-700" },
             { label: "Needs Review", value: matchCounts.needs_review, color: "text-yellow-700" },
             { label: "Unmatched", value: matchCounts.unmatched },
@@ -391,7 +405,7 @@ export default function ScrapingPage() {
                       <td className="py-2 pr-4 max-w-[200px] truncate text-xs">{job.query ?? job.category ?? "—"}</td>
                       <td className="py-2 pr-4">
                         <JobStatusBadge status={job.status} />
-                        {job.errors?.reason && <p className="text-xs text-muted-foreground mt-0.5">{String(job.errors.reason)}</p>}
+                        {job.errors?.reason ? <p className="text-xs text-muted-foreground mt-0.5">{String(job.errors.reason)}</p> : null}
                       </td>
                       <td className="py-2 pr-4 text-right tabular-nums">{job.products_scraped}</td>
                       <td className="py-2 pr-4 text-xs text-muted-foreground">{job.started_at ? new Date(job.started_at).toLocaleTimeString() : "—"}</td>
@@ -409,7 +423,12 @@ export default function ScrapingPage() {
       {activeTab === "competitors" && (
         <div className="rounded-lg border border-border bg-card p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-medium text-base">Scraped Competitor Products ({competitors.length})</h2>
+            <h2 className="font-medium text-base">
+              Scraped Competitor Products ({competitorTotal})
+              {competitors.length < competitorTotal && (
+                <span className="text-xs font-normal text-muted-foreground ml-2">showing {competitors.length} of {competitorTotal}</span>
+              )}
+            </h2>
             <button onClick={loadCompetitors} className="text-xs text-muted-foreground hover:text-foreground">Refresh</button>
           </div>
           {competitorsLoading ? (
@@ -463,13 +482,23 @@ export default function ScrapingPage() {
                   Link scraped competitor products to your own products using embedding similarity.
                 </p>
               </div>
-              <button
-                onClick={handleRunMatching}
-                disabled={runningMatch}
-                className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors"
-              >
-                {runningMatch ? "Running…" : "Run Matching"}
-              </button>
+              <div className="flex gap-2">
+                <button
+                  onClick={handleRunMatching}
+                  disabled={runningMatch}
+                  className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors"
+                >
+                  {runningMatch ? "Running…" : "Run Matching"}
+                </button>
+                <button
+                  onClick={handleComputeVariance}
+                  disabled={computingVariance || matchCounts.high_confidence === 0}
+                  title={matchCounts.high_confidence === 0 ? "No high-confidence matches yet" : "Compute variance scores for matched products"}
+                  className="rounded-md border border-border bg-background px-4 py-2 text-sm font-medium disabled:opacity-40 hover:bg-muted transition-colors"
+                >
+                  {computingVariance ? "Computing…" : "Compute Variance Scores"}
+                </button>
+              </div>
             </div>
 
             {/* Tier summary pills */}
@@ -523,7 +552,9 @@ export default function ScrapingPage() {
                             {m.brand && <p className="text-xs text-muted-foreground">{m.brand}</p>}
                           </td>
                           <td className="py-2 pr-4 text-xs">
-                            {m.product_id ? (
+                            {m.product_name ? (
+                              <span className="font-medium text-foreground">{m.product_name}</span>
+                            ) : m.product_id ? (
                               <span className="font-mono text-xs text-muted-foreground">{m.product_id.slice(0, 8)}…</span>
                             ) : (
                               <span className="text-muted-foreground">Unmatched</span>
@@ -538,10 +569,11 @@ export default function ScrapingPage() {
                           <td className="py-2 pr-4 text-xs text-muted-foreground max-w-[160px]">
                             {reason ? (
                               <span title={JSON.stringify(reason, null, 2)}>
-                                emb: {typeof reason.embedding_score === "number" ? reason.embedding_score.toFixed(2) : "—"}
-                                {reason.brand_match ? " · brand ✓" : ""}
-                                {reason.category_match ? " · cat ✓" : ""}
-                                {reason.price_ok === false ? " · price ✗" : ""}
+                                emb: {typeof reason.emb === "number" ? (reason.emb as number).toFixed(2) : "—"}
+                                {typeof reason.final === "number" ? ` · ${(reason.final as number).toFixed(2)}` : ""}
+                                {(reason.cat as number) >= 0.5 ? " · cat ✓" : ""}
+                                {(reason.brand as number) > 0 ? " · brand ✓" : ""}
+                                {(reason.price as number) < 1.0 ? " · price ✗" : ""}
                                 {reason.source === "manual" ? " · manual" : ""}
                               </span>
                             ) : "—"}

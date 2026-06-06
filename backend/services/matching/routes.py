@@ -99,7 +99,12 @@ async def list_competitor_matches(
     Tier options: all | high_confidence | needs_review | unmatched | rejected
     """
     _require_shop(user)
-    items = await list_matches(db, tier=tier, limit=limit, offset=offset)
+    matches, name_map = await list_matches(db, tier=tier, limit=limit, offset=offset)
+    items = []
+    for m in matches:
+        resp = CompetitorMatchResponse.model_validate(m).model_dump()
+        resp["product_name"] = name_map.get(str(m.product_id)) if m.product_id else None
+        items.append(resp)
     tier_counts = await count_matches_by_tier(db)
     return MatchListResponse(
         items=items,

@@ -200,11 +200,11 @@ async def get_chat_feature_topics_by_sku(
     if sku:
         sku_filter = """
             AND (
-                m.metadata_json->'context'->>'context_sku' = :sku
-                OR m.metadata_json->'context'->>'primary_sku' = :sku
+                m.metadata->'context'->>'context_sku' = :sku
+                OR m.metadata->'context'->>'primary_sku' = :sku
                 OR :sku = ANY(
                     ARRAY(SELECT jsonb_array_elements_text(
-                        COALESCE(m.metadata_json->'features'->'mentioned_skus', '[]'::jsonb)
+                        COALESCE(m.metadata->'features'->'mentioned_skus', '[]'::jsonb)
                     ))
                 )
             )
@@ -219,7 +219,7 @@ async def get_chat_feature_topics_by_sku(
             FROM chat_conversations c
             JOIN chat_messages m ON m.conversation_id = c.id
             JOIN LATERAL jsonb_array_elements_text(
-                COALESCE(m.metadata_json->'features'->'feature_topics', '[]'::jsonb)
+                COALESCE(m.metadata->'features'->'feature_topics', '[]'::jsonb)
             ) AS t(topic) ON TRUE
             WHERE c.shop_id = CAST(:shop_id AS uuid)
               AND m.role = 'customer'

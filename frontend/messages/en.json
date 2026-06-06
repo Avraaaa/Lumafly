@@ -475,7 +475,8 @@
       "critical": "Critical",
       "critical_overpriced": "Critical Overpriced",
       "critical_underpriced": "Critical Underpriced",
-      "low_confidence": "Low Confidence"
+      "low_confidence": "Low Confidence",
+      "weak_match": "Weak Match"
     },
     "customerSegment": {
       "new": "New",
@@ -624,7 +625,9 @@
     "verdictUnsafeLowMargin": "Unsafe — low margin",
     "verdictNotRecommendedOverstock": "Not recommended — overstock risk",
     "verdictNotRecommendedExpiry": "Not recommended — expiry risk",
-    "verdictMixedImpact": "Mixed impact — review tradeoffs"
+    "verdictMixedImpact": "Mixed impact — review tradeoffs",
+    "colCompetitors": "competitors",
+    "btnReviewCompetitors": "Review"
   },
   "adminFinance": {
     "title": "Finance",

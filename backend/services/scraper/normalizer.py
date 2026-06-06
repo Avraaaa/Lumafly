@@ -84,6 +84,50 @@ def _extract_product_id(url: str) -> Optional[str]:
 
 # ── Daraz ────────────────────────────────────────────────────────────────────────
 
+def normalize_products_json_item(item: dict) -> Optional["ScrapedProduct"]:
+    """Convert a pre-normalized products_data.json item to ScrapedProduct.
+
+    Returns None for items missing a URL or price (unpersistable).
+    """
+    url = item.get("product_url", "")
+    if not url:
+        return None
+    price = _parse_float(item.get("current_price") or item.get("price"))
+    if price is None:
+        return None
+
+    scraped_at_str = item.get("scraped_at")
+    try:
+        scraped_at = (
+            datetime.fromisoformat(scraped_at_str.replace("Z", "+00:00"))
+            if scraped_at_str
+            else datetime.now(timezone.utc)
+        )
+    except Exception:
+        scraped_at = datetime.now(timezone.utc)
+
+    return ScrapedProduct(
+        platform=item.get("platform", "daraz"),
+        title=item.get("title") or item.get("name") or item.get("product_name") or "",
+        product_url=url,
+        price=price,
+        original_price=_parse_float(item.get("original_price")),
+        discount_percentage=_parse_float(
+            item.get("discount_percentage") or item.get("discount_pct")
+        ),
+        stock_status=item.get("stock_status") or ("in_stock" if item.get("in_stock") else "unknown"),
+        brand=item.get("brand") or None,
+        seller=item.get("seller") or None,
+        category=item.get("category") or None,
+        rating=_parse_float(item.get("rating")),
+        review_count=_parse_number(item.get("review_count")),
+        sold_count=_parse_number(item.get("sold_count") or item.get("recent_sales_30d")),
+        image_url=item.get("image_url") or None,
+        scraped_at=scraped_at,
+        raw_payload=item.get("raw_payload") or {},
+    )
+
+
 def normalize_daraz_item(item: dict, category: str) -> ScrapedProduct:
     """Convert a raw Daraz JSON listing item to ScrapedProduct."""
     url = item.get("itemUrl", "")

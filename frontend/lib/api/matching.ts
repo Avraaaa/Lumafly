@@ -24,6 +24,7 @@ export interface CompetitorMatch {
   image_url: string | null;
   platform_id: number | null;
   product_id: string | null;
+  product_name: string | null;
   match_confidence: string | null;
   match_reason: Record<string, unknown> | null;
   matched_by: "auto" | "verified" | "rejected" | "manual" | null;

@@ -532,7 +532,8 @@ export type PricingTier =
   | "critical_overpriced"
   | "underpriced"
   | "critical_underpriced"
-  | "low_confidence";
+  | "low_confidence"
+  | "weak_match";
 export type PricingAction = "hold_price" | "reduce_price" | "increase_price" | "review_matches";
 
 export interface PricingAnalysisSummary {
@@ -696,6 +697,13 @@ export async function loadPricingDemoData() {
     price_snapshots: number;
     variance_scores: number;
   }>("/pricing/load-demo-data", { method: "POST" });
+}
+
+export async function importScrapedJson() {
+  return fetchWithAuth<{ status: string; message: string }>(
+    "/scraping/import-json",
+    { method: "POST" },
+  );
 }
 
 export async function getPricingAnalysis() {
