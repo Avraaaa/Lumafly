@@ -12,6 +12,7 @@ class CategoryBase(BaseModel):
     slug: str = Field(..., max_length=100)
     parent_id: Optional[UUID] = None
     sort_order: int = 0
+    expiry_relevant: bool = True
 
     @field_validator("slug")
     def normalize_slug(cls, v: str) -> str:

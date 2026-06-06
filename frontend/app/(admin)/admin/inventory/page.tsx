@@ -254,7 +254,7 @@ export default function InventoryPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
         <KpiCard
           label={t("kpiActive")}
           value={status?.total_active ?? "—"}
@@ -277,17 +277,35 @@ export default function InventoryPage() {
           loading={loading}
         />
         <KpiCard
+          label="Expired"
+          value={status?.expired ?? "—"}
+          sub="past expiry date"
+          icon={<AlertTriangle className="h-4 w-4" />}
+          variant={status && status.expired > 0 ? "danger" : "default"}
+          loading={loading}
+        />
+        <KpiCard
+          label="Critical (≤7d)"
+          value={status?.critical_expiry ?? "—"}
+          sub="expires this week"
+          icon={<Clock className="h-4 w-4" />}
+          variant={status && status.critical_expiry > 0 ? "danger" : "default"}
+          loading={loading}
+        />
+        <KpiCard
           label={t("kpiExpiringSoon")}
           value={status?.expiring_soon ?? "—"}
-          sub={t("kpiExpiringSoonSub")}
+          sub="8–30 days"
           icon={<Clock className="h-4 w-4" />}
           variant={status && status.expiring_soon > 0 ? "warning" : "default"}
           loading={loading}
         />
         <KpiCard
-          label={t("kpiTotalUnits")}
-          value={status?.total_units?.toLocaleString() ?? "—"}
-          icon={<Package className="h-4 w-4" />}
+          label="Watch (31–60d)"
+          value={status?.watch ?? "—"}
+          sub="monitor closely"
+          icon={<Clock className="h-4 w-4" />}
+          variant={status && status.watch > 0 ? "warning" : "default"}
           loading={loading}
         />
       </div>
@@ -536,9 +554,16 @@ export default function InventoryPage() {
               <tbody className="divide-y divide-border">
                 {sortedExpiring.map((product) => {
                   const daysLeft = product.days_until_expiry;
-                  const isCritical = daysLeft <= 14;
+                  const es = product.expiry_status;
+                  const badgeClass =
+                    es === "expired" ? "bg-red-100 text-red-800 ring-1 ring-inset ring-red-600/20" :
+                    es === "critical_expiry" ? "bg-red-50 text-red-700 ring-1 ring-inset ring-red-500/20" :
+                    es === "expiring_soon" ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/20" :
+                    "bg-yellow-50 text-yellow-700 ring-1 ring-inset ring-yellow-600/20";
+                  const rowClass = es === "expired" ? "bg-red-50/40" : es === "critical_expiry" ? "bg-orange-50/20" : "";
+                  const daysLabel = es === "expired" ? `${Math.abs(daysLeft)}d ago` : `${daysLeft}d`;
                   return (
-                    <tr key={product.id} className="hover:bg-muted/50 transition-colors">
+                    <tr key={product.id} className={`hover:bg-muted/50 transition-colors ${rowClass}`}>
                       <td className="px-4 py-3 min-w-[200px]">
                         <a href={`/admin/products/${product.id}`} className="font-medium hover:underline flex items-center gap-2">
                           {product.name}
@@ -551,10 +576,8 @@ export default function InventoryPage() {
                         {new Date(product.expiry_date).toLocaleDateString()}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
-                          isCritical ? "bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20" : "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/20"
-                        }`}>
-                          {daysLeft} days
+                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${badgeClass}`}>
+                          {daysLabel}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right text-muted-foreground">

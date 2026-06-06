@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -168,10 +169,15 @@ async def list_public_products(
     """Public product listing with filtering and pagination."""
     public_shop_id = await resolve_public_shop_id(db, shop_id)
 
+    today = date.today()
     stmt = (
         select(Product)
         .options(selectinload(Product.images), selectinload(Product.category_rel))
-        .where(Product.shop_id == public_shop_id, Product.is_active.is_(True))
+        .where(
+            Product.shop_id == public_shop_id,
+            Product.is_active.is_(True),
+            or_(Product.expiry_date.is_(None), Product.expiry_date > today),
+        )
     )
     stmt = apply_public_product_filters(stmt, search, category_id)
 
@@ -197,6 +203,7 @@ async def get_public_product(
 ):
     """Public product detail page data."""
     public_shop_id = await resolve_public_shop_id(db, shop_id)
+    today = date.today()
     result = await db.execute(
         select(Product)
         .options(selectinload(Product.images), selectinload(Product.category_rel))
@@ -204,6 +211,7 @@ async def get_public_product(
             Product.id == product_id,
             Product.shop_id == public_shop_id,
             Product.is_active.is_(True),
+            or_(Product.expiry_date.is_(None), Product.expiry_date > today),
         )
     )
     product = result.scalar_one_or_none()

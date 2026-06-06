@@ -997,21 +997,48 @@ async def get_marketing_intelligence_context(db: AsyncSession, shop_id: UUID) ->
         {"shop_id": str(shop_id)},
     )
 
-    near_expiry = await db.execute(
-        text("""
-            SELECT id::text AS product_id, name, sku, expiry_date::text AS expiry_date,
-                   stock_qty, price::numeric AS price
-            FROM products
-            WHERE shop_id = CAST(:shop_id AS uuid)
-              AND is_active = true
-              AND expiry_date IS NOT NULL
-              AND expiry_date BETWEEN NOW() AND NOW() + INTERVAL '30 days'
-              AND stock_qty > 5
-            ORDER BY expiry_date ASC
-            LIMIT 8
+    _expiry_base = """
+        SELECT p.id::text AS product_id, p.name, p.sku, p.expiry_date::text AS expiry_date,
+               p.stock_qty, p.price::numeric AS price,
+               (p.expiry_date - CURRENT_DATE)::int AS days_until_expiry
+        FROM products p
+        LEFT JOIN categories c ON c.id = p.category_id
+        WHERE p.shop_id = CAST(:shop_id AS uuid)
+          AND p.is_active = true
+          AND p.expiry_date IS NOT NULL
+          AND (c.expiry_relevant IS NULL OR c.expiry_relevant = true)
+    """
+    _critical_expiry_rows = [dict(r) for r in (await db.execute(
+        text(_expiry_base + """
+              AND p.expiry_date >= CURRENT_DATE
+              AND p.expiry_date < CURRENT_DATE + INTERVAL '8 days'
+              AND p.stock_qty > 0
+            ORDER BY p.expiry_date ASC
+            LIMIT 6
         """),
         {"shop_id": str(shop_id)},
-    )
+    )).mappings().all()]
+    _expiring_soon_rows = [dict(r) for r in (await db.execute(
+        text(_expiry_base + """
+              AND p.expiry_date >= CURRENT_DATE + INTERVAL '8 days'
+              AND p.expiry_date < CURRENT_DATE + INTERVAL '31 days'
+              AND p.stock_qty > 5
+            ORDER BY p.expiry_date ASC
+            LIMIT 6
+        """),
+        {"shop_id": str(shop_id)},
+    )).mappings().all()]
+    _watch_expiry_rows = [dict(r) for r in (await db.execute(
+        text(_expiry_base + """
+              AND p.expiry_date >= CURRENT_DATE + INTERVAL '31 days'
+              AND p.expiry_date < CURRENT_DATE + INTERVAL '61 days'
+              AND p.stock_qty > 10
+            ORDER BY p.expiry_date ASC
+            LIMIT 6
+        """),
+        {"shop_id": str(shop_id)},
+    )).mappings().all()]
+    near_expiry_rows = _critical_expiry_rows + _expiring_soon_rows
 
     high_rating_low_views = await db.execute(
         text("""
@@ -1121,7 +1148,10 @@ async def get_marketing_intelligence_context(db: AsyncSession, shop_id: UUID) ->
         "top_conversation_keywords": [
             {"keyword": row["kw"], "count": row["cnt"]} for row in kw_rows.mappings().all()
         ],
-        "near_expiry_products": [dict(row) for row in near_expiry.mappings().all()],
+        "near_expiry_products": near_expiry_rows,
+        "critical_expiry_products": _critical_expiry_rows,
+        "expiring_soon_products": _expiring_soon_rows,
+        "watch_expiry_products": _watch_expiry_rows,
         "high_rating_low_views": [dict(row) for row in high_rating_low_views.mappings().all()],
         "high_sales_low_stock": [dict(row) for row in high_sales_low_stock.mappings().all()],
         "competitor_cheaper_products": [dict(row) for row in competitor_cheaper.mappings().all()],
@@ -1227,12 +1257,24 @@ def _build_suggestion_prompt(
         lines.append("\n=== LOW STOCK PRODUCTS TO AVOID PROMOTING HEAVILY ===")
         for p in low_stock[:6]:
             lines.append(f"- {p['name']} | stock: {p['stock_qty']}")
-    near_expiry = intelligence.get("near_expiry_products") or []
-    if near_expiry:
-        lines.append("\n=== NEAR-EXPIRY PRODUCTS (expire within 30 days, have stock) ===")
-        for p in near_expiry[:6]:
-            lines.append(f"- {p['name']} | expiry: {p['expiry_date']} | stock: {p['stock_qty']} | price: {p['price']} BDT")
-        lines.append("  -> Consider urgency-driven clearance campaign for these items.")
+    critical_expiry = intelligence.get("critical_expiry_products") or []
+    if critical_expiry:
+        lines.append("\n=== CRITICAL EXPIRY PRODUCTS (expire within 7 days — urgent) ===")
+        for p in critical_expiry[:6]:
+            lines.append(f"- {p['name']} | expiry: {p['expiry_date']} | days left: {p.get('days_until_expiry', '?')} | stock: {p['stock_qty']} | price: {p['price']} BDT")
+        lines.append("  -> URGENT: 60-70% discount needed immediately to clear stock before expiry.")
+    expiring_soon = intelligence.get("expiring_soon_products") or []
+    if expiring_soon:
+        lines.append("\n=== EXPIRING SOON PRODUCTS (expire in 8-30 days) ===")
+        for p in expiring_soon[:6]:
+            lines.append(f"- {p['name']} | expiry: {p['expiry_date']} | days left: {p.get('days_until_expiry', '?')} | stock: {p['stock_qty']} | price: {p['price']} BDT")
+        lines.append("  -> Apply 25-35% clearance discount with a 5-day urgency window.")
+    watch_expiry = intelligence.get("watch_expiry_products") or []
+    if watch_expiry:
+        lines.append("\n=== WATCH EXPIRY PRODUCTS (expire in 31-60 days) ===")
+        for p in watch_expiry[:6]:
+            lines.append(f"- {p['name']} | expiry: {p['expiry_date']} | days left: {p.get('days_until_expiry', '?')} | stock: {p['stock_qty']} | price: {p['price']} BDT")
+        lines.append("  -> Early-bird 10-15% discount now to avoid emergency clearance later.")
     high_rating_lv = intelligence.get("high_rating_low_views") or []
     if high_rating_lv:
         lines.append("\n=== HIGH-RATED BUT LOW-VISIBILITY PRODUCTS (discovery opportunity) ===")
@@ -1392,30 +1434,76 @@ def _parse_suggestions(
         },
     ]
     # New signal-driven rules
-    near_expiry = intelligence.get("near_expiry_products") or []
     high_rating_lv = intelligence.get("high_rating_low_views") or []
     high_sales_ls = intelligence.get("high_sales_low_stock") or []
+    critical_expiry_products = intelligence.get("critical_expiry_products") or []
+    expiring_soon_products = intelligence.get("expiring_soon_products") or []
+    watch_expiry_products = intelligence.get("watch_expiry_products") or []
     # IDs to avoid discounting
     avoid_ids = {p["product_id"] for p in high_sales_ls}
 
-    if near_expiry:
-        exp_name = near_expiry[0]["name"]
-        exp_date = near_expiry[0].get("expiry_date", "soon")
+    if critical_expiry_products:
+        exp = critical_expiry_products[0]
+        exp_name = exp["name"]
+        exp_date = exp.get("expiry_date", "very soon")
+        days_left = exp.get("days_until_expiry", "?")
+        result.append({
+            "name": f"Urgent Clearance — {exp_name} (Last {days_left} Days)",
+            "type": "flash_sale",
+            "platform": "Facebook & WhatsApp",
+            "target_audience": "all customers within same-day/next-day delivery range",
+            "key_message": f"URGENT: {exp_name} expires in {days_left} days — 60% off, order now!",
+            "execution_steps": [
+                f"Post emergency flash sale content for {exp_name} with expiry date clearly visible.",
+                "Apply 60-70% discount immediately and update the product page price.",
+                "Broadcast to WhatsApp Business list with direct order link — priority message.",
+                "Stop all promotion 24 hours before expiry to allow safe fulfilment.",
+            ],
+            "suggested_budget_bdt": 1000,
+            "expected_outcome": "Sell 80%+ of critical-expiry stock within 24-48 hours, minimise write-off loss",
+            "priority": "high",
+        })
+    elif expiring_soon_products:
+        exp = expiring_soon_products[0]
+        exp_name = exp["name"]
+        exp_date = exp.get("expiry_date", "soon")
+        days_left = exp.get("days_until_expiry", "?")
         result.append({
             "name": f"Expiry Clearance — {exp_name}",
             "type": "flash_sale",
             "platform": "Facebook & WhatsApp",
             "target_audience": "all customers within delivery range",
-            "key_message": f"Grab {exp_name} at a discount — expires {exp_date}. Don't let it go to waste!",
+            "key_message": f"Grab {exp_name} at 35% off — expires {exp_date}. Don't let it go to waste!",
             "execution_steps": [
                 f"Post urgency-driven content on Facebook for {exp_name} with expiry date visible.",
-                "Offer 20–30% discount for orders placed within 48 hours.",
+                "Offer 25-35% discount for orders placed within the next 5 days.",
                 "Broadcast to WhatsApp Business list with a direct order link.",
                 "Stop promotion 24 hours before expiry to allow fulfilment time.",
             ],
             "suggested_budget_bdt": 1500,
-            "expected_outcome": "Sell 70%+ of near-expiry stock within 48 hours, reduce waste loss",
+            "expected_outcome": "Sell 70%+ of near-expiry stock within 5 days, reduce waste loss",
             "priority": "high",
+        })
+
+    if watch_expiry_products:
+        watch = watch_expiry_products[0]
+        watch_name = watch["name"]
+        watch_date = watch.get("expiry_date", "within 2 months")
+        result.append({
+            "name": f"Early Bird Special — {watch_name}",
+            "type": "discount",
+            "platform": "Facebook & In-store",
+            "target_audience": "regular customers and local Facebook followers",
+            "key_message": f"Early bird savings on {watch_name} — get it fresh at 15% off.",
+            "execution_steps": [
+                f"Create a 'freshness guarantee' post highlighting {watch_name} quality.",
+                "Offer 10-15% early-bird discount valid for 2 weeks.",
+                "Display in-store with a simple shelf card showing the discount.",
+                "Post reminder after 1 week for customers who haven't purchased.",
+            ],
+            "suggested_budget_bdt": 800,
+            "expected_outcome": "Move 40-50% of watch-tier stock in 2 weeks, prevent future urgent clearance",
+            "priority": "normal",
         })
 
     if high_rating_lv:

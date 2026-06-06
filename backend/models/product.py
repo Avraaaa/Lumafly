@@ -27,6 +27,7 @@ class Category(Base, UUIDPrimaryKey, TimestampMixin):
     slug: Mapped[str] = mapped_column(String(100), nullable=False)
     parent_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("categories.id", ondelete="SET NULL"))
     sort_order: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
+    expiry_relevant: Mapped[bool] = mapped_column(Boolean, server_default="true", nullable=False)
 
     products: Mapped[list["Product"]] = relationship(back_populates="category_rel")
     children: Mapped[list["Category"]] = relationship(back_populates="parent")

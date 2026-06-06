@@ -538,7 +538,9 @@ Make marketing recommendations use campaign attribution, product analytics, cust
 
 ---
 
-## Week 22: Inventory Engine Expiry Upgrade
+## Week 22: Inventory Engine Expiry Upgrade ✅ Completed
+
+**Completed: 2026-06-06**
 
 ### Goal
 
@@ -546,27 +548,27 @@ Make expiry handling reliable and category-aware.
 
 ### Expiry statuses
 
-- [ ] `not_applicable`: expiry date is null
-- [ ] `expired`: expiry date before today
-- [ ] `critical_expiry`: 0-7 days
-- [ ] `expiring_soon`: 8-30 days
-- [ ] `watch`: 31-60 days
-- [ ] `safe`: more than 60 days
+- [x] `not_applicable`: expiry date is null
+- [x] `expired`: expiry date before today
+- [x] `critical_expiry`: 0-7 days
+- [x] `expiring_soon`: 8-30 days
+- [x] `watch`: 31-60 days
+- [x] `safe`: more than 60 days
 
 ### Implementation tasks
 
-- [ ] Add category rules for expiry relevance.
-- [ ] Do not show expiry alerts for electronics/clothing/accessories unless expiry is manually set.
-- [ ] Remove expired products from normal storefront selling, or mark unavailable depending on category.
-- [ ] Generate clearance suggestions for expiring products with enough stock.
-- [ ] Block reorder suggestions for products that are expired or nearly expired unless explicitly needed.
-- [ ] Add expiry-aware marketing suggestions.
+- [x] Add category rules for expiry relevance (`expiry_relevant` boolean on Category, migration 20260606_0012).
+- [x] Do not show expiry alerts for electronics/clothing/accessories unless expiry is manually set.
+- [x] Remove expired products from normal storefront selling (catalog routes filter `expiry_date > today OR NULL`).
+- [x] Generate clearance suggestions for expiring products with enough stock (tiered: 60%/35%/15% off).
+- [x] Block reorder suggestions for products that are expired or nearly expired.
+- [x] Add expiry-aware marketing suggestions (critical/expiring_soon/watch tier campaigns).
 
 ### Acceptance criteria
 
-- Expired products are clearly visible in inventory admin.
-- Near-expiry products produce actionable suggestions.
-- Products without expiry dates are not falsely flagged.
+- [x] Expired products are clearly visible in inventory admin (included in expiring list with red badge).
+- [x] Near-expiry products produce actionable suggestions (tiered discounts by status).
+- [x] Products without expiry dates are not falsely flagged.
 
 ---
 

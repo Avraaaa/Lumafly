@@ -456,7 +456,10 @@ export interface InventoryStatus {
   total_active: number;
   out_of_stock: number;
   low_stock: number;
+  expired: number;
+  critical_expiry: number;
   expiring_soon: number;
+  watch: number;
   total_units: number;
 }
 
@@ -470,6 +473,8 @@ export interface LowStockProduct {
   cost_price: string | null;
   category: string | null;
   is_out_of_stock: boolean;
+  expiry_date: string | null;
+  expiry_status: "not_applicable" | "safe" | "watch" | "expiring_soon" | "critical_expiry" | "expired";
 }
 
 export interface ExpiringProduct {
@@ -479,8 +484,10 @@ export interface ExpiringProduct {
   stock_qty: number;
   expiry_date: string;
   days_until_expiry: number;
+  expiry_status: "not_applicable" | "safe" | "watch" | "expiring_soon" | "critical_expiry" | "expired";
   price: string;
   sales_count: number;
+  category: string | null;
 }
 
 export interface InventorySuggestion {
