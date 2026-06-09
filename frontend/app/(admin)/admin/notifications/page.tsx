@@ -6,6 +6,7 @@ import { BellRing, Check, ExternalLink, Mail, MessageCircle, Monitor, Plus, Send
 import { useLocale, useTranslations } from "next-intl";
 import {
   createNotificationContact,
+  getEmailStatus,
   getVapidPublicKey,
   listNotificationContacts,
   listNotificationDeliveries,
@@ -59,6 +60,7 @@ export default function NotificationsSettingsPage() {
   const [preferences, setPreferences] = useState<NotificationPreference[]>([]);
   const [deliveries, setDeliveries] = useState<NotificationDelivery[]>([]);
   const [vapidKey, setVapidKey] = useState<string | null>(null);
+  const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [contactType, setContactType] = useState<"email" | "phone">("email");
@@ -77,16 +79,18 @@ export default function NotificationsSettingsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [contactsData, preferencesData, deliveriesData, vapidData] = await Promise.all([
+      const [contactsData, preferencesData, deliveriesData, vapidData, emailStatusData] = await Promise.all([
         listNotificationContacts(),
         listNotificationPreferences(),
         listNotificationDeliveries(),
         getVapidPublicKey(),
+        getEmailStatus(),
       ]);
       setContacts(contactsData.items);
       setPreferences(preferencesData.items);
       setDeliveries(deliveriesData.items);
       setVapidKey(vapidData.public_key);
+      setEmailConfigured(emailStatusData.configured);
     } finally {
       setLoading(false);
     }
@@ -135,6 +139,9 @@ export default function NotificationsSettingsPage() {
         const filtered = items.filter((item) => item.id !== saved.id && `${item.event_type}:${item.channel}` !== key);
         return [...filtered, saved];
       });
+    } catch {
+      setMessage(t("toggleFailed"));
+      await load();
     } finally {
       setBusy(null);
     }
@@ -216,6 +223,12 @@ export default function NotificationsSettingsPage() {
           </Button>
         </div>
       </div>
+
+      {emailConfigured === false && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+          {t("emailNotConfigured")}
+        </div>
+      )}
 
       {message && (
         <div className="rounded-md border border-border bg-muted px-4 py-3 text-sm text-foreground">

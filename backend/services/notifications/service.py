@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import datetime, time, timezone
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -17,7 +18,8 @@ from backend.models.notification import (
 )
 from backend.models.shop import Shop, User
 from backend.services.notifications.providers.browser_push import BrowserPushProvider
-from backend.services.notifications.providers.free_smtp_email import FreeSmtpEmailProvider
+from backend.services.notifications.providers.resend_email import ResendEmailProvider
+# FreeSmtpEmailProvider is no longer the active provider; kept on disk for reference.
 from backend.services.notifications.providers.whatsapp_manual import WhatsAppManualLinkProvider
 from backend.services.notifications.providers.websocket import WebSocketProvider
 from backend.services.notifications.schemas import (
@@ -32,13 +34,15 @@ from backend.services.notifications.templates import render_default_template
 
 DEFAULT_CHANNELS: tuple[str, ...] = NOTIFICATION_CHANNELS
 
+logger = logging.getLogger(__name__)
+
 
 class NotificationService:
     def __init__(self) -> None:
         self.providers = {
             "websocket": WebSocketProvider(),
             "browser_push": BrowserPushProvider(),
-            "email": FreeSmtpEmailProvider(),
+            "email": ResendEmailProvider(),
             "whatsapp_manual": WhatsAppManualLinkProvider(),
         }
 
@@ -135,6 +139,14 @@ class NotificationService:
                     contact_value=self._contact_value(recipient, contact, channel),
                 )
                 result = await provider.send(db, provider_request)
+                if result.provider_message_id:
+                    logger.info(
+                        "Notification delivered: event=%s channel=%s provider=%s message_id=%s",
+                        event.event_type,
+                        channel,
+                        result.provider,
+                        result.provider_message_id,
+                    )
                 deliveries.append(
                     self._log_delivery(
                         event=event,

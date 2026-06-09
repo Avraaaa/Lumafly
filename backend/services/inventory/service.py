@@ -228,7 +228,7 @@ async def adjust_stock(
         "Stock adjusted for product %s: %d -> %d (reason: %s)",
         product_id, old_qty, new_qty, reason,
     )
-    return {"product_id": str(product_id), "old_qty": old_qty, "new_qty": new_qty}
+    return {"product_id": str(product_id), "old_qty": old_qty, "new_qty": new_qty, "product_name": product.name}
 
 
 async def generate_reorder_suggestions(

@@ -571,7 +571,7 @@
     "notificationChannel": {
       "websocket": "Dashboard",
       "browser_push": "Push",
-      "email": "SMTP Email",
+      "email": "Email via Resend",
       "whatsapp_manual": "WhatsApp Link"
     },
     "deliveryStatus": {
@@ -874,7 +874,7 @@
   },
   "adminNotifications": {
     "title": "Notifications",
-    "subtitle": "CloudCamp sends alerts through free channels only: dashboard WebSocket, browser push, optional configured SMTP, and manual WhatsApp links.",
+    "subtitle": "CloudCamp sends alerts through free channels: dashboard WebSocket, browser push, email via Resend, and manual WhatsApp links.",
     "enablePush": "Enable Push",
     "dailySummary": "Daily Summary",
     "test": "Test",
@@ -909,7 +909,9 @@
     "noDeliveries": "No deliveries yet.",
     "dashboardUser": "Dashboard user",
     "done": "Done",
-    "sendWhatsApp": "Send on WhatsApp"
+    "sendWhatsApp": "Send on WhatsApp",
+    "toggleFailed": "Could not save preference — please try again.",
+    "emailNotConfigured": "Email delivery is not configured. Set RESEND_API_KEY in backend/.env to enable email notifications."
   },
   "adminAnalytics": {
     "title": "Customer Behavior Analytics",

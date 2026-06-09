@@ -539,6 +539,10 @@ export async function listNotificationPreferences() {
   return fetchWithAuth<{ items: NotificationPreference[] }>("/notifications/preferences");
 }
 
+export async function getEmailStatus() {
+  return fetchWithAuth<{ configured: boolean; from_email: string | null }>("/notifications/email-status");
+}
+
 export async function upsertNotificationPreference(data: {
   event_type: NotificationEventType;
   channel: NotificationChannel;

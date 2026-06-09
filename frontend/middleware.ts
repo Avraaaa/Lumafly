@@ -18,7 +18,7 @@ import { createServerClient } from "@supabase/ssr";
  *    - The middleware also refreshes the Supabase session cookie on every
  *      request so tokens stay fresh without client-side polling.
  */
-export async function proxy(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hostname = request.headers.get("host") ?? "";
 

@@ -79,6 +79,20 @@ async def get_vapid_public_key(user: User = Depends(get_current_user)):
     return {"public_key": settings.web_push_vapid_public_key or None}
 
 
+@router.get("/email-status")
+async def get_email_status(user: User = Depends(get_current_user)):
+    """Return whether the Resend email provider is configured."""
+    settings = get_settings()
+    configured = bool(
+        settings.resend_api_key
+        and settings.resend_api_key != "re_xxxxxxxxx"
+    )
+    return {
+        "configured": configured,
+        "from_email": settings.resend_from_email if configured else None,
+    }
+
+
 @router.get("/contacts", response_model=dict[str, list[NotificationContactOut]])
 async def list_contacts(
     db: AsyncSession = Depends(get_db),
@@ -175,6 +189,7 @@ async def upsert_preference(
     preference.quiet_hours_end = body.quiet_hours_end
     preference.locale = body.locale
     await db.flush()
+    await db.refresh(preference)
     return preference
 
 

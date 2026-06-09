@@ -161,4 +161,29 @@ async def adjust_stock_route(
         result = await adjust_stock(db, user.shop_id, body.product_id, body.adjustment, body.reason)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    new_qty = result["new_qty"]
+    if new_qty == 0:
+        await notification_service.create_event(
+            db,
+            shop_id=user.shop_id,
+            event_type="out_of_stock",
+            payload={
+                "product_id": result["product_id"],
+                "product_name": result["product_name"],
+                "stock_qty": 0,
+            },
+            source="inventory.adjust_stock",
+        )
+    elif new_qty <= LOW_STOCK_THRESHOLD:
+        await notification_service.create_event(
+            db,
+            shop_id=user.shop_id,
+            event_type="low_stock",
+            payload={
+                "product_id": result["product_id"],
+                "product_name": result["product_name"],
+                "stock_qty": new_qty,
+            },
+            source="inventory.adjust_stock",
+        )
     return result

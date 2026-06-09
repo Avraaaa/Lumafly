@@ -35,6 +35,15 @@ class Settings(BaseSettings):
     web_push_vapid_private_key: str = ""
     web_push_subject: str = ""
 
+    # Resend email provider (active email channel)
+    # Set RESEND_API_KEY in your .env to enable email delivery.
+    # Get your key from https://resend.com/api-keys
+    resend_api_key: str = ""
+    resend_from_email: str = "onboarding@resend.dev"
+    resend_from_name: str = "CloudCamp"
+
+    # Legacy SMTP settings — kept for reference, no longer used by the active
+    # email provider. Remove once Resend is confirmed working in production.
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""

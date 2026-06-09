@@ -43,6 +43,9 @@ class ProviderSendResult(BaseModel):
     provider: str
     failure_reason: str | None = None
     manual_url: str | None = None
+    # Populated by ResendEmailProvider with the message id returned by Resend.
+    # Logged at INFO level by NotificationService; not persisted to the DB.
+    provider_message_id: str | None = None
 
 
 class NotificationContactIn(BaseModel):
