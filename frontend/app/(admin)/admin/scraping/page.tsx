@@ -22,7 +22,8 @@ import {
   runBatchMatching,
   verifyMatch,
 } from "@/lib/api/matching";
-import { ApiError, generatePricingSuggestions } from "@/lib/api/client";
+import { ApiError, generatePricingSuggestions, listCategories } from "@/lib/api/client";
+import type { Category } from "@/lib/types";
 
 // ── Status helpers ────────────────────────────────────────────────────────────
 
@@ -137,6 +138,11 @@ export default function ScrapingPage() {
   const [maxPages, setMaxPages] = useState(1);
   const [submitting, setSubmitting] = useState(false);
 
+  // Multi-category state
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [customCategory, setCustomCategory] = useState("");
+
   // Jobs
   const [jobs, setJobs] = useState<ScrapeJob[]>([]);
   const [jobTotal, setJobTotal] = useState(0);
@@ -184,6 +190,13 @@ export default function ScrapingPage() {
     try { setPlatformStatuses(await getScraperStatus()); } catch { /* ignore */ }
   };
 
+  const loadCategories = async () => {
+    try {
+      const cats = await listCategories({ limit: 100 });
+      setCategories(cats);
+    } catch { /* ignore */ }
+  };
+
   const loadMatches = async (tier: MatchTier = matchTierFilter) => {
     setMatchesLoading(true);
     try {
@@ -195,10 +208,13 @@ export default function ScrapingPage() {
   };
 
   useEffect(() => {
-    loadJobs();
-    loadCompetitors();
-    loadStatus();
-    loadMatches("all");
+    queueMicrotask(() => {
+      loadJobs();
+      loadCompetitors();
+      loadStatus();
+      loadMatches("all");
+      loadCategories();
+    });
   }, []);
 
   // Auto-poll while jobs are running
@@ -218,25 +234,58 @@ export default function ScrapingPage() {
 
   const handleScrapeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputValue.trim()) { toast.error("Please enter a search query or category name."); return; }
+    if (mode === "query") {
+      if (!inputValue.trim()) { toast.error("Please enter a search query."); return; }
+      setSubmitting(true);
+      try {
+        const job = await triggerScrapeJob({ platform, query: inputValue.trim(), max_pages: maxPages });
+        toast.success(`Scrape job started (${job.id.slice(0, 8)}…)`);
+        setInputValue("");
+        await loadJobs();
+        await loadStatus();
+      } catch (err) {
+        if (err instanceof ApiError) {
+          const d = err.data as { message?: string; detail?: string } | null;
+          toast.error(d?.message ?? d?.detail ?? "Failed to start scrape job.");
+        } else {
+          toast.error("Failed to start scrape job.");
+        }
+      } finally { setSubmitting(false); }
+      return;
+    }
+
+    // Category mode — build list of categories to scrape
+    const categoriesToRun: string[] = [
+      ...selectedCategoryIds.map((id) => {
+        const cat = categories.find((c) => c.id === id);
+        return cat?.slug || cat?.name || "";
+      }).filter(Boolean),
+      ...(customCategory.trim() ? [customCategory.trim()] : []),
+    ];
+
+    if (categoriesToRun.length === 0) {
+      toast.error("Select at least one category or enter a custom category name.");
+      return;
+    }
+
     setSubmitting(true);
-    try {
-      const body = mode === "query"
-        ? { platform, query: inputValue.trim(), max_pages: maxPages }
-        : { platform, category: inputValue.trim(), max_pages: maxPages };
-      const job = await triggerScrapeJob(body);
-      toast.success(`Scrape job started (${job.id.slice(0, 8)}…)`);
-      setInputValue("");
-      await loadJobs();
-      await loadStatus();
-    } catch (err) {
-      if (err instanceof ApiError) {
-        const d = err.data as { message?: string; detail?: string } | null;
-        toast.error(d?.message ?? d?.detail ?? "Failed to start scrape job.");
-      } else {
-        toast.error("Failed to start scrape job.");
+    let started = 0;
+    let failed = 0;
+    for (const category of categoriesToRun) {
+      try {
+        await triggerScrapeJob({ platform, category, max_pages: maxPages });
+        started++;
+      } catch {
+        failed++;
       }
-    } finally { setSubmitting(false); }
+    }
+    setSubmitting(false);
+    if (started > 0) toast.success(`${started} scrape job${started > 1 ? "s" : ""} started.`);
+    if (failed > 0) toast.error(`${failed} job${failed > 1 ? "s" : ""} failed to start.`);
+    setSelectedCategoryIds([]);
+    setCustomCategory("");
+    await loadJobs();
+    await loadStatus();
   };
 
   const handleRunMatching = async () => {
@@ -360,15 +409,61 @@ export default function ScrapingPage() {
                 <input type="number" min={1} max={5} value={maxPages} onChange={(e) => setMaxPages(Math.min(5, Math.max(1, Number(e.target.value))))} className="rounded-md border border-input bg-background px-3 py-2 text-sm w-20" />
               </div>
             </div>
-            <div className="flex gap-3 items-end">
-              <div className="flex-1 space-y-1">
-                <label className="text-sm font-medium">{mode === "query" ? "Search query" : "Category slug"}</label>
-                <input type="text" placeholder={mode === "query" ? "e.g. smartphone" : "e.g. smartphones"} value={inputValue} onChange={(e) => setInputValue(e.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+            {mode === "query" ? (
+              <div className="flex gap-3 items-end">
+                <div className="flex-1 space-y-1">
+                  <label className="text-sm font-medium">Search query</label>
+                  <input type="text" placeholder="e.g. smartphone" value={inputValue} onChange={(e) => setInputValue(e.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                </div>
+                <button type="submit" disabled={submitting || !!blockedPlatform} className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors">
+                  {submitting ? "Starting…" : "Start Scrape"}
+                </button>
               </div>
-              <button type="submit" disabled={submitting || !!blockedPlatform} className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors">
-                {submitting ? "Starting…" : "Start Scrape"}
-              </button>
-            </div>
+            ) : (
+              <div className="space-y-3">
+                {categories.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-sm font-medium">Select categories</label>
+                      <div className="flex gap-2 text-xs text-muted-foreground">
+                        <button type="button" onClick={() => setSelectedCategoryIds(categories.map((c) => c.id))} className="hover:text-foreground">All</button>
+                        <span>·</span>
+                        <button type="button" onClick={() => setSelectedCategoryIds([])} className="hover:text-foreground">None</button>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto rounded-md border border-input bg-background p-2 sm:grid-cols-3">
+                      {categories.map((cat) => (
+                        <label key={cat.id} className="flex items-center gap-1.5 cursor-pointer rounded px-1.5 py-1 text-sm hover:bg-muted/50">
+                          <input
+                            type="checkbox"
+                            checked={selectedCategoryIds.includes(cat.id)}
+                            onChange={(e) =>
+                              setSelectedCategoryIds((prev) =>
+                                e.target.checked ? [...prev, cat.id] : prev.filter((id) => id !== cat.id)
+                              )
+                            }
+                            className="h-3.5 w-3.5 shrink-0"
+                          />
+                          <span className="truncate">{cat.name}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-1">
+                  <label className="text-sm font-medium">Custom category{categories.length > 0 ? " (optional)" : ""}</label>
+                  <input type="text" placeholder="e.g. smartphones" value={customCategory} onChange={(e) => setCustomCategory(e.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-xs text-muted-foreground">
+                    {selectedCategoryIds.length + (customCategory.trim() ? 1 : 0)} categor{selectedCategoryIds.length + (customCategory.trim() ? 1 : 0) === 1 ? "y" : "ies"} selected
+                  </span>
+                  <button type="submit" disabled={submitting || !!blockedPlatform} className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors">
+                    {submitting ? "Starting…" : "Start Scrape"}
+                  </button>
+                </div>
+              </div>
+            )}
             {blockedPlatform && <p className="text-xs text-orange-700">{platform} is currently rate-limited.</p>}
           </form>
         </div>

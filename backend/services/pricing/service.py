@@ -145,10 +145,10 @@ SIMULATION_WINDOW_UNITS = 30  # demo fallback monthly demand estimate
 CANDIDATE_STEPS = [Decimal("5"), Decimal("10"), Decimal("15")]
 
 DIAGNOSIS_LABELS = {
-    "critical_overpriced": "Price is critically above the market median (>25% premium).",
-    "overpriced": "Price is above the market median (10-25% premium).",
-    "underpriced": "Price is below the market median (10-25% discount). Margin opportunity is being left on the table.",
-    "critical_underpriced": "Price is significantly below the market median (>25% discount). Substantial margin recovery is possible.",
+    "critical_overpriced": "Your price is noticeably higher than most competitors — customers shopping around will likely choose a cheaper option.",
+    "overpriced": "Your price is a bit above the market average. You may be losing sales to lower-priced competitors.",
+    "underpriced": "Your price is lower than most competitors. You could be making more profit without losing customers.",
+    "critical_underpriced": "Your price is well below the market average. There is a strong opportunity to increase your profit margin.",
 }
 
 # Inventory verdict thresholds
@@ -619,13 +619,13 @@ def build_pricing_suggestion(
                 "current_price": str(summary.our_price),
                 "recommended_price": None,
                 "variance_tier": "weak_match",
-                "diagnosis": "Weak competitor match: not enough verified in-stock competitor listings to recommend a price change.",
-                "proposed_action": "Review competitor matches before changing price.",
+                "diagnosis": "We don't have enough reliable competitor data yet to suggest a price change for this product.",
+                "proposed_action": "Check that the right competitor products are being compared before making any price changes.",
                 "objective": "competitor_match_review",
                 "should_recommend": False,
-                "rejection_reason": "Insufficient competitor confidence for an automated price-change recommendation.",
+                "rejection_reason": "Not enough verified competitor data to make an automatic recommendation.",
                 "confidence": "low",
-                "reasoning": "Competitor gap exists, but match quality is weak. Manual review recommended before approving any price change.",
+                "reasoning": "There is a price difference vs. competitors, but the comparison data isn't strong enough to act on. Review the matched listings first.",
             },
         }
 
@@ -636,19 +636,19 @@ def build_pricing_suggestion(
     friction_note = ""
     if customer_signals and customer_signals.friction_signal == "price_friction":
         friction_note = (
-            " Customer behavior shows high views but low add-to-cart and multiple price inquiries"
-            " — price friction detected."
+            " Shoppers are viewing this product but not buying, and several have asked about the price"
+            " — a lower price may help convert more browsers into buyers."
         )
     elif customer_signals and customer_signals.friction_signal == "page_trust_issue":
         friction_note = (
-            " High views but low cart conversion with few price questions"
-            " — may indicate a product page or trust issue rather than a pricing problem."
+            " People are viewing but not buying, though price doesn't seem to be the main issue"
+            " — improving the product photos, description, or reviews may help more than a price change."
         )
     diagnosis = (
         f"{base_diagnosis} "
-        f"Market median: {reference_price:.2f} BDT. "
-        f"Our price: {summary.our_price:.2f} BDT ({gap_str} gap). "
-        f"Based on {summary.valid_competitor_count} verified competitor listing(s)."
+        f"The middle market price is {reference_price:.2f} BDT; "
+        f"your current price is {summary.our_price:.2f} BDT ({gap_str} difference). "
+        f"This is based on {summary.valid_competitor_count} verified competitor listing(s)."
         f"{friction_note}"
     )
 
@@ -689,41 +689,41 @@ def build_pricing_suggestion(
         ucp: Decimal = inv_result["unit_change_pct"]
         if ud < 0:
             tradeoffs.append(
-                f"Projected unit sales drop by {abs(ud)} unit(s) in 30-day window ({ucp:+.0f}%)."
+                f"You may sell roughly {abs(ud)} fewer unit(s) over the next 30 days ({ucp:+.0f}%)."
             )
         elif ud > 0:
             tradeoffs.append(
-                f"Projected unit sales increase by {ud} unit(s) in 30-day window ({ucp:+.0f}%)."
+                f"You could sell around {ud} more unit(s) over the next 30 days ({ucp:+.0f}%)."
             )
         if customer_signals:
             if customer_signals.friction_signal == "price_friction" and direction == "reduce":
                 tradeoffs.append(
-                    "Price friction signal detected: customers are viewing but not buying, and are"
-                    " asking about price. A price reduction may improve conversion."
+                    "Shoppers are browsing but not buying, and some are asking about the price."
+                    " Lowering the price may turn more of those views into actual sales."
                 )
             elif customer_signals.friction_signal == "page_trust_issue":
                 tradeoffs.append(
-                    "Page/trust issue signal: low conversion is not clearly price-driven. Review"
-                    " product images, description, and reviews before changing price."
+                    "People are viewing but not buying, though price doesn't appear to be the main reason."
+                    " Consider improving product photos, description, or reviews before changing the price."
                 )
 
         step_pct = abs(((proposed - summary.our_price) / summary.our_price) * 100)
-        verb = "Reduce" if direction == "reduce" else "Raise"
+        verb = "Lower" if direction == "reduce" else "Raise"
         proposed_action = (
-            f"{verb} price from {summary.our_price:.2f} BDT to {proposed:.2f} BDT "
-            f"({step_pct:.1f}% {direction})."
+            f"{verb} the price from {summary.our_price:.2f} BDT to {proposed:.2f} BDT "
+            f"({step_pct:.1f}% {'reduction' if direction == 'reduce' else 'increase'})."
         )
         objective_prefix = ""
         if direction == "reduce" and impact["revenue_delta"] < 0 and impact["margin_delta"] < 0:
-            objective_prefix = "Reduce price only if inventory clearance is the priority. "
+            objective_prefix = "Only lower this price if your main goal is to clear stock quickly. "
         elif direction == "increase" and impact["margin_delta"] > 0 and impact["revenue_delta"] < 0:
-            objective_prefix = "Profit optimization with volume risk. "
+            objective_prefix = "This could increase your profit margin, but you may sell slightly fewer units. "
         reason = (
             objective_prefix +
             f"{base_diagnosis} "
-            f"Candidate {proposed:.2f} BDT ({step_pct:.1f}% {direction}) projects "
-            f"revenue delta of {impact['revenue_delta']:+.2f} BDT "
-            f"and gross profit delta of {impact['margin_delta']:+.2f} BDT "
+            f"Changing to {proposed:.2f} BDT ({step_pct:.1f}% {'reduction' if direction == 'reduce' else 'increase'}) "
+            f"is projected to change your monthly revenue by {impact['revenue_delta']:+.2f} BDT "
+            f"and gross profit by {impact['margin_delta']:+.2f} BDT, "
             f"based on {demand_source_label}."
         )
         summary_text = f"{verb} {summary.product_name} to {proposed:.2f} BDT — {tier.replace('_', ' ')} ({gap_str} vs market)."
@@ -735,34 +735,32 @@ def build_pricing_suggestion(
         inv_result = None
         action_type = "hold_price" if direction == "reduce" else "manual_review"
         objective = "avoid_negative_business_impact"
-        proposed_action = "Hold price and review manually before changing."
+        proposed_action = "Keep the current price for now and review before making any changes."
         confidence = "low"
         priority = "normal" if tier in ("critical_overpriced", "critical_underpriced") else "low"
 
         if direction == "reduce":
             tradeoffs = [
-                "With current demand elasticity (0.8), any price reduction reduces both "
-                "revenue and gross profit. Holding price is the better business outcome "
-                "unless inventory clearance is an explicit priority."
+                "Based on current sales patterns, cutting this price would likely bring in less total "
+                "revenue and lower profit — customers for this product don't respond strongly to discounts. "
+                "It's better to keep the price as is, unless you urgently need to clear stock."
             ]
             reason = (
                 f"{base_diagnosis} "
-                "No price reduction candidate improves business metrics — "
-                "demand elasticity means lower price reduces revenue and gross profit. "
-                "Hold price and monitor competitiveness. "
-                "Consider acting if stock levels become elevated or expiry risk emerges."
+                "Lowering the price is unlikely to make up for the revenue you'd lose. "
+                "Keep the current price and check back if stock starts piling up or products are nearing their expiry date."
             )
         else:
             tradeoffs = [
-                "Price increase candidates did not meet the minimum benefit threshold. "
-                "Verify that cost price data is accurate and competitor matches are reliable."
+                "None of the price increase options showed enough benefit to justify the change. "
+                "Make sure your cost price is entered correctly and that the right competitor products are being compared."
             ]
             reason = (
                 f"{base_diagnosis} "
-                "No price increase candidate passed the impact gate. "
-                "Review cost price and competitor match quality."
+                "None of the tested price increases showed a clear profit benefit. "
+                "Double-check that your cost price is accurate and that competitor comparisons are reliable before deciding."
             )
-        summary_text = f"Monitor {summary.product_name} — {tier.replace('_', ' ')} ({gap_str} vs market)."
+        summary_text = f"Keep an eye on {summary.product_name} — {tier.replace('_', ' ')} ({gap_str} vs market)."
 
     details: dict[str, Any] = {
         "product_id": str(summary.product_id),
@@ -1428,10 +1426,10 @@ async def get_latest_variance_ids(db: AsyncSession, shop_id: UUID) -> dict[UUID,
 
 
 _DEMAND_SOURCE_LABELS: dict[str, str] = {
-    "actual_30_day_sales": "last 30 days orders",
-    "product_sales_count_estimate": "estimated from all-time sales",
-    "category_average": "category average",
-    "demo_default": "demo fallback — no real sales data",
+    "actual_30_day_sales": "your last 30 days of sales",
+    "product_sales_count_estimate": "an estimate based on your overall sales history",
+    "category_average": "typical sales for this category",
+    "demo_default": "sample data (no real sales recorded yet)",
 }
 
 

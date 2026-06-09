@@ -1,5 +1,6 @@
 /* Bangla font — must be first so it precedes all generated rules */
 @import url("https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap");
 
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -12,6 +13,8 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: "Noto Sans Bengali", "Nirmala UI", "SolaimanLipi", "Vrinda", Arial, Helvetica, sans-serif;
+  --font-admin-sans: "Inter", "Noto Sans Bengali", "Nirmala UI", Arial, Helvetica, sans-serif;
+  --font-admin-heading: "Playfair Display", "Noto Sans Bengali", Georgia, serif;
   --font-mono: "Courier New", Courier, monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -85,7 +88,7 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -153,21 +156,27 @@
   }
 
   .admin-theme {
-    /* Storefront branding */
+    /* Executive Retail Intelligence */
     --primary: #000666;
     --primary-foreground: #ffffff;
     --accent: #fc820c;
     --accent-foreground: #ffffff;
+    --accent-hover: #e67300;
     --ring: #000666;
     --border: #eceef0;
 
-    /* Backgrounds mapped to storefront surface */
     --background: #f8f9fb;
     --foreground: #191c1e;
     --card: #ffffff;
     --card-foreground: #191c1e;
+    --muted: #eceef0;
+    --muted-foreground: #767683;
+    --input: #c6c5d4;
+    --popover: #ffffff;
+    --popover-foreground: #191c1e;
+    --secondary: #f2f4f6;
+    --secondary-foreground: #191c1e;
 
-    /* Themed sidebar */
     --sidebar: #000666;
     --sidebar-foreground: #ffffff;
     --sidebar-primary: #ffffff;
@@ -183,21 +192,150 @@
   }
 
   .shadow-raised {
-    box-shadow:
-      0 1px 3px rgba(26, 35, 126, 0.08),
-      0 1px 2px rgba(26, 35, 126, 0.06);
+    box-shadow: none;
   }
 
   .shadow-overlay {
-    box-shadow:
-      0 4px 16px rgba(26, 35, 126, 0.1),
-      0 2px 6px rgba(26, 35, 126, 0.06);
+    box-shadow: 0 10px 30px rgba(25, 28, 30, 0.12);
   }
 
   .shadow-floating {
-    box-shadow:
-      0 8px 32px rgba(26, 35, 126, 0.14),
-      0 4px 12px rgba(26, 35, 126, 0.08);
+    box-shadow: 0 18px 45px rgba(25, 28, 30, 0.16);
+  }
+}
+
+@layer components {
+  .admin-theme {
+    font-family: var(--font-admin-sans);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .admin-theme .font-heading,
+  .admin-theme .admin-page-title,
+  .admin-theme h1,
+  .admin-theme h2.admin-section-title {
+    font-family: var(--font-admin-heading);
+    letter-spacing: 0;
+  }
+
+  .admin-theme h1 {
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 700;
+    line-height: 1.12;
+  }
+
+  .admin-theme h2,
+  .admin-theme h3,
+  .admin-theme button,
+  .admin-theme a {
+    letter-spacing: 0;
+  }
+
+  .admin-theme [data-slot="button"] {
+    border-radius: 4px;
+    box-shadow: none;
+  }
+
+  .admin-theme [data-slot="input"],
+  .admin-theme input,
+  .admin-theme select,
+  .admin-theme textarea {
+    border-radius: 4px;
+    background: #ffffff;
+    box-shadow: none;
+  }
+
+  .admin-theme [data-slot="input"]:focus,
+  .admin-theme input:focus,
+  .admin-theme select:focus,
+  .admin-theme textarea:focus {
+    border-color: var(--primary);
+    outline: none;
+  }
+
+  .admin-theme .rounded-xl,
+  .admin-theme .rounded-2xl,
+  .admin-theme .rounded-lg {
+    border-radius: 8px;
+  }
+
+  .admin-theme .shadow-sm,
+  .admin-theme .shadow-lg,
+  .admin-theme .shadow-xl,
+  .admin-theme .shadow-2xl {
+    box-shadow: none;
+  }
+
+  .admin-theme .admin-label {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+
+  .admin-theme .admin-section-title {
+    color: var(--foreground);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .admin-theme .admin-kpi-card,
+  .admin-theme .admin-panel,
+  .admin-theme .admin-table-shell {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: none;
+  }
+
+  .admin-theme .admin-kpi-card {
+    min-height: 132px;
+    padding: 1.5rem;
+  }
+
+  .admin-theme .admin-panel,
+  .admin-theme .admin-table-shell {
+    overflow: hidden;
+  }
+
+  .admin-theme [data-slot="table"] {
+    background: var(--card);
+    font-size: 0.875rem;
+  }
+
+  .admin-theme [data-slot="table-header"] tr,
+  .admin-theme table thead tr {
+    background: var(--background);
+    border-bottom: 1px solid #c6c5d4;
+  }
+
+  .admin-theme [data-slot="table-head"],
+  .admin-theme table th {
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .admin-theme [data-slot="table-row"],
+  .admin-theme table tbody tr {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .admin-theme [data-slot="table-row"]:hover,
+  .admin-theme table tbody tr:hover {
+    background: var(--background);
+  }
+
+  .admin-theme [data-slot="table-cell"],
+  .admin-theme table td {
+    color: var(--foreground);
+    vertical-align: middle;
   }
 }
 

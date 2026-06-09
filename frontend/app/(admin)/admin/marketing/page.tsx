@@ -20,6 +20,7 @@ import {
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
 import {
   Dialog,
   DialogContent,
@@ -498,6 +499,7 @@ export default function MarketingPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [revision, setRevision] = useState(0);
   const [sort, setSort] = useState<SortState<CampaignSortKey>>({ key: "created", direction: "desc" });
+  const [renderNow, setRenderNow] = useState<number | null>(null);
 
   // dialogs
   const [showCreate, setShowCreate] = useState(false);
@@ -511,6 +513,10 @@ export default function MarketingPage() {
   const [selectedSuggestion, setSelectedSuggestion] = useState<ApprovalItem | null>(null);
   const [processing, setProcessing] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    queueMicrotask(() => setRenderNow(Date.now()));
+  }, []);
   const [campaignLinks, setCampaignLinks] = useState<Record<string, CampaignLink>>({});
 
   const [form, setForm] = useState({
@@ -781,14 +787,14 @@ export default function MarketingPage() {
   // ── Render ───────────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 pb-12">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
-          <p className="text-sm text-muted-foreground mt-1">{t("subtitle")}</p>
-        </div>
-        <div className="flex gap-2">
+      <AdminPageHeader
+        eyebrow="Growth"
+        title="Growth Engine"
+        description="Optimize campaigns, pricing, copy, and market reach."
+        actions={
+          <>
           {suggestions.length > 0 && (
             <Button
               variant="outline"
@@ -817,8 +823,9 @@ export default function MarketingPage() {
           <Button size="sm" onClick={() => { resetForm(); setShowCreate(true); loadProducts(); }}>
             <Plus className="mr-2 h-4 w-4" /> {t("btnNewCampaign")}
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -1025,7 +1032,8 @@ export default function MarketingPage() {
                             c.financials.roas !== null &&
                             c.financials.roas < 1.0 &&
                             c.starts_at &&
-                            (Date.now() - new Date(c.starts_at).getTime()) > 3 * 86400_000 && (
+                            renderNow !== null &&
+                            (renderNow - new Date(c.starts_at).getTime()) > 3 * 86400_000 && (
                             <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium bg-yellow-50 text-yellow-700 ring-1 ring-yellow-600/20">
                               ⚠ low ROAS
                             </span>

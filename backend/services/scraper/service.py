@@ -56,7 +56,7 @@ async def create_scrape_job(
     db: AsyncSession,
     platform_id: int,
     shop_id: uuid.UUID,
-    triggered_by: uuid.UUID,
+    triggered_by: Optional[uuid.UUID],
     query: Optional[str],
     category: Optional[str],
 ) -> ScrapeJob:

@@ -6,6 +6,7 @@ import { Eye } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
+import { AdminPageHeader, AdminTableShell } from "@/components/admin/admin-ui";
 import {
   Table,
   TableBody,
@@ -130,11 +131,12 @@ export default function AdminCustomersPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
-      </div>
+    <div className="space-y-8 pb-12">
+      <AdminPageHeader
+        eyebrow="Customers"
+        title={t("title")}
+        description={t("subtitle")}
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {customerSegments
@@ -195,7 +197,7 @@ export default function AdminCustomersPage() {
         </div>
       )}
 
-      <div className="rounded-xl border shadow-sm overflow-hidden">
+      <AdminTableShell>
         <Table>
           <TableHeader>
             <TableRow>
@@ -297,7 +299,7 @@ export default function AdminCustomersPage() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </AdminTableShell>
     </div>
   );
 }

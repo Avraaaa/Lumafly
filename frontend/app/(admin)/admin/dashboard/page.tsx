@@ -261,13 +261,11 @@ export default function DashboardPage() {
         <KpiCard
           label={t("kpi.revenueMonth")}
           value={
-            stats
-              ? stats.revenue_month !== null
+            stats && stats.revenue_month != null
                 ? `৳${stats.revenue_month.toLocaleString()}`
                 : "—"
-              : "—"
           }
-          sub={stats?.revenue_month !== null ? t("subThisMonth") : t("subUnavailable")}
+          sub={stats?.revenue_month != null ? t("subThisMonth") : t("subUnavailable")}
           icon={<TrendingUp className="h-4 w-4" />}
           loading={loading}
           href="/admin/finance"

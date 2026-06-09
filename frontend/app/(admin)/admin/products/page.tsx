@@ -26,6 +26,7 @@ import { Product } from "@/lib/types";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { ImportDialog } from "@/components/admin/products/ImportDialog";
+import { AdminPageHeader, AdminTableShell } from "@/components/admin/admin-ui";
 import { formatCurrency, formatNumber, localizedProductName } from "@/lib/locale-utils";
 
 type ProductSortKey = "name" | "sku" | "price" | "stock" | "status";
@@ -102,18 +103,22 @@ function ProductsPageContent() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
-        <div className="flex items-center gap-2">
+    <div className="space-y-8 pb-12">
+      <AdminPageHeader
+        eyebrow="Catalog"
+        title={t("title")}
+        description="Manage your product listings, pricing, stock, and storefront visibility."
+        actions={
+          <>
           <ImportDialog onSuccess={() => setRevision((v) => v + 1)} />
           <Link href="/admin/products/new" className={buttonVariants()}>
             <Plus className="mr-2 h-4 w-4" /> {t("addProduct")}
           </Link>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      <div className="flex items-center py-4">
+      <div className="flex items-center">
         <Input
           placeholder={t("filterPlaceholder")}
           value={search}
@@ -122,7 +127,7 @@ function ProductsPageContent() {
         />
       </div>
 
-      <div className="rounded-md border">
+      <AdminTableShell>
         <Table>
           <TableHeader>
             <TableRow>
@@ -211,7 +216,7 @@ function ProductsPageContent() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </AdminTableShell>
     </div>
   );
 }

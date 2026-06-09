@@ -20,6 +20,7 @@ import {
   Repeat,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
 import {
   Dialog,
   DialogContent,
@@ -421,12 +422,24 @@ export default function FinancePage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-12">
       {/* Header */}
-      <div>
-        <h1 className="text-lg font-semibold">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
-      </div>
+      <AdminPageHeader
+        eyebrow="Finance"
+        title={t("title")}
+        description="Your overall financial health and operational performance."
+        actions={
+          <Button
+            variant="outline"
+            onClick={handleExportCSV}
+            disabled={isPending}
+            className="gap-2"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </Button>
+        }
+      />
 
       {loadError && (
         <div className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive flex items-center justify-between gap-4">

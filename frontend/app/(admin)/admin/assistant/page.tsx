@@ -5,6 +5,7 @@ import { Send, Bot, User, Loader2, Zap, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
 import { askBusinessQuestion, triggerEmbedding } from "@/lib/api/client";
 import { toast } from "sonner";
 
@@ -134,15 +135,13 @@ export default function AssistantPage() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8rem)]">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Business Assistant</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Ask business questions about your product catalog powered by AI
-          </p>
-        </div>
-        <div className="flex gap-2">
+    <div className="flex h-[calc(100vh-8rem)] flex-col gap-6">
+      <AdminPageHeader
+        eyebrow="Ask AI"
+        title="Business Assistant"
+        description="Ask business questions about your catalog, orders, inventory, pricing, customers, and campaigns."
+        actions={
+          <>
           {messages.length > 1 && (
             <Button
               variant="outline"
@@ -168,8 +167,9 @@ export default function AssistantPage() {
             )}
             Index Products
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Message thread */}
       <div className="flex-1 overflow-y-auto rounded-lg border border-border bg-muted/20 p-4 space-y-4">

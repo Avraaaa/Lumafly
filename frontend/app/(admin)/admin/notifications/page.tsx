@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { BellRing, Check, ExternalLink, Mail, MessageCircle, Monitor, Plus, Send, Smartphone } from "lucide-react";
+import { BellRing, Check, Mail, Monitor, Plus, Send, Smartphone } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   createNotificationContact,
@@ -49,7 +49,6 @@ const CHANNELS: Array<{ key: NotificationChannel; icon: ReactNode }> = [
   { key: "websocket", icon: <Monitor className="h-4 w-4" /> },
   { key: "browser_push", icon: <BellRing className="h-4 w-4" /> },
   { key: "email", icon: <Mail className="h-4 w-4" /> },
-  { key: "whatsapp_manual", icon: <MessageCircle className="h-4 w-4" /> },
 ];
 
 export default function NotificationsSettingsPage() {
@@ -63,7 +62,6 @@ export default function NotificationsSettingsPage() {
   const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [contactType, setContactType] = useState<"email" | "phone">("email");
   const [contactValue, setContactValue] = useState("");
   const [contactLabel, setContactLabel] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -75,6 +73,11 @@ export default function NotificationsSettingsPage() {
     }
     return map;
   }, [preferences]);
+
+  const visibleDeliveries = useMemo(
+    () => deliveries.filter((delivery) => delivery.channel !== "whatsapp_manual"),
+    [deliveries],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -108,7 +111,7 @@ export default function NotificationsSettingsPage() {
     setBusy("contact");
     try {
       const created = await createNotificationContact({
-        contact_type: contactType,
+        contact_type: "email",
         contact_value: contactValue.trim(),
         label: contactLabel.trim() || null,
       });
@@ -240,23 +243,13 @@ export default function NotificationsSettingsPage() {
         <div className="rounded-md border border-border bg-background p-4">
           <h2 className="text-base font-semibold">{t("contacts")}</h2>
           <div className="mt-4 grid gap-3">
-            <div className="grid grid-cols-2 gap-2">
-              <Button type="button" variant={contactType === "email" ? "default" : "outline"} onClick={() => setContactType("email")}>
-                <Mail className="h-4 w-4" />
-                {t("email")}
-              </Button>
-              <Button type="button" variant={contactType === "phone" ? "default" : "outline"} onClick={() => setContactType("phone")}>
-                <MessageCircle className="h-4 w-4" />
-                {t("phone")}
-              </Button>
-            </div>
             <div className="space-y-2">
               <Label htmlFor="contact-label">{t("label")}</Label>
               <Input id="contact-label" value={contactLabel} onChange={(event) => setContactLabel(event.target.value)} placeholder={t("labelPlaceholder")} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="contact-value">{t("contact")}</Label>
-              <Input id="contact-value" value={contactValue} onChange={(event) => setContactValue(event.target.value)} placeholder={contactType === "email" ? "owner@example.com" : "+8801..."} />
+              <Input id="contact-value" value={contactValue} onChange={(event) => setContactValue(event.target.value)} placeholder="owner@example.com" />
             </div>
             <Button type="button" onClick={addContact} disabled={busy === "contact"}>
               <Plus className="h-4 w-4" />
@@ -340,35 +333,22 @@ export default function NotificationsSettingsPage() {
                 <th className="px-2 py-2 font-medium">{t("status")}</th>
                 <th className="px-2 py-2 font-medium">{t("contact")}</th>
                 <th className="px-2 py-2 font-medium">{t("reason")}</th>
-                <th className="px-2 py-2 font-medium">{t("action")}</th>
               </tr>
             </thead>
             <tbody>
-              {deliveries.length === 0 ? (
+              {visibleDeliveries.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-muted-foreground">
+                  <td colSpan={5} className="py-6 text-center text-muted-foreground">
                     {loading ? t("loadingDeliveries") : t("noDeliveries")}
                   </td>
                 </tr>
-              ) : deliveries.map((delivery) => (
+              ) : visibleDeliveries.map((delivery) => (
                 <tr key={delivery.id} className="border-b border-border last:border-0">
                   <td className="py-2 pr-4 text-muted-foreground">{formatDateTime(delivery.created_at, locale)}</td>
                   <td className="px-2 py-2">{translateNotificationChannel(tLabels, delivery.channel)}</td>
                   <td className="px-2 py-2"><DeliveryBadge status={delivery.status} /></td>
                   <td className="max-w-[220px] truncate px-2 py-2">{delivery.contact_value || t("dashboardUser")}</td>
                   <td className="max-w-[320px] truncate px-2 py-2 text-muted-foreground">{delivery.failure_reason || t("done")}</td>
-                  <td className="px-2 py-2">
-                    {delivery.manual_url ? (
-                      <a href={delivery.manual_url} target="_blank" rel="noreferrer">
-                        <Button type="button" size="sm" variant="outline">
-                          <ExternalLink className="h-4 w-4" />
-                          {t("sendWhatsApp")}
-                        </Button>
-                      </a>
-                    ) : (
-                      <span className="text-muted-foreground">-</span>
-                    )}
-                  </td>
                 </tr>
               ))}
             </tbody>

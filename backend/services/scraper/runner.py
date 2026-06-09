@@ -136,15 +136,30 @@ async def _run_with_rate_limit_retry(
 
 # ── Post-scrape embedding trigger ─────────────────────────────────────────────
 
-async def _trigger_competitor_embeddings(job_id: uuid.UUID) -> None:
-    """Embed any un-embedded competitor products after a scrape job completes."""
+async def _trigger_competitor_matching(job_id: uuid.UUID) -> None:
+    """Embed and match competitor products after a scrape job completes."""
+    from backend.models.competitor import ScrapeJob
+    from backend.rag.engine import RAGEngine
     from backend.services.ai.embedding_service import embed_new_competitors
+    from backend.services.matching.service import run_batch_matching
 
     try:
         count = await embed_new_competitors()
         logger.info("Post-scrape embedding (job %s): embedded %d competitor products", job_id, count)
     except Exception as exc:
         logger.error("Post-scrape embedding (job %s) failed: %s", job_id, exc)
+        return
+
+    try:
+        async with async_session() as db:
+            job = await db.get(ScrapeJob, job_id)
+            if job is None or job.shop_id is None:
+                logger.info("Post-scrape matching skipped for job %s: no shop context", job_id)
+                return
+            summary = await run_batch_matching(db, RAGEngine(db), job.shop_id)
+            logger.info("Post-scrape matching (job %s): %s", job_id, summary)
+    except Exception as exc:
+        logger.error("Post-scrape matching (job %s) failed: %s", job_id, exc)
 
 
 # ── Main runner ───────────────────────────────────────────────────────────────
@@ -248,4 +263,4 @@ async def run_scrape_job(
     logger.info("Scrape job %s done: %d products, %d errors", job_id, count, len(errors))
 
     if count > 0:
-        asyncio.create_task(_trigger_competitor_embeddings(job_id))
+        asyncio.create_task(_trigger_competitor_matching(job_id))

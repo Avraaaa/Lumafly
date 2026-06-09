@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
 import { fetchWithAuth } from "@/lib/api/client";
 import { toast } from "sonner";
 
@@ -123,11 +124,13 @@ function AnalyticsPageContent() {
   // Fetch behavior data once
   useEffect(() => {
     if (behaviorData) return;
-    setLoading(true);
-    fetchWithAuth<BehaviorData>("/analytics/behavior")
-      .then(setBehaviorData)
-      .catch(() => toast.error(t("loadFailed")))
-      .finally(() => setLoading(false));
+    queueMicrotask(() => {
+      setLoading(true);
+      fetchWithAuth<BehaviorData>("/analytics/behavior")
+        .then(setBehaviorData)
+        .catch(() => toast.error(t("loadFailed")))
+        .finally(() => setLoading(false));
+    });
   }, [behaviorData, t]);
 
   // Fetch search terms when tab is active
@@ -158,11 +161,12 @@ function AnalyticsPageContent() {
   }, [activeTab, skuFilter, t]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground mt-1">{t("daysLabel", { days: 30 })}</p>
-      </div>
+    <div className="space-y-8 pb-12">
+      <AdminPageHeader
+        eyebrow="Reports"
+        title="Reports"
+        description={t("daysLabel", { days: 30 })}
+      />
 
       {/* Tabs */}
       <div className="flex gap-2 flex-wrap">

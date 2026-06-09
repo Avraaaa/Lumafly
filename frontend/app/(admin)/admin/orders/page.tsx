@@ -6,6 +6,7 @@ import { Eye } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
+import { AdminPageHeader, AdminTableShell } from "@/components/admin/admin-ui";
 import {
   Table,
   TableBody,
@@ -105,17 +106,14 @@ export default function AdminOrdersPage() {
   }, [search, status]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("subtitle")}
-          </p>
-        </div>
-      </div>
+    <div className="space-y-8 pb-12">
+      <AdminPageHeader
+        eyebrow="Sales"
+        title={t("title")}
+        description={t("subtitle")}
+      />
 
-      <div className="flex flex-col gap-3 py-2 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <Input
           placeholder={t("searchPlaceholder")}
           value={search}
@@ -146,7 +144,7 @@ export default function AdminOrdersPage() {
         </div>
       )}
 
-      <div className="rounded-xl border shadow-sm overflow-hidden">
+      <AdminTableShell>
         <Table>
           <TableHeader>
             <TableRow>
@@ -252,7 +250,7 @@ export default function AdminOrdersPage() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </AdminTableShell>
     </div>
   );
 }

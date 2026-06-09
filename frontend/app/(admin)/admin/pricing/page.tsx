@@ -7,12 +7,11 @@ import {
   BarChart3,
   CheckCircle,
   Eye,
-  FileJson,
   Loader2,
+  Play,
   RefreshCw,
   Scale,
   Trash2,
-  Upload,
   Wand2,
   ChevronDown,
   ChevronUp,
@@ -23,6 +22,16 @@ import {
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
 import { translatePricingTier, translatePriority } from "@/lib/i18n-labels";
 import {
   nextSort,
@@ -39,8 +48,7 @@ import {
   getCompetitorPrices,
   getPricingAnalysis,
   getPricingSuggestions,
-  loadPricingDemoData,
-  importScrapedJson,
+  listCategories,
   simulatePriceChange,
   type CompetitorPriceItem,
 
@@ -54,6 +62,8 @@ import {
   approveItem,
   rejectItem,
 } from "@/lib/api/client";
+import { triggerScrapeJob } from "@/lib/api/scraping";
+import type { Category } from "@/lib/types";
 
 const TIER_STYLES: Record<PricingTier, string> = {
   safe: "bg-green-50 text-green-700 ring-green-600/20",
@@ -68,6 +78,8 @@ const TIER_STYLES: Record<PricingTier, string> = {
 function getTierLabel(tier: PricingTier, tLabels: ReturnType<typeof useTranslations>): string {
   return translatePricingTier(tLabels, tier);
 }
+
+const PRIORITY_ORDER: Record<string, number> = { critical: 0, high: 1, normal: 2, low: 3 };
 
 const ACTION_LABELS: Record<string, string> = {
   hold_price: "Hold",
@@ -117,13 +129,6 @@ function formatPct(value: string | number | null | undefined) {
   if (value === null || value === undefined) return "-";
   const num = toNumber(value);
   return `${num > 0 ? "+" : ""}${num.toFixed(1)}%`;
-}
-
-function titleize(value: string) {
-  return value
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
 }
 
 function getPricingErrorMessage(error: unknown) {
@@ -189,7 +194,7 @@ function TierBadge({ tier, label }: { tier: PricingTier; label: string }) {
 function VerdictBanner({ inventory, label }: { inventory: PricingInventoryVerdict; label: string }) {
   const bannerClass = VERDICT_BANNER[inventory.verdict] ?? VERDICT_BANNER.neutral_tradeoff;
   return (
-    <div className={`rounded-md border p-3 text-xs sm:col-span-2 ${bannerClass}`}>
+    <div className={`w-full max-w-full min-w-0 rounded-md border p-3 text-xs sm:col-span-2 ${bannerClass}`}>
       <p className="font-semibold mb-1">{label}</p>
       <p className="leading-relaxed">{inventory.verdict_explanation}</p>
     </div>
@@ -198,9 +203,9 @@ function VerdictBanner({ inventory, label }: { inventory: PricingInventoryVerdic
 
 function InventoryMetrics({ inventory }: { inventory: PricingInventoryVerdict }) {
   return (
-    <div className="sm:col-span-2 rounded-md bg-muted/30 p-3 text-xs space-y-1.5">
+    <div className="w-full max-w-full min-w-0 rounded-md bg-muted/30 p-3 text-xs space-y-1.5 sm:col-span-2">
       <p className="font-medium text-muted-foreground uppercase tracking-wide mb-2">Inventory Context</p>
-      <div className="grid grid-cols-2 gap-x-6 gap-y-1">
+      <div className="grid w-full max-w-full min-w-0 grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
         <span className="text-muted-foreground">Current Stock</span>
         <span className={`font-medium ${inventory.is_low_stock ? "text-amber-700" : inventory.is_high_stock ? "text-orange-700" : ""}`}>
           {inventory.stock_qty} units
@@ -279,6 +284,13 @@ export default function PricingPage() {
   const [isVarianceExpanded, setIsVarianceExpanded] = useState(false);
   const [isCompetitorsExpanded, setIsCompetitorsExpanded] = useState(false);
   const [reviewProductId, setReviewProductId] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [scrapeDialogOpen, setScrapeDialogOpen] = useState(false);
+  const [scrapePlatform, setScrapePlatform] = useState<"daraz" | "pickaboo">("daraz");
+  const [scrapeCategoryMode, setScrapeCategoryMode] = useState<"existing" | "custom">("existing");
+  const [scrapeCategoryId, setScrapeCategoryId] = useState("");
+  const [scrapeCustomCategory, setScrapeCustomCategory] = useState("");
+  const [scrapePages, setScrapePages] = useState("1");
   const [varianceSort, setVarianceSort] = useState<SortState<VarianceSortKey>>({
     key: "gap",
     direction: "asc",
@@ -289,8 +301,18 @@ export default function PricingPage() {
   });
 
   const selectedProduct = useMemo(
-    () => items.find((item) => item.product_id === selectedProductId) ?? items[0],
+    () => items.find((item) => item.product_id === selectedProductId) ?? null,
     [items, selectedProductId],
+  );
+
+  const lastScrapedAt = useMemo(() => {
+    if (competitors.length === 0) return null;
+    return competitors.reduce((max, c) => (c.scraped_at > max ? c.scraped_at : max), competitors[0].scraped_at);
+  }, [competitors]);
+
+  const sortedSuggestions = useMemo(
+    () => [...suggestions].sort((a, b) => (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9)),
+    [suggestions],
   );
 
   const selectedProductSuggestion = useMemo(
@@ -324,16 +346,16 @@ export default function PricingPage() {
       getPricingAnalysis(),
       getCompetitorPrices(),
       getPricingSuggestions(),
+      listCategories({ limit: 100 }),
     ])
-      .then(([analysis, competitorData, suggestionData]) => {
+      .then(([analysis, competitorData, suggestionData, categoryData]) => {
         setSummary(analysis.summary);
         setItems(analysis.items);
         setCompetitors(competitorData.items);
         setSuggestions(suggestionData.items);
-        if (!selectedProductId && analysis.items[0]) {
-          setSelectedProductId(analysis.items[0].product_id);
-          // Default to current price; user explicitly enters their target
-          setProposedPrice(String(toNumber(analysis.items[0].our_price)));
+        setCategories(categoryData);
+        if (!scrapeCategoryId && categoryData[0]) {
+          setScrapeCategoryId(categoryData[0].id);
         }
       })
       .catch((err: unknown) => {
@@ -347,29 +369,28 @@ export default function PricingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function handleLoadDemoData() {
+  function handleRunScraping() {
     startTransition(async () => {
       setMessage(null);
       setError(null);
       try {
-        const result = await loadPricingDemoData();
-        setMessage(
-          `Loaded ${result.competitor_products} competitor listings, ${result.price_snapshots} price snapshots, and ${result.variance_scores} variance scores.`,
-        );
-        load();
-      } catch (err: unknown) {
-        setError(getPricingErrorMessage(err));
-      }
-    });
-  }
-
-  function handleImportScrapedJson() {
-    startTransition(async () => {
-      setMessage(null);
-      setError(null);
-      try {
-        const result = await importScrapedJson();
-        setMessage(result.message);
+        const selectedCategory = categories.find((category) => category.id === scrapeCategoryId);
+        const category =
+          scrapeCategoryMode === "existing"
+            ? selectedCategory?.slug || selectedCategory?.name || ""
+            : scrapeCustomCategory.trim();
+        if (!category) {
+          setError("Choose an existing category or enter a new category.");
+          return;
+        }
+        const maxPages = Number.parseInt(scrapePages, 10);
+        const job = await triggerScrapeJob({
+          platform: scrapePlatform,
+          category,
+          max_pages: Number.isFinite(maxPages) ? Math.min(Math.max(maxPages, 1), 5) : 1,
+        });
+        setScrapeDialogOpen(false);
+        setMessage(`Scraping started for ${scrapePlatform}. Job status: ${job.status}. Matching will run automatically after new products are saved.`);
         load();
       } catch (err: unknown) {
         setError(getPricingErrorMessage(err));
@@ -537,25 +558,28 @@ export default function PricingPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <div className="w-full max-w-full min-w-0 space-y-8 overflow-x-hidden pb-12">
+      <AdminPageHeader
+        eyebrow="Growth"
+        title={t("title")}
+        description={t("subtitle")}
+        actions={
+          <>
           <Button variant="outline" size="sm" onClick={load} disabled={loading || isPending}>
             <RefreshCw className="mr-1 h-4 w-4" />
             {t("btnRefresh")}
           </Button>
-          <Button variant="outline" size="sm" onClick={handleLoadDemoData} disabled={isPending}>
-            {isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}
-            {t("btnLoadDemo")}
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleImportScrapedJson} disabled={isPending}>
-            {isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileJson className="mr-1 h-4 w-4" />}
-            Import Scraped JSON
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setScrapeDialogOpen(true)} disabled={isPending}>
+              <Play className="mr-1 h-4 w-4" />
+              {t("btnRunScraping")}
+            </Button>
+            {lastScrapedAt && (
+              <span className="text-xs text-muted-foreground whitespace-nowrap">
+                Last scraped {new Date(lastScrapedAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+              </span>
+            )}
+          </div>
           {suggestions.length > 0 && (
             <Button
               variant="outline"
@@ -583,8 +607,100 @@ export default function PricingPage() {
               {t("btnExportCsv")}
             </Button>
           )}
-        </div>
-      </div>
+          </>
+        }
+      />
+
+      <Dialog open={scrapeDialogOpen} onOpenChange={setScrapeDialogOpen}>
+        <DialogContent className="w-full max-w-[calc(100vw-2rem)] box-border sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("scrapeDialogTitle")}</DialogTitle>
+            <DialogDescription>{t("scrapeDialogDescription")}</DialogDescription>
+          </DialogHeader>
+          <div className="grid w-full max-w-full min-w-0 gap-4">
+            <div className="grid w-full max-w-full min-w-0 gap-2">
+              <Label htmlFor="scrape-platform">{t("scrapeStore")}</Label>
+              <select
+                id="scrape-platform"
+                value={scrapePlatform}
+                onChange={(event) => setScrapePlatform(event.target.value as "daraz" | "pickaboo")}
+                className="h-10 w-full max-w-full min-w-0 box-border truncate rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="daraz">Daraz</option>
+                <option value="pickaboo">Pickaboo</option>
+              </select>
+            </div>
+            <div className="grid w-full max-w-full min-w-0 gap-2">
+              <Label>{t("scrapeCategorySource")}</Label>
+              <div className="flex w-full max-w-full min-w-0 flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant={scrapeCategoryMode === "existing" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setScrapeCategoryMode("existing")}
+                >
+                  {t("scrapeExistingCategory")}
+                </Button>
+                <Button
+                  type="button"
+                  variant={scrapeCategoryMode === "custom" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setScrapeCategoryMode("custom")}
+                >
+                  {t("scrapeNewCategory")}
+                </Button>
+              </div>
+            </div>
+            {scrapeCategoryMode === "existing" ? (
+              <div className="grid w-full max-w-full min-w-0 gap-2">
+                <Label htmlFor="scrape-category">{t("scrapeCategory")}</Label>
+                <select
+                  id="scrape-category"
+                  value={scrapeCategoryId}
+                  onChange={(event) => setScrapeCategoryId(event.target.value)}
+                  className="h-10 w-full max-w-full min-w-0 box-border truncate rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="grid w-full max-w-full min-w-0 gap-2">
+                <Label htmlFor="scrape-custom-category">{t("scrapeCategory")}</Label>
+                <Input
+                  id="scrape-custom-category"
+                  value={scrapeCustomCategory}
+                  onChange={(event) => setScrapeCustomCategory(event.target.value)}
+                  placeholder={t("scrapeCategoryPlaceholder")}
+                  className="w-full max-w-full min-w-0 box-border"
+                />
+              </div>
+            )}
+            <div className="grid w-full max-w-full min-w-0 gap-2">
+              <Label htmlFor="scrape-pages">{t("scrapePages")}</Label>
+              <Input
+                id="scrape-pages"
+                inputMode="numeric"
+                value={scrapePages}
+                onChange={(event) => setScrapePages(event.target.value)}
+                className="w-full max-w-full min-w-0 box-border"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setScrapeDialogOpen(false)}>
+              {t("scrapeCancel")}
+            </Button>
+            <Button type="button" onClick={handleRunScraping} disabled={isPending}>
+              {isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Play className="mr-1 h-4 w-4" />}
+              {t("btnRunScraping")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {message ? (
         <div className="flex items-center gap-2 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
@@ -618,14 +734,14 @@ export default function PricingPage() {
           label={t("kpiOverpriced")}
           value={(summary != null) ? (summary.overpriced + summary.critical_overpriced) : "-"}
           sub={summary != null ? `${summary.critical_overpriced} ${t("kpiOverpricedSub")}` : undefined}
-          icon={<ArrowDown className="h-4 w-4" />}
+          icon={<ArrowDown className="h-4 w-4 text-red-500" />}
           loading={loading}
         />
         <KpiCard
           label={t("kpiUnderpriced")}
           value={(summary != null) ? (summary.underpriced + summary.critical_underpriced) : "-"}
           sub={summary != null ? `${summary.critical_underpriced} ${t("kpiUnderpricedSub")}` : undefined}
-          icon={<ArrowUp className="h-4 w-4" />}
+          icon={<ArrowUp className="h-4 w-4 text-blue-500" />}
           loading={loading}
         />
         <KpiCard
@@ -637,8 +753,8 @@ export default function PricingPage() {
         />
       </div>
 
-      <section className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
-        <div className="space-y-3">
+      <section className="grid w-full max-w-full min-w-0 gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+        <div className="min-w-0 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <h3 className="text-base font-semibold">{t("varianceScoresTitle")}</h3>
@@ -657,8 +773,8 @@ export default function PricingPage() {
               )}
             </Button>
           </div>
-          <div className={`rounded-lg border border-border ${isVarianceExpanded ? "overflow-hidden" : "max-h-[300px] overflow-y-auto"}`}>
-            <table className="w-full text-sm relative">
+          <div className={`w-full max-w-full min-w-0 rounded-lg border border-border ${isVarianceExpanded ? "overflow-x-auto" : "max-h-[300px] overflow-auto"}`}>
+            <table className="w-full min-w-[760px] text-sm relative">
               <thead className="bg-muted/95 backdrop-blur text-muted-foreground sticky top-0 z-10 shadow-[0_1px_0_0_hsl(var(--border))]">
                   <tr>
                     <th className="px-4 py-2.5 text-left font-medium">
@@ -762,17 +878,16 @@ export default function PricingPage() {
             </div>
         </div>
 
-        <div className="space-y-3" id="simulator-section">
+        <div className="w-full max-w-full min-w-0 space-y-3 box-border" id="simulator-section">
           <h3 className="text-base font-semibold">{t("simulatorTitle")}</h3>
-          <div className="space-y-4 rounded-lg border border-border p-5">
-            <label className="flex flex-col gap-1.5 text-sm">
+          <div className="w-full max-w-full min-w-0 space-y-4 rounded-lg border border-border p-5 box-border">
+            <label className="flex w-full max-w-full min-w-0 flex-col gap-1.5 text-sm box-border">
               <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Product</span>
               <select
-                value={selectedProduct?.product_id ?? ""}
+                value={selectedProductId}
                 onChange={(event) => {
                   const item = items.find((entry) => entry.product_id === event.target.value);
                   setSelectedProductId(event.target.value);
-                  // Prefill with suggestion's recommended price when one exists; otherwise current price
                   const sugg = suggestions.find((s) => String(s.details?.product_id) === event.target.value);
                   const prefill = sugg
                     ? String(toNumber(sugg.details?.recommended_price as string | undefined))
@@ -780,8 +895,9 @@ export default function PricingPage() {
                   setProposedPrice(prefill);
                   setSimulation(null);
                 }}
-                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                className="h-10 w-full max-w-full min-w-0 box-border truncate rounded-md border border-input bg-background px-3 text-sm"
               >
+                <option value="">— Choose a product —</option>
                 {items.map((item) => (
                   <option key={item.product_id} value={item.product_id}>
                     {item.product_name}
@@ -789,38 +905,39 @@ export default function PricingPage() {
                 ))}
               </select>
             </label>
-            <label className="flex flex-col gap-1.5 text-sm">
+            <label className="flex w-full max-w-full min-w-0 flex-col gap-1.5 text-sm box-border">
               <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("simulatorProposedPrice")}</span>
               <Input
                 inputMode="decimal"
                 value={proposedPrice}
                 onChange={(event) => setProposedPrice(event.target.value)}
                 placeholder="BDT"
+                className="w-full max-w-full min-w-0 box-border"
               />
             </label>
-            <Button onClick={handleSimulate} disabled={!selectedProduct || isPending}>
+            <Button className="w-full max-w-full sm:w-auto" onClick={handleSimulate} disabled={!selectedProduct || isPending}>
               {t("simulatorSimulate")}
             </Button>
             {selectedProduct ? (
-              <div className="rounded-md bg-muted/30 p-3 text-xs text-muted-foreground space-y-0.5">
-                <div className="flex justify-between">
+              <div className="w-full max-w-full min-w-0 rounded-md bg-muted/30 p-3 text-xs text-muted-foreground space-y-0.5 box-border">
+                <div className="flex min-w-0 flex-wrap justify-between gap-2">
                   <span>{t("simulatorCurrentPrice")}</span>
                   <span className="font-medium text-foreground">{formatMoney(selectedProduct.our_price)}</span>
                 </div>
                 {selectedProduct.cost_price != null ? (
-                  <div className="flex justify-between">
+                  <div className="flex min-w-0 flex-wrap justify-between gap-2">
                     <span>{t("simulatorCostPrice")}</span>
                     <span className="font-medium text-foreground">{formatMoney(selectedProduct.cost_price)}</span>
                   </div>
                 ) : null}
                 {selectedProduct.market_median_price != null ? (
-                  <div className="flex justify-between">
+                  <div className="flex min-w-0 flex-wrap justify-between gap-2">
                     <span>{t("simulatorMarketMedian")}</span>
                     <span className="font-medium text-foreground">{formatMoney(selectedProduct.market_median_price)}</span>
                   </div>
                 ) : null}
                 {selectedProductSuggestion ? (
-                  <div className="flex justify-between text-blue-600">
+                  <div className="flex min-w-0 flex-wrap justify-between gap-2 text-blue-600">
                     <span>{t("simulatorSuggestedTarget")}</span>
                     <span className="font-medium">{formatMoney(String(selectedProductSuggestion.details?.recommended_price ?? ""))}</span>
                   </div>
@@ -828,7 +945,7 @@ export default function PricingPage() {
               </div>
             ) : null}
             {simulation ? (
-              <div className="grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
+              <div className="grid w-full max-w-full min-w-0 gap-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
                 <Metric
                   label="Projected Units"
                   value={`${simulation.baseline_units} → ${simulation.estimated_units}`}
@@ -856,9 +973,9 @@ export default function PricingPage() {
                     No cost price on file — gross profit is estimated from price alone.
                   </p>
                 ) : null}
-                {simulation.warnings.length > 0 ? (
+                {simulation.warnings.filter((w) => !w.toLowerCase().includes("elasticity")).length > 0 ? (
                   <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 sm:col-span-2 space-y-1">
-                    {simulation.warnings.map((w, i) => <p key={i}>{w}</p>)}
+                    {simulation.warnings.filter((w) => !w.toLowerCase().includes("elasticity")).map((w, i) => <p key={i}>{w}</p>)}
                   </div>
                 ) : null}
                 <InventoryMetrics inventory={simulation.inventory} />
@@ -879,8 +996,8 @@ export default function PricingPage() {
             {t("pendingSuggestionsEmpty")}
           </p>
         ) : (
-          <div className="grid gap-3 lg:grid-cols-2">
-            {suggestions.map((suggestion) => {
+          <div className="grid w-full max-w-full min-w-0 gap-3 lg:grid-cols-2">
+            {sortedSuggestions.map((suggestion) => {
               const d = suggestion.details;
               const confidenceColors: Record<string, string> = {
                 high: "bg-green-100 text-green-700",
@@ -891,10 +1008,10 @@ export default function PricingPage() {
                 <div
                   key={suggestion.id}
                   id={`suggestion-card-${d.product_id}`}
-                  className={`rounded-lg border p-4 transition-shadow ${PRIORITY_COLORS[suggestion.priority] ?? PRIORITY_COLORS.normal}`}
+                  className={`w-full max-w-full min-w-0 rounded-lg border p-4 transition-shadow box-border ${PRIORITY_COLORS[suggestion.priority] ?? PRIORITY_COLORS.normal}`}
                 >
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <p className="text-sm font-semibold leading-snug">{d.product_name ?? suggestion.summary}</p>
+                  <div className="mb-3 flex min-w-0 flex-wrap items-start justify-between gap-3">
+                    <p className="min-w-0 text-sm font-semibold leading-snug break-words">{d.product_name ?? suggestion.summary}</p>
                     <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                       {d.variance_tier ? (
                         <TierBadge tier={d.variance_tier as PricingTier} label={getTierLabel(d.variance_tier as PricingTier, tLabels)} />
@@ -972,7 +1089,7 @@ export default function PricingPage() {
                     </div>
                   ) : null}
 
-                  <div className="flex justify-end gap-2 border-t border-current/10 pt-2">
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-current/10 pt-2">
                     <Button
                       variant="ghost"
                       size="sm"
@@ -1021,9 +1138,9 @@ export default function PricingPage() {
         </p>
       </section>
 
-      <section className="space-y-3" id="competitor-feed-section">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+      {false && <section className="w-full max-w-full min-w-0 space-y-3" id="competitor-feed-section">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h3 className="text-base font-semibold">{t("competitorFeedTitle")}</h3>
             <span className="text-xs text-muted-foreground">
               {sortedCompetitors.length} of {competitors.length} listings
@@ -1034,7 +1151,7 @@ export default function PricingPage() {
               </span>
             ) : null}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {reviewProductId ? (
               <Button
                 variant="ghost"
@@ -1059,8 +1176,8 @@ export default function PricingPage() {
             </Button>
           </div>
         </div>
-        <div className={`rounded-lg border border-border ${isCompetitorsExpanded ? "overflow-hidden" : "max-h-[300px] overflow-y-auto"}`}>
-          <table className="w-full text-sm relative">
+        <div className={`w-full max-w-full min-w-0 rounded-lg border border-border ${isCompetitorsExpanded ? "overflow-x-auto" : "max-h-[300px] overflow-auto"}`}>
+          <table className="w-full min-w-[760px] text-sm relative">
             <thead className="bg-muted/95 backdrop-blur text-muted-foreground sticky top-0 z-10 shadow-[0_1px_0_0_hsl(var(--border))]">
                 <tr>
                   <th className="px-4 py-2.5 text-left font-medium">
@@ -1112,7 +1229,6 @@ export default function PricingPage() {
                   <tr key={`${item.product_id}-${item.platform}-${item.source_url}`} className="hover:bg-muted/30">
                     <td className="px-4 py-3">
                       <div className="font-medium">{item.product_name}</div>
-                      <div className="text-xs text-muted-foreground">{item.sku ?? "-"}</div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium">{item.platform}</div>
@@ -1132,16 +1248,16 @@ export default function PricingPage() {
               </tbody>
             </table>
           </div>
-      </section>
+      </section>}
     </div>
   );
 }
 
 function Metric({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
-    <div className="rounded-md bg-muted/40 p-3">
+    <div className="w-full max-w-full min-w-0 rounded-md bg-muted/40 p-3">
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 font-semibold">{value}</p>
+      <p className="mt-1 break-words font-semibold">{value}</p>
       {sub ? <p className="mt-0.5 text-[10px] text-muted-foreground">{sub}</p> : null}
     </div>
   );

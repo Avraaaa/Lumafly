@@ -28,6 +28,12 @@ celery_app.conf.update(
     task_track_started=True,
     task_acks_late=True,
     worker_prefetch_multiplier=1,
+    beat_schedule={
+        "scrape-competitors-every-72-hours": {
+            "task": "backend.services.scraper.tasks.run_scheduled_scrapes",
+            "schedule": 72 * 60 * 60,
+        },
+    },
 )
 
 # Auto-discover tasks in service modules

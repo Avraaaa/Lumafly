@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
 import {
   nextSort,
   sortItems,
@@ -213,13 +214,13 @@ export default function InventoryPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
-          <p className="text-sm text-muted-foreground mt-1">{t("subtitle")}</p>
-        </div>
-        <div className="flex gap-2">
+    <div className="space-y-8 pb-12">
+      <AdminPageHeader
+        eyebrow="Catalog"
+        title={t("title")}
+        description={t("subtitle")}
+        actions={
+          <>
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
             <RefreshCw className="h-4 w-4 mr-1" />
             {t("btnRefresh")}
@@ -244,8 +245,9 @@ export default function InventoryPage() {
             )}
             {t("btnGenerateSuggestions")}
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {genMsg && (
         <div className="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 flex items-center gap-2">
