@@ -7,7 +7,7 @@ import { AddToCartButton } from "@/components/shop/AddToCartButton";
 import { TrackProductView } from "@/components/analytics/TrackProductView";
 import type { CatalogProduct } from "@/app/(public)/catalog-data";
 import { formatPrice, getPublicImageUrl } from "@/app/(public)/catalog-data";
-import { localizedText } from "@/lib/locale-utils";
+import { localizedCategoryName, localizedProductName } from "@/lib/locale-utils";
 
 const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
 
@@ -36,7 +36,8 @@ export function StoreProductCard({
   const inStock = product.stock_qty > 0;
   const hasSale = Boolean(product.previous_price);
   const discount = product.discount_percentage ? Math.round(product.discount_percentage) : null;
-  const displayName = localizedText(product.name, product.name_bn, locale) ?? product.name;
+  const displayName = localizedProductName(product, locale) || product.name;
+  const categoryName = localizedCategoryName(product, locale);
   const productHref = campaignHref(`/products/${product.id}`, campaignId);
 
   return (
@@ -75,7 +76,7 @@ export function StoreProductCard({
 
       <div className="p-4">
         <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-content-muted">
-          {product.brand || product.category_name || "MultiMart"}
+          {product.brand || categoryName || t("brand")}
         </p>
         <Link
           href={productHref}
@@ -88,17 +89,17 @@ export function StoreProductCard({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold text-content">
-                {formatPrice(product.price)}
+                {formatPrice(product.price, locale)}
               </span>
               {product.previous_price && (
                 <span className="text-xs text-content-muted line-through">
-                  {formatPrice(product.previous_price)}
+                  {formatPrice(product.previous_price, locale)}
                 </span>
               )}
             </div>
             {product.sku && (
               <p className="mt-0.5 truncate text-[10px] text-content-muted">
-                SKU {product.sku}
+                {t("sku")} {product.sku}
               </p>
             )}
           </div>
@@ -115,7 +116,7 @@ export function StoreProductCard({
             }}
             disabled={!inStock}
             compact
-            ariaLabel={`Add ${displayName} to cart`}
+            ariaLabel={t("addToCartAria", { name: displayName })}
           >
             <ShoppingCart size={18} />
           </AddToCartButton>

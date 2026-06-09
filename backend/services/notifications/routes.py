@@ -2,16 +2,38 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.config import get_settings
 from backend.deps import async_session, get_db, get_current_user, get_supabase_auth_config
+from backend.models.notification import (
+    BrowserPushSubscription,
+    NotificationContact,
+    NotificationDelivery,
+    NotificationEvent,
+    NotificationPreference,
+)
 from backend.models.recommendation import Notification
 from backend.models.shop import User
 from backend.services.notifications.manager import manager
+from backend.services.notifications.schemas import (
+    BrowserPushSubscribeRequest,
+    BrowserPushUnsubscribeRequest,
+    NotificationContactIn,
+    NotificationContactOut,
+    NotificationDeliveryOut,
+    NotificationEventCreate,
+    NotificationEventOut,
+    NotificationPreferenceIn,
+    NotificationPreferenceOut,
+    TestNotificationRequest,
+)
+from backend.services.notifications.service import NotificationService
 
 router = APIRouter(tags=["notifications"])
+notification_service = NotificationService()
 
 
 def _serialize(n: Notification) -> dict:
@@ -50,6 +72,311 @@ async def list_notifications(
     }
 
 
+@router.get("/vapid-public-key")
+async def get_vapid_public_key(user: User = Depends(get_current_user)):
+    """Return the public browser-push VAPID key, if free Web Push is configured."""
+    settings = get_settings()
+    return {"public_key": settings.web_push_vapid_public_key or None}
+
+
+@router.get("/contacts", response_model=dict[str, list[NotificationContactOut]])
+async def list_contacts(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+    result = await db.execute(
+        select(NotificationContact)
+        .where(NotificationContact.shop_id == user.shop_id, NotificationContact.user_id == user.id)
+        .order_by(NotificationContact.created_at.desc())
+    )
+    return {"items": list(result.scalars().all())}
+
+
+@router.post("/contacts", response_model=NotificationContactOut, status_code=status.HTTP_201_CREATED)
+async def create_contact(
+    body: NotificationContactIn,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+    contact = NotificationContact(
+        shop_id=user.shop_id,
+        user_id=user.id,
+        contact_type=body.contact_type,
+        contact_value=body.contact_value.strip(),
+        label=body.label,
+        opt_out=body.opt_out,
+    )
+    db.add(contact)
+    await db.flush()
+    return contact
+
+
+@router.put("/contacts/{contact_id}", response_model=NotificationContactOut)
+async def update_contact(
+    contact_id: UUID,
+    body: NotificationContactIn,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    contact = await _get_contact(db, contact_id, user)
+    contact.contact_type = body.contact_type
+    contact.contact_value = body.contact_value.strip()
+    contact.label = body.label
+    contact.opt_out = body.opt_out
+    await db.flush()
+    return contact
+
+
+@router.get("/preferences", response_model=dict[str, list[NotificationPreferenceOut]])
+async def list_preferences(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+    result = await db.execute(
+        select(NotificationPreference)
+        .where(NotificationPreference.shop_id == user.shop_id, NotificationPreference.user_id == user.id)
+        .order_by(NotificationPreference.event_type, NotificationPreference.channel)
+    )
+    return {"items": list(result.scalars().all())}
+
+
+@router.put("/preferences", response_model=NotificationPreferenceOut)
+async def upsert_preference(
+    body: NotificationPreferenceIn,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+    preference = await db.scalar(
+        select(NotificationPreference).where(
+            NotificationPreference.shop_id == user.shop_id,
+            NotificationPreference.user_id == user.id,
+            NotificationPreference.event_type == body.event_type,
+            NotificationPreference.channel == body.channel,
+        )
+    )
+    if preference is None:
+        preference = NotificationPreference(
+            shop_id=user.shop_id,
+            user_id=user.id,
+            event_type=body.event_type,
+            channel=body.channel,
+        )
+        db.add(preference)
+    preference.enabled = body.enabled
+    preference.quiet_hours_start = body.quiet_hours_start
+    preference.quiet_hours_end = body.quiet_hours_end
+    preference.locale = body.locale
+    await db.flush()
+    return preference
+
+
+@router.get("/events", response_model=dict[str, list[NotificationEventOut]])
+async def list_events(
+    limit: int = Query(50, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+    result = await db.execute(
+        select(NotificationEvent)
+        .where(NotificationEvent.shop_id == user.shop_id)
+        .order_by(NotificationEvent.created_at.desc())
+        .limit(limit)
+    )
+    return {"items": list(result.scalars().all())}
+
+
+@router.post("/events", response_model=NotificationEventOut, status_code=status.HTTP_201_CREATED)
+async def create_event(
+    body: NotificationEventCreate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+    event = await notification_service.create_event(
+        db,
+        shop_id=user.shop_id,
+        user_id=user.id,
+        event_type=body.event_type,
+        payload=body.payload,
+        source=body.source or "api",
+    )
+    return event
+
+
+@router.get("/deliveries", response_model=dict[str, list[NotificationDeliveryOut]])
+async def list_deliveries(
+    limit: int = Query(50, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+    result = await db.execute(
+        select(NotificationDelivery)
+        .where(NotificationDelivery.shop_id == user.shop_id, NotificationDelivery.user_id == user.id)
+        .order_by(NotificationDelivery.created_at.desc())
+        .limit(limit)
+    )
+    return {"items": list(result.scalars().all())}
+
+
+@router.post("/push/subscribe", status_code=status.HTTP_204_NO_CONTENT)
+async def subscribe_push(
+    body: BrowserPushSubscribeRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+    subscription = await db.scalar(
+        select(BrowserPushSubscription).where(
+            BrowserPushSubscription.user_id == user.id,
+            BrowserPushSubscription.endpoint == body.endpoint,
+        )
+    )
+    if subscription is None:
+        subscription = BrowserPushSubscription(
+            shop_id=user.shop_id,
+            user_id=user.id,
+            endpoint=body.endpoint,
+            p256dh=body.keys.p256dh,
+            auth=body.keys.auth,
+            user_agent=body.user_agent or request.headers.get("user-agent"),
+        )
+        db.add(subscription)
+    else:
+        subscription.p256dh = body.keys.p256dh
+        subscription.auth = body.keys.auth
+        subscription.user_agent = body.user_agent or request.headers.get("user-agent")
+        subscription.is_active = True
+
+
+@router.post("/push/unsubscribe", status_code=status.HTTP_204_NO_CONTENT)
+async def unsubscribe_push(
+    body: BrowserPushUnsubscribeRequest,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    subscription = await db.scalar(
+        select(BrowserPushSubscription).where(
+            BrowserPushSubscription.user_id == user.id,
+            BrowserPushSubscription.endpoint == body.endpoint,
+        )
+    )
+    if subscription is not None:
+        subscription.is_active = False
+
+
+@router.post("/test", response_model=NotificationEventOut, status_code=status.HTTP_201_CREATED)
+async def send_test_notification(
+    body: TestNotificationRequest,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+    payload = {
+        "product_name": "Demo product",
+        "stock_qty": 2,
+        "summary": "Test notification from CloudCamp",
+        "module": "notifications",
+        "conversation_id": "demo",
+        "category": "support",
+        "orders_today": 0,
+        "orders_month": 0,
+        "revenue_month": 0,
+        "pending_approvals": 0,
+        "inventory_alerts": 0,
+        **body.payload,
+    }
+    event = await notification_service.create_event(
+        db,
+        shop_id=user.shop_id,
+        user_id=user.id,
+        event_type=body.event_type,
+        payload=payload,
+        source="test_endpoint",
+        channels=body.channels,
+    )
+    return event
+
+
+@router.post("/daily-summary", response_model=NotificationEventOut, status_code=status.HTTP_201_CREATED)
+async def send_daily_business_summary(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not user.shop_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
+    from datetime import timedelta
+
+    from backend.models.order import Order
+    from backend.models.recommendation import ApprovalQueue
+    from backend.services.inventory.service import get_stock_status
+
+    now = datetime.now(timezone.utc)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month_start = today_start.replace(day=1)
+    orders_today = await db.scalar(
+        select(func.count()).where(Order.shop_id == user.shop_id, Order.created_at >= today_start)
+    ) or 0
+    orders_month = await db.scalar(
+        select(func.count()).where(Order.shop_id == user.shop_id, Order.created_at >= month_start)
+    ) or 0
+    revenue_month = await db.scalar(
+        select(func.sum(Order.total)).where(
+            Order.shop_id == user.shop_id,
+            Order.created_at >= month_start,
+            Order.payment_status == "paid",
+            Order.status.notin_(["cancelled", "returned"]),
+        )
+    ) or 0
+    pending_approvals = await db.scalar(
+        select(func.count()).where(
+            ApprovalQueue.shop_id == user.shop_id,
+            ApprovalQueue.status == "pending",
+        )
+    ) or 0
+    try:
+        stock_status = await get_stock_status(db, user.shop_id)
+        inventory_alerts = (
+            stock_status["out_of_stock"]
+            + stock_status["low_stock"]
+            + stock_status["critical_expiry"]
+            + stock_status["expiring_soon"]
+        )
+    except Exception:
+        inventory_alerts = 0
+
+    event = await notification_service.create_event(
+        db,
+        shop_id=user.shop_id,
+        event_type="daily_business_summary",
+        payload={
+            "orders_today": orders_today,
+            "orders_month": orders_month,
+            "revenue_month": float(revenue_month),
+            "pending_approvals": pending_approvals,
+            "inventory_alerts": inventory_alerts,
+            "period": (now - timedelta(days=1)).date().isoformat(),
+        },
+        source="notifications.daily_summary",
+    )
+    return event
+
+
 @router.put("/{notification_id}/read")
 async def mark_notification_read(
     notification_id: UUID,
@@ -81,6 +408,15 @@ async def mark_all_notifications_read(
     for n in result.scalars().all():
         n.is_read = True
         n.read_at = now
+
+
+async def _get_contact(db: AsyncSession, contact_id: UUID, user: User) -> NotificationContact:
+    contact = await db.scalar(select(NotificationContact).where(NotificationContact.id == contact_id))
+    if contact is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact not found")
+    if contact.user_id != user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+    return contact
 
 
 @router.websocket("/ws")

@@ -19,6 +19,7 @@ export type CatalogProduct = {
   id: string;
   category_id: string | null;
   category_name: string | null;
+  category_name_bn: string | null;
   category_slug: string | null;
   category_parent_id: string | null;
   name: string;
@@ -138,8 +139,11 @@ export function getPublicImageUrl(path: string) {
   return `${supabaseUrl}/storage/v1/object/public/product-images/${encodedPath}`;
 }
 
-export function formatPrice(value: number) {
-  return new Intl.NumberFormat("en-BD", {
+export function formatPrice(value: number, locale?: string) {
+  // Bangla locale uses ৳ symbol and Bengali numerals (১,২৩৪৳).
+  // English locale falls back to "BDT 1,234".
+  const intlLocale = locale === "bn" ? "bn-BD" : "en-BD";
+  return new Intl.NumberFormat(intlLocale, {
     style: "currency",
     currency: "BDT",
     maximumFractionDigits: 0,

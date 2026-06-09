@@ -76,3 +76,19 @@ export function translateCampaignStatus(t: TranslationFn, val: string): string {
 export function translateCampaignType(t: TranslationFn, val: string): string {
   return safeTranslate(t, `campaignType.${val}`, val);
 }
+
+export function translateNotificationEvent(t: TranslationFn, val: string): string {
+  return safeTranslate(t, `notificationEvent.${val}`, val);
+}
+
+export function translateNotificationChannel(t: TranslationFn, val: string): string {
+  return safeTranslate(t, `notificationChannel.${val}`, val);
+}
+
+export function translateDeliveryStatus(t: TranslationFn, val: string): string {
+  return safeTranslate(t, `deliveryStatus.${val}`, val);
+}
+
+export function translateRoleLabel(t: TranslationFn, val: string): string {
+  return safeTranslate(t, `role.${val}`, val);
+}

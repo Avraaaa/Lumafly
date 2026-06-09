@@ -110,6 +110,58 @@ type NotificationItem = {
   created_at: string;
 };
 
+export type NotificationEventType =
+  | "low_stock"
+  | "out_of_stock"
+  | "expiry_alert"
+  | "campaign_underperforming"
+  | "pricing_suggestion_ready"
+  | "inventory_suggestion_ready"
+  | "approval_pending"
+  | "order_paid"
+  | "customer_escalation"
+  | "daily_business_summary";
+
+export type NotificationChannel = "websocket" | "browser_push" | "email" | "whatsapp_manual";
+
+export type NotificationContact = {
+  id: string;
+  contact_type: "email" | "phone";
+  contact_value: string;
+  label: string | null;
+  opt_out: boolean;
+  is_verified: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type NotificationPreference = {
+  id: string;
+  event_type: NotificationEventType;
+  channel: NotificationChannel;
+  enabled: boolean;
+  quiet_hours_start: string | null;
+  quiet_hours_end: string | null;
+  locale: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type NotificationDelivery = {
+  id: string;
+  event_id: string;
+  user_id: string;
+  contact_id: string | null;
+  channel: NotificationChannel;
+  contact_value: string | null;
+  provider: string;
+  status: "sent" | "skipped" | "failed" | "manual_action_required";
+  failure_reason: string | null;
+  manual_url: string | null;
+  sent_at: string | null;
+  created_at: string;
+};
+
 export class ApiError extends Error {
   status: number;
   data: unknown;
@@ -449,6 +501,85 @@ export function getWsUrl(token: string) {
   const base = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api")
     .replace(/^http/, "ws");
   return `${base}/notifications/ws?token=${encodeURIComponent(token)}`;
+}
+
+export async function getVapidPublicKey() {
+  return fetchWithAuth<{ public_key: string | null }>("/notifications/vapid-public-key");
+}
+
+export async function listNotificationContacts() {
+  return fetchWithAuth<{ items: NotificationContact[] }>("/notifications/contacts");
+}
+
+export async function createNotificationContact(data: {
+  contact_type: "email" | "phone";
+  contact_value: string;
+  label?: string | null;
+  opt_out?: boolean;
+}) {
+  return fetchWithAuth<NotificationContact>("/notifications/contacts", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateNotificationContact(contactId: string, data: {
+  contact_type: "email" | "phone";
+  contact_value: string;
+  label?: string | null;
+  opt_out?: boolean;
+}) {
+  return fetchWithAuth<NotificationContact>(`/notifications/contacts/${contactId}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function listNotificationPreferences() {
+  return fetchWithAuth<{ items: NotificationPreference[] }>("/notifications/preferences");
+}
+
+export async function upsertNotificationPreference(data: {
+  event_type: NotificationEventType;
+  channel: NotificationChannel;
+  enabled: boolean;
+  quiet_hours_start?: string | null;
+  quiet_hours_end?: string | null;
+  locale?: string;
+}) {
+  return fetchWithAuth<NotificationPreference>("/notifications/preferences", {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function listNotificationDeliveries() {
+  return fetchWithAuth<{ items: NotificationDelivery[] }>("/notifications/deliveries");
+}
+
+export async function subscribeBrowserPush(subscription: PushSubscription) {
+  return fetchWithAuth<null>("/notifications/push/subscribe", {
+    method: "POST",
+    body: JSON.stringify(subscription.toJSON()),
+  });
+}
+
+export async function unsubscribeBrowserPush(endpoint: string) {
+  return fetchWithAuth<null>("/notifications/push/unsubscribe", {
+    method: "POST",
+    body: JSON.stringify({ endpoint }),
+  });
+}
+
+export async function sendTestNotification(channels?: NotificationChannel[]) {
+  return fetchWithAuth<Record<string, unknown>>("/notifications/test", {
+    method: "POST",
+    body: JSON.stringify({ event_type: "low_stock", channels: channels ?? null }),
+  });
+}
+
+export async function sendDailyBusinessSummary() {
+  return fetchWithAuth<Record<string, unknown>>("/notifications/daily-summary", { method: "POST" });
 }
 
 // Inventory

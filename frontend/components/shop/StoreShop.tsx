@@ -11,7 +11,7 @@ import {
   initCampaignAttribution,
   trackStorefrontEvent,
 } from "@/lib/campaign-attribution";
-import { localizedText } from "@/lib/locale-utils";
+import { formatNumber, localizedCategoryName } from "@/lib/locale-utils";
 import type { CatalogCategory, CatalogProduct } from "@/app/(public)/catalog-data";
 
 const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
@@ -27,9 +27,9 @@ const SORT_OPTION_KEYS = [
 ] as const;
 
 function categoryLabel(category: CatalogCategory, locale: string) {
-  const name = localizedText(category.name, category.name_bn, locale) ?? category.name;
+  const name = localizedCategoryName(category, locale) ?? category.name;
   return category.active_product_count > 0
-    ? `${name} (${category.active_product_count})`
+    ? `${name} (${formatNumber(category.active_product_count, locale)})`
     : name;
 }
 
@@ -71,6 +71,7 @@ export function StoreShop({
   campaignId?: string | null;
 }) {
   const t = useTranslations("shop");
+  const locale = useLocale();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const searchParams = useSearchParams();
   const sort = searchParams.get("sort") ?? "relevance";
@@ -102,7 +103,10 @@ export function StoreShop({
         <p className="mt-1 text-sm text-content-muted">
           {total === 0
             ? t("noProductsFound")
-            : t("showing", { visible: Math.min(PAGE_SIZE, total), total })}
+            : t("showing", {
+                visible: formatNumber(Math.min(PAGE_SIZE, total), locale),
+                total: formatNumber(total, locale),
+              })}
         </p>
       </div>
 
@@ -125,7 +129,7 @@ export function StoreShop({
         <div className="fixed inset-0 z-50 md:hidden">
           <button
             type="button"
-            aria-label="Close filters"
+            aria-label={t("closeFilters")}
             className="absolute inset-0 bg-black/40"
             onClick={() => setMobileFiltersOpen(false)}
           />
@@ -151,8 +155,8 @@ export function StoreShop({
 
 function ShopFilters({ categories }: { categories: CatalogCategory[] }) {
   const t = useTranslations("shop");
-  const router = useRouter();
   const locale = useLocale();
+  const router = useRouter();
   const params = useSearchParams();
   const category = params.get("category") ?? "";
   const query = params.get("q") ?? "";
@@ -288,6 +292,7 @@ function ShopToolbar({
   const t = useTranslations("shop");
   const router = useRouter();
   const params = useSearchParams();
+  const locale = useLocale();
   const sort = params.get("sort") ?? "relevance";
 
   function handleSort(value: string) {
@@ -300,7 +305,10 @@ function ShopToolbar({
   return (
     <div className="mb-6 flex items-center justify-between">
       <p className="text-sm text-content-muted">
-        {t("showing", { visible: Math.min(PAGE_SIZE, total), total })}
+        {t("showing", {
+          visible: formatNumber(Math.min(PAGE_SIZE, total), locale),
+          total: formatNumber(total, locale),
+        })}
       </p>
 
       <div className="flex items-center gap-3">
@@ -380,6 +388,7 @@ function Pagination({
 }) {
   const router = useRouter();
   const params = useSearchParams();
+  const locale = useLocale();
 
   if (totalPages <= 1) return null;
 
@@ -420,7 +429,7 @@ function Pagination({
                 : "border border-border text-content-secondary hover:bg-surface-low",
             )}
           >
-            {page}
+            {formatNumber(page, locale)}
           </button>
         ),
       )}

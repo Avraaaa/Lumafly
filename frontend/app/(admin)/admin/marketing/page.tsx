@@ -6,6 +6,8 @@ import {
   CheckCircle,
   ChevronDown,
   ChevronRight,
+  Eye,
+  ExternalLink,
   Loader2,
   Megaphone,
   Package,
@@ -15,6 +17,7 @@ import {
   XCircle,
   Copy,
 } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -364,6 +367,122 @@ function optionalConfigValue(value: unknown) {
   return value == null || value === "" ? undefined : value;
 }
 
+// ── Campaign Detail View ───────────────────────────────────────────────────────
+
+interface AffectedProduct { product_id: string; name: string; }
+
+function CampaignDetailView({ suggestion }: { suggestion: ApprovalItem }) {
+  const d = suggestion.details;
+  const str = (v: unknown) => (v == null ? "" : String(v));
+  const type = str(d.type);
+  const platform = str(d.platform);
+  const keyMessage = str(d.key_message);
+  const audience = str(d.target_audience);
+  const outcome = str(d.expected_outcome);
+  const budget = d.suggested_budget_bdt;
+  const steps = Array.isArray(d.execution_steps) ? (d.execution_steps as unknown[]) : [];
+  const rawAffected = Array.isArray(d.affected_products) ? (d.affected_products as unknown[]) : [];
+  const affectedProducts: AffectedProduct[] = rawAffected
+    .filter((p): p is AffectedProduct =>
+      typeof p === "object" && p !== null &&
+      typeof (p as Record<string, unknown>).name === "string"
+    )
+    .map((p) => { const r = p as unknown as Record<string, unknown>; return { product_id: String(r.product_id ?? ""), name: String(r.name) }; });
+
+  return (
+    <div className="space-y-4 text-sm">
+      {/* Badges */}
+      <div className="flex flex-wrap gap-1.5">
+        {type && (
+          <span className="rounded px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground">
+            {type.replace(/_/g, " ")}
+          </span>
+        )}
+        {platform && (
+          <span className="rounded px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary">
+            {platform}
+          </span>
+        )}
+      </div>
+
+      {/* Key message */}
+      {keyMessage && (
+        <blockquote className="rounded-r-md border-l-2 border-primary/40 bg-primary/5 py-2 pl-3 pr-3 text-sm italic text-foreground/80">
+          &ldquo;{keyMessage}&rdquo;
+        </blockquote>
+      )}
+
+      {/* Meta grid */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {audience && (
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Audience</p>
+            <p className="mt-0.5 text-sm">{audience}</p>
+          </div>
+        )}
+        {budget != null && String(budget) !== "" && (
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Budget</p>
+            <p className="mt-0.5 text-sm font-medium">{formatMoney(Number(budget))}</p>
+          </div>
+        )}
+        {outcome && (
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Expected Outcome</p>
+            <p className="mt-0.5 text-sm text-green-700">{outcome}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Execution steps */}
+      {steps.length > 0 && (
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">Execution Steps</p>
+          <ol className="space-y-1.5">
+            {steps.map((step, i) => (
+              <li key={i} className="flex gap-3 text-sm">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
+                  {i + 1}
+                </span>
+                <span className="text-foreground/80">{String(step)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {/* Affected products */}
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+          Affected Products {affectedProducts.length > 0 && `(${affectedProducts.length})`}
+        </p>
+        {affectedProducts.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {affectedProducts.map((p, i) => {
+              const chip = (
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1 text-xs font-medium hover:bg-muted transition-colors">
+                  <Package className="h-3 w-3 shrink-0 text-muted-foreground" />
+                  {p.name}
+                  {p.product_id && <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" />}
+                </span>
+              );
+              return p.product_id ? (
+                <Link key={i} href={`/admin/products/${p.product_id}`} target="_blank">
+                  {chip}
+                </Link>
+              ) : (
+                <span key={i}>{chip}</span>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">Applies to all products — no specific product scope.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function MarketingPage() {
@@ -389,6 +508,7 @@ export default function MarketingPage() {
   const [copyLoading, setCopyLoading] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
+  const [selectedSuggestion, setSelectedSuggestion] = useState<ApprovalItem | null>(null);
   const [processing, setProcessing] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [campaignLinks, setCampaignLinks] = useState<Record<string, CampaignLink>>({});
@@ -779,6 +899,14 @@ export default function MarketingPage() {
                       )}
                     </div>
                     <div className="flex gap-1 shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="View campaign details"
+                        onClick={() => setSelectedSuggestion(s)}
+                      >
+                        <Eye className="h-4 w-4 text-muted-foreground" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -1347,6 +1475,16 @@ export default function MarketingPage() {
               </Button>
             )}
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Campaign Detail Dialog ── */}
+      <Dialog open={selectedSuggestion !== null} onOpenChange={(open) => { if (!open) setSelectedSuggestion(null); }}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="break-words pr-4">{selectedSuggestion?.summary}</DialogTitle>
+          </DialogHeader>
+          {selectedSuggestion && <CampaignDetailView suggestion={selectedSuggestion} />}
         </DialogContent>
       </Dialog>
     </div>

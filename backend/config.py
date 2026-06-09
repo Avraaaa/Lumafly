@@ -31,6 +31,18 @@ class Settings(BaseSettings):
     rag_top_k: int = 10
     rag_rate_limit: int = 20
 
+    web_push_vapid_public_key: str = ""
+    web_push_vapid_private_key: str = ""
+    web_push_subject: str = ""
+
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_from_name: str = "CloudCamp"
+    smtp_use_tls: bool = True
+
     # Gemini model lists — commented out while using sentence-transformers locally.
     # generation_models: list[str] = [
     #     "gemini-2.5-flash-lite-preview",

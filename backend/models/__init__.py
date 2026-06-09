@@ -11,6 +11,14 @@ from backend.models.chat import ChatConversation, ChatMessage
 from backend.models.embedding import MarketEmbedding
 from backend.models.recommendation import Recommendation, ApprovalQueue, Notification, VarianceScore
 from backend.models.upload import UploadLog
+from backend.models.notification import (
+    BrowserPushSubscription,
+    NotificationContact,
+    NotificationDelivery,
+    NotificationEvent,
+    NotificationPreference,
+    NotificationTemplate,
+)
 
 __all__ = [
     "Base",
@@ -26,4 +34,6 @@ __all__ = [
     "MarketEmbedding",
     "Recommendation", "ApprovalQueue", "Notification", "VarianceScore",
     "UploadLog",
+    "BrowserPushSubscription", "NotificationContact", "NotificationDelivery",
+    "NotificationEvent", "NotificationPreference", "NotificationTemplate",
 ]

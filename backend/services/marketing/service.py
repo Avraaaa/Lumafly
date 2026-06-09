@@ -784,6 +784,27 @@ async def generate_suggestions(db: AsyncSession, shop_id: UUID, user_id: UUID) -
     )
     products = [dict(r) for r in catalog_rows.mappings().all()]
 
+    full_catalog_rows = await db.execute(
+        text("""
+            SELECT
+                p.id::text AS id, p.name, p.sku, p.price::text AS price,
+                p.sales_count, p.stock_qty, p.tags,
+                COALESCE(c.name, p.category, 'Uncategorized') AS category_name
+            FROM products p
+            LEFT JOIN categories c ON c.id = p.category_id
+            WHERE p.shop_id = CAST(:shop_id AS uuid) AND p.is_active = true
+            ORDER BY COALESCE(c.name, p.category), p.sales_count DESC
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    all_products_by_category: dict[str, list[dict]] = {}
+    for row in full_catalog_rows.mappings().all():
+        r = dict(row)
+        cat = r.pop("category_name", "Uncategorized") or "Uncategorized"
+        all_products_by_category.setdefault(cat, []).append(r)
+
+    bd_context = _get_bangladesh_context()
+
     segment_rows = await db.execute(
         text("""
             SELECT segment, COUNT(*)::int AS count
@@ -808,23 +829,74 @@ async def generate_suggestions(db: AsyncSession, shop_id: UUID, user_id: UUID) -
     )
     order_summary = dict(order_rows.mappings().one())
 
-    intelligence = await get_marketing_intelligence_context(db, shop_id)
-    prompt = _build_suggestion_prompt(products, segments, order_summary, intelligence)
-    raw = await _call_groq(prompt)
-    suggestions = _parse_suggestions(raw, products, intelligence)
-
-    existing_rows = await db.execute(
+    # Build recent campaign history (last 60 days) from both approval queue and live campaigns
+    recent_queue_rows = await db.execute(
         text("""
-            SELECT summary 
-            FROM approval_queue 
-            WHERE shop_id = CAST(:shop_id AS uuid) 
-              AND module = 'marketing' 
-              AND action_type = 'campaign_suggestion' 
-              AND status = 'pending'
+            SELECT
+                summary AS name,
+                details->>'type' AS type,
+                status,
+                created_at::date::text AS proposed_date
+            FROM approval_queue
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND module = 'marketing'
+              AND action_type = 'campaign_suggestion'
+              AND created_at >= NOW() - INTERVAL '60 days'
+            ORDER BY created_at DESC
         """),
         {"shop_id": str(shop_id)},
     )
-    existing_names = {r["summary"] for r in existing_rows.mappings().all()}
+    recent_live_rows = await db.execute(
+        text("""
+            SELECT
+                name,
+                type,
+                status,
+                created_at::date::text AS proposed_date
+            FROM marketing_campaigns
+            WHERE shop_id = CAST(:shop_id AS uuid)
+              AND created_at >= NOW() - INTERVAL '60 days'
+            ORDER BY created_at DESC
+            LIMIT 20
+        """),
+        {"shop_id": str(shop_id)},
+    )
+    recent_history: list[dict] = [
+        dict(r) for r in recent_queue_rows.mappings().all()
+    ] + [
+        dict(r) for r in recent_live_rows.mappings().all()
+    ]
+
+    intelligence = await get_marketing_intelligence_context(db, shop_id)
+    prompt = _build_suggestion_prompt(
+        products, segments, order_summary, intelligence,
+        all_products_by_category=all_products_by_category,
+        bd_context=bd_context,
+        recent_history=recent_history,
+    )
+    raw = await _call_groq(prompt)
+    suggestions = _parse_suggestions(raw, products, intelligence, recent_history=recent_history)
+
+    # Enrich affected_products: validate UUIDs and fill in missing ones by product name
+    id_set: set[str] = set()
+    name_to_id: dict[str, str] = {}
+    for cat_products in all_products_by_category.values():
+        for p in cat_products:
+            id_set.add(p["id"])
+            name_to_id[p["name"].lower()] = p["id"]
+    for s in suggestions:
+        enriched = []
+        for ap in s.get("affected_products", []):
+            pid = ap.get("product_id", "")
+            name = ap.get("name", "")
+            if pid and pid in id_set:
+                enriched.append(ap)
+            elif name:
+                enriched.append({"product_id": name_to_id.get(name.lower(), ""), "name": name})
+        s["affected_products"] = enriched
+
+    # Deduplicate: skip anything whose name matches an existing pending suggestion
+    existing_names = {r["name"] for r in recent_history if r.get("status") == "pending"}
 
     created = 0
     for s in suggestions:
@@ -1119,7 +1191,7 @@ async def get_marketing_intelligence_context(db: AsyncSession, shop_id: UUID) ->
                 p.price::numeric AS our_price,
                 cm.median_price::numeric AS competitor_median,
                 cm.competitor_count,
-                ROUND(((p.price - cm.median_price) / NULLIF(cm.median_price, 0)) * 100, 1) AS gap_pct
+                ROUND((((p.price - cm.median_price) / NULLIF(cm.median_price, 0)) * 100)::numeric, 1) AS gap_pct
             FROM comp_median cm
             JOIN products p ON p.id = cm.product_id
             WHERE p.shop_id = CAST(:shop_id AS uuid)
@@ -1183,29 +1255,137 @@ async def generate_copy(
     return _parse_copy(raw, campaign_name, campaign_type)
 
 
+def _get_bangladesh_context() -> dict[str, str]:
+    """Return current season, time-of-day, and day context for Bangladesh (UTC+6)."""
+    now_bd = datetime.now(timezone.utc) + timedelta(hours=6)
+    month = now_bd.month
+    hour = now_bd.hour
+
+    if month in (3, 4, 5, 6):
+        season = "summer (গ্রীষ্ম)"
+        season_notes = "Hot and dry. High demand for cold drinks, suncare, baby care, lightweight clothing, cooling products."
+    elif month in (7, 8, 9):
+        season = "monsoon (বর্ষা)"
+        season_notes = "Heavy rain. High demand for umbrellas, rain gear, indoor comfort food, and skin/hair care."
+    elif month in (10, 11):
+        season = "autumn (শরৎ)"
+        season_notes = "Mild and pleasant. Festival season (Durga Puja, pre-Eid). Gift items, traditional wear, and household goods in high demand."
+    elif month in (12, 1, 2):
+        season = "winter (শীত)"
+        season_notes = "Cool and dry. High demand for warm clothing, blankets, hot beverages, skin moisturizers, and heaters."
+    else:
+        season = "spring (বসন্ত)"
+        season_notes = "Pleasant weather. Good for outdoor promotions, seasonal produce, and new product launches."
+
+    if 6 <= hour < 12:
+        time_of_day = "morning"
+        tod_notes = "Good for grocery/breakfast promotions. Schedule campaigns to run during this peak browsing window."
+    elif 12 <= hour < 17:
+        time_of_day = "afternoon"
+        tod_notes = "Moderate activity. Suitable for awareness campaigns and scheduling evening flash sales."
+    elif 17 <= hour < 21:
+        time_of_day = "evening"
+        tod_notes = "PEAK shopping time in Bangladesh. Best window for flash sales, WhatsApp broadcasts, and social media ads."
+    else:
+        time_of_day = "night"
+        tod_notes = "Lower activity. Good for scheduling campaigns to launch the next morning."
+
+    return {
+        "date": now_bd.strftime("%Y-%m-%d"),
+        "day": now_bd.strftime("%A"),
+        "time_of_day": time_of_day,
+        "tod_notes": tod_notes,
+        "season": season,
+        "season_notes": season_notes,
+    }
+
+
+def _format_recent_history_lines(history: list[dict]) -> list[str]:
+    if not history:
+        return []
+    lines = [
+        "=== RECENTLY PROPOSED OR RUN CAMPAIGNS (last 60 days — DO NOT repeat these) ===",
+        "Study this list carefully. Generate campaigns with DIFFERENT types, angles, and product focus.",
+        "If all three default types (facebook_ads, whatsapp, bundle) were recently proposed, invent a different approach.",
+    ]
+    for h in history[:20]:
+        name = h.get("name") or "Unnamed"
+        ctype = h.get("type") or "unknown"
+        status = h.get("status") or "?"
+        date = h.get("proposed_date") or "?"
+        lines.append(f"  - [{date}] {name} (type: {ctype}, status: {status})")
+    lines.append("")
+    return lines
+
+
 def _build_suggestion_prompt(
     products: list[dict],
     segments: dict[str, int],
     order_summary: dict,
     intelligence: dict[str, Any],
+    all_products_by_category: dict[str, list[dict]] | None = None,
+    bd_context: dict[str, str] | None = None,
+    recent_history: list[dict] | None = None,
 ) -> str:
+    bd = bd_context or _get_bangladesh_context()
     lines = [
         "You are a digital marketing advisor for a Bangladeshi SME shop owner.",
-        "Suggest 3 specific, actionable marketing campaigns based on the data below.",
-        "Each campaign must be practical for a small Bangladeshi business (budget-conscious, uses local platforms).",
+        f"TODAY: {bd['date']} ({bd['day']}), {bd['time_of_day']} in Bangladesh.",
+        f"SEASON: {bd['season']} — {bd['season_notes']}",
+        f"TIME NOTE: {bd['tod_notes']}",
+        "",
+        "Suggest 3-5 specific, actionable marketing campaigns based on the data below.",
+        "Some campaigns should target ALL products (e.g. loyalty, store-wide discount).",
+        "Others should target a SPECIFIC CATEGORY or SET OF PRODUCTS — especially when the season or data signals a clear opportunity (e.g. baby care in summer, warm clothing in winter, clearance for expiring products).",
+        "Each campaign must be practical for a small Bangladeshi business and use realistic local platforms.",
+        "IMPORTANT: This shop is ONLINE-ONLY — there is no physical store. Do NOT suggest in-store displays, shelf cards, counter posters, or any physical point-of-sale materials.",
+        "",
+        *_format_recent_history_lines(recent_history or []),
+        "",
+        "BUDGET RULES (do not go below these floors — running an ad for less is wasted money):",
+        "  - Facebook/Instagram paid ads: minimum BDT 5,000 for meaningful reach over 1 week (BDT 700/day minimum for any visible distribution).",
+        "  - Google Ads: minimum BDT 8,000–12,000 for a week of keyword coverage.",
+        "  - SMS broadcast: BDT 0.30–0.50 per SMS × list size; 500 contacts = ~BDT 200 for messages, but content creation adds BDT 1,000–2,000.",
+        "  - WhatsApp Business broadcast: near-zero cost for existing contact list; budget goes to content creation and any API fees (BDT 500–1,500).",
+        "  - Graphic design / creative content (product photos, ad creatives): BDT 1,500–4,000 per set.",
+        "  - Influencer/content creation add-on: BDT 3,000–10,000 per post.",
+        "  Never suggest a paid social or search campaign under BDT 4,000 — it will get zero meaningful reach.",
+        "",
+        "OUTCOME RULES (be honest and conservative — don't overpromise):",
+        "  - Facebook ads for a small Bangladeshi shop with a modest budget typically reach 2,000–8,000 people and generate 5–30 incremental orders per week, not hundreds.",
+        "  - WhatsApp broadcasts to an existing list see 20–40% open rates; expect 3–10% of recipients to act.",
+        "  - Seasonal bundles rarely shift more than 10–20% sales volume in the first 2 weeks.",
+        "  - Conversion rate improvements take 2–4 weeks to show, not days.",
+        "  - Always express outcomes as ranges (e.g. '5–15 additional orders'), not single optimistic numbers.",
+        "  - Never claim '50% increase in sales' or '100 new customers' for a BDT 5,000 campaign.",
+        "",
         "Return ONLY a JSON array. Each item must have EXACTLY these keys:",
         '  name (string),',
-        '  type (one of: "discount"|"bundle"|"seasonal"|"loyalty"|"flash_sale"|"facebook_ads"|"whatsapp"|"sms"|"google_ads"|"in_store"),',
-        '  platform (string — e.g. "Facebook & Instagram", "WhatsApp Business", "In-store + Facebook", "Google Ads", "SMS broadcast"),',
+        '  type (one of: "discount"|"bundle"|"seasonal"|"loyalty"|"flash_sale"|"facebook_ads"|"whatsapp"|"sms"|"google_ads"),',
+        '  platform (string — e.g. "Facebook & Instagram", "WhatsApp Business", "Facebook & WhatsApp", "Google Ads", "SMS broadcast"),',
         '  target_audience (string — be specific, e.g. "repeat female customers aged 25-45"),',
         '  key_message (string — the core hook in one sentence),',
         '  execution_steps (array of 3-4 strings — concrete steps: what to post, when, how to run the ad, what offer to make),',
-        '  suggested_budget_bdt (integer — realistic for a Bangladeshi SME, e.g. 1000-10000),',
-        '  expected_outcome (string — measurable, e.g. "15% increase in repeat orders within 2 weeks"),',
-        '  priority ("low"|"normal"|"high")',
+        '  suggested_budget_bdt (integer — must respect the budget floors above; never below 4000 for paid ads),',
+        '  expected_outcome (string — conservative, honest range, e.g. "5–15 additional orders within 2 weeks"),',
+        '  priority ("low"|"normal"|"high"),',
+        '  affected_products (array of objects, each {"product_id": "<uuid>", "name": "<name>"} — RULES:',
+        '    * CATEGORY-SPECIFIC campaigns (seasonal, bundle, clearance, product-type promotions like baby care, winter clothing, etc.): you MUST find the relevant category in the catalog below and include EVERY product listed under it. A "Summer Baby Care Bundle" must include all products in the Baby Care category.',
+        '    * Use [] ONLY when the campaign genuinely applies to ALL products equally with no product or category bias (e.g. a store-wide loyalty broadcast).',
+        '    * Copy product_id values EXACTLY as shown in the catalog — the UUID that appears after "id=" on each product line.)',
         "",
     ]
-    if products:
+    if all_products_by_category:
+        lines.append("=== FULL PRODUCT CATALOG (by category — use product_id and name in affected_products) ===")
+        for cat_name, cat_products in all_products_by_category.items():
+            lines.append(f"[{cat_name}]")
+            for p in cat_products:
+                tags = ", ".join(p.get("tags") or []) or ""
+                tag_str = f" | tags: {tags}" if tags else ""
+                lines.append(
+                    f"  id={p['id']} | {p['name']} | {p['price']} BDT | stock: {p['stock_qty']}{tag_str}"
+                )
+    elif products:
         lines.append("=== TOP PRODUCTS (by sales) ===")
         for p in products[:8]:
             tags = ", ".join(p.get("tags") or []) or "none"
@@ -1308,7 +1488,7 @@ def _build_suggestion_prompt(
         lines.append("  -> Incorporate these features prominently in campaign key messages and creatives.")
     lines.append(
         "\nIMPORTANT: Make campaigns diverse - suggest at least one social media campaign, "
-        "one direct customer engagement campaign (WhatsApp or SMS), and one in-store or discount campaign."
+        "one direct customer engagement campaign (WhatsApp or SMS), and one discount or bundle campaign."
     )
     lines.append("Avoid campaigns that would heavily promote products with low or zero stock.")
     lines.append("Return only valid JSON array, no markdown, no explanation.")
@@ -1339,6 +1519,7 @@ def _parse_suggestions(
     raw: str,
     products: list[dict],
     intelligence: dict[str, Any] | None = None,
+    recent_history: list[dict] | None = None,
 ) -> list[dict[str, Any]]:
     if raw:
         try:
@@ -1353,6 +1534,16 @@ def _parse_suggestions(
                     steps = item.get("execution_steps", [])
                     if isinstance(steps, str):
                         steps = [steps]
+                    raw_affected = item.get("affected_products") or []
+                    affected_products = []
+                    for ap in raw_affected:
+                        if isinstance(ap, dict) and ap.get("name"):
+                            affected_products.append({
+                                "product_id": str(ap.get("product_id", "")),
+                                "name": str(ap["name"]),
+                            })
+                        elif isinstance(ap, str) and ap.strip():
+                            affected_products.append({"product_id": "", "name": ap.strip()})
                     result.append({
                         "name": item["name"],
                         "type": item.get("type", "general"),
@@ -1363,6 +1554,7 @@ def _parse_suggestions(
                         "suggested_budget_bdt": item.get("suggested_budget_bdt", 0),
                         "expected_outcome": item.get("expected_outcome", ""),
                         "priority": item.get("priority", "normal"),
+                        "affected_products": affected_products,
                     })
                 if result:
                     return result
@@ -1371,6 +1563,18 @@ def _parse_suggestions(
 
     # Rule-based fallback
     intelligence = intelligence or {}
+    # Build set of campaign types proposed/run in the last 30 days to avoid repeating them
+    from datetime import date as _date
+    cutoff = (_date.today() - timedelta(days=30)).isoformat()
+    recently_used_types: set[str] = set()
+    recently_used_names: set[str] = set()
+    for h in (recent_history or []):
+        if (h.get("proposed_date") or "") >= cutoff:
+            if h.get("type"):
+                recently_used_types.add(h["type"])
+            if h.get("name"):
+                recently_used_names.add(h["name"])
+
     top_viewed = intelligence.get("top_viewed_products") or []
     low_conversion = intelligence.get("low_conversion_products") or []
     searches = intelligence.get("recent_search_terms") or []
@@ -1383,56 +1587,63 @@ def _parse_suggestions(
     demand_phrase = str(searches[0]["query"]) if searches else "popular customer searches"
     question_phrase = str(questions[0]["question"]) if questions else "recent customer questions"
     low_conversion_name = str(low_conversion[0]["name"]) if low_conversion else top_name
-    result: list[dict[str, Any]] = [
-        {
-            "name": f"Facebook Flash Sale — {top_name}",
-            "type": "facebook_ads",
-            "platform": "Facebook & Instagram",
-            "target_audience": "all customers and local area lookalike audience",
-            "key_message": f"Limited-time deal on {top_name} — order now before it's gone!",
-            "execution_steps": [
-                f"Create a product photo post featuring {top_name} with the discounted price clearly shown.",
-                "Boost the post on Facebook for 3 days targeting your city + 20km radius, age 20-50, interest in grocery/food.",
-                "Set a 15% off discount code 'FLASH15' valid for 48 hours.",
-                "Reply to all comments and DMs within 1 hour to convert interest into orders.",
-            ],
-            "suggested_budget_bdt": 2000,
-            "expected_outcome": "50–80 new page interactions, 10–20 incremental orders within 48 hours",
-            "priority": "high",
-        },
-        {
-            "name": "WhatsApp Loyalty Broadcast",
-            "type": "whatsapp",
-            "platform": "WhatsApp Business",
-            "target_audience": "repeat customers who ordered more than once",
-            "key_message": "We value your loyalty — here's an exclusive deal just for you.",
-            "execution_steps": [
-                "Export your repeat customer list and save numbers in WhatsApp Business.",
-                "Send a personalised broadcast message: 'Hi [Name], as a valued customer get 10% off your next order. Use code LOYAL10. Valid 3 days.'",
-                "Include a product photo of your top 2 sellers in the message.",
-                "Follow up after 2 days with a reminder to customers who haven't ordered.",
-            ],
-            "suggested_budget_bdt": 500,
-            "expected_outcome": "20–30% of broadcast recipients place a re-order within 3 days",
+    _fb_item = {
+        "name": f"Facebook Boost — {top_name}",
+        "type": "facebook_ads",
+        "platform": "Facebook & Instagram",
+        "target_audience": "local area customers aged 20-50 with interest in grocery/home goods",
+        "key_message": f"Limited-time deal on {top_name} — order now before it's gone!",
+        "execution_steps": [
+            f"Create a clear product photo post for {top_name} with the discounted price visible.",
+            "Boost the post for 7 days targeting your city + 20km radius, age 20-50.",
+            "Set a 15% off discount code 'FLASH15' valid for 72 hours.",
+            "Reply to all comments and DMs within a few hours to convert interest into orders.",
+        ],
+        "suggested_budget_bdt": 5000,
+        "expected_outcome": "Estimated 5–15 incremental orders over 7 days; reach of 3,000–6,000 people depending on targeting",
+        "priority": "high",
+        "affected_products": [],
+    }
+    _wa_item = {
+        "name": "WhatsApp Loyalty Broadcast",
+        "type": "whatsapp",
+        "platform": "WhatsApp Business",
+        "target_audience": "repeat customers who ordered more than once",
+        "key_message": "We value your loyalty — here's an exclusive deal just for you.",
+        "execution_steps": [
+            "Export your repeat customer list and save numbers in WhatsApp Business.",
+            "Send a broadcast message: 'Hi [Name], as a valued customer get 10% off your next order. Use code LOYAL10. Valid 3 days.'",
+            "Include a product photo of your top 2 sellers in the message.",
+            "Follow up after 2 days with a single reminder to customers who haven't ordered.",
+        ],
+        "suggested_budget_bdt": 1000,
+        "expected_outcome": "Expect 5–15% of broadcast recipients to act within 3–5 days, depending on list size and relationship quality",
+        "priority": "normal",
+        "affected_products": [],
+    }
+    _bundle_item = {
+        "name": "Bundle & Save Online Offer",
+        "type": "bundle",
+        "platform": "Facebook & WhatsApp",
+        "target_audience": "existing online customers and Facebook page followers",
+        "key_message": "Buy more, save more — bundle deals available now.",
+        "execution_steps": [
+            "Create 2-3 product bundles combining your top sellers with complementary items at 10-15% combined discount.",
+            "Post a bundle graphic on your Facebook page with the total price and saving clearly shown.",
+            "Send a WhatsApp broadcast to your customer list announcing the bundle.",
+            "Pin the bundle post and add it to your website/storefront homepage.",
+        ],
+        "suggested_budget_bdt": 2000,
+        "expected_outcome": "May lift average order value by 5–12% over 2–3 weeks; results are gradual, not immediate",
             "priority": "normal",
-        },
-        {
-            "name": "Bundle & Save In-Store Offer",
-            "type": "bundle",
-            "platform": "In-store + Facebook post",
-            "target_audience": "walk-in customers and local Facebook followers",
-            "key_message": "Buy more, save more — bundle deals available in-store now.",
-            "execution_steps": [
-                "Create 2-3 product bundles combining your top sellers with complementary items at 10–15% combined discount.",
-                "Print a simple A4 bundle offer sheet and display it at the counter.",
-                "Post a photo of the bundle on your Facebook page with the price.",
-                "Train staff to mention the bundle at checkout to every customer.",
-            ],
-            "suggested_budget_bdt": 1000,
-            "expected_outcome": "Increase average order value by 15–20% over 2 weeks",
-            "priority": "normal",
-        },
-    ]
+            "affected_products": [],
+    }
+    # Only include each default item if its type wasn't recently used
+    result: list[dict[str, Any]] = []
+    for candidate in [_fb_item, _wa_item, _bundle_item]:
+        if candidate["type"] not in recently_used_types and candidate["name"] not in recently_used_names:
+            result.append(candidate)
+
     # New signal-driven rules
     high_rating_lv = intelligence.get("high_rating_low_views") or []
     high_sales_ls = intelligence.get("high_sales_low_stock") or []
@@ -1442,7 +1653,7 @@ def _parse_suggestions(
     # IDs to avoid discounting
     avoid_ids = {p["product_id"] for p in high_sales_ls}
 
-    if critical_expiry_products:
+    if critical_expiry_products and "flash_sale" not in recently_used_types:
         exp = critical_expiry_products[0]
         exp_name = exp["name"]
         exp_date = exp.get("expiry_date", "very soon")
@@ -1459,11 +1670,12 @@ def _parse_suggestions(
                 "Broadcast to WhatsApp Business list with direct order link — priority message.",
                 "Stop all promotion 24 hours before expiry to allow safe fulfilment.",
             ],
-            "suggested_budget_bdt": 1000,
-            "expected_outcome": "Sell 80%+ of critical-expiry stock within 24-48 hours, minimise write-off loss",
+            "suggested_budget_bdt": 1500,
+            "expected_outcome": "Goal: clear remaining stock before expiry date; don't expect profit — objective is minimising write-off loss",
             "priority": "high",
+            "affected_products": [{"product_id": exp.get("product_id", ""), "name": exp_name}],
         })
-    elif expiring_soon_products:
+    elif expiring_soon_products and "flash_sale" not in recently_used_types:
         exp = expiring_soon_products[0]
         exp_name = exp["name"]
         exp_date = exp.get("expiry_date", "soon")
@@ -1480,33 +1692,35 @@ def _parse_suggestions(
                 "Broadcast to WhatsApp Business list with a direct order link.",
                 "Stop promotion 24 hours before expiry to allow fulfilment time.",
             ],
-            "suggested_budget_bdt": 1500,
-            "expected_outcome": "Sell 70%+ of near-expiry stock within 5 days, reduce waste loss",
+            "suggested_budget_bdt": 2500,
+            "expected_outcome": "Realistically clear 40–70% of near-expiry stock within 5–7 days; pace depends on existing customer base size",
             "priority": "high",
+            "affected_products": [{"product_id": exp.get("product_id", ""), "name": exp_name}],
         })
 
-    if watch_expiry_products:
+    if watch_expiry_products and "discount" not in recently_used_types:
         watch = watch_expiry_products[0]
         watch_name = watch["name"]
         watch_date = watch.get("expiry_date", "within 2 months")
         result.append({
             "name": f"Early Bird Special — {watch_name}",
             "type": "discount",
-            "platform": "Facebook & In-store",
+            "platform": "Facebook & WhatsApp",
             "target_audience": "regular customers and local Facebook followers",
             "key_message": f"Early bird savings on {watch_name} — get it fresh at 15% off.",
             "execution_steps": [
                 f"Create a 'freshness guarantee' post highlighting {watch_name} quality.",
                 "Offer 10-15% early-bird discount valid for 2 weeks.",
-                "Display in-store with a simple shelf card showing the discount.",
-                "Post reminder after 1 week for customers who haven't purchased.",
+                "Post a countdown graphic on Facebook and pin it to your page.",
+                "Send a reminder WhatsApp broadcast after 1 week to customers who haven't purchased.",
             ],
-            "suggested_budget_bdt": 800,
-            "expected_outcome": "Move 40-50% of watch-tier stock in 2 weeks, prevent future urgent clearance",
+            "suggested_budget_bdt": 2000,
+            "expected_outcome": "Aim to move 20–40% of watch-tier stock over 2–3 weeks; prevents the need for a steeper emergency clearance later",
             "priority": "normal",
+            "affected_products": [{"product_id": watch.get("product_id", ""), "name": watch_name}],
         })
 
-    if high_rating_lv:
+    if high_rating_lv and "general" not in recently_used_types:
         disc_name = high_rating_lv[0]["name"]
         disc_rating = high_rating_lv[0].get("rating", "4+")
         # Only suggest if this product isn't already high-demand + low-stock
@@ -1514,18 +1728,19 @@ def _parse_suggestions(
             result.append({
                 "name": f"Discovery Boost — {disc_name}",
                 "type": "general",
-                "platform": "Facebook & Instagram / Google Ads",
+                "platform": "Facebook & Instagram",
                 "target_audience": "new customers and people interested in similar products",
                 "key_message": f"Rated {disc_rating}/5 by customers — but not many people know about {disc_name} yet.",
                 "execution_steps": [
-                    f"Create a 'customer favourite' post highlighting {disc_name}'s high rating.",
-                    "Boost the post to lookalike audiences of your existing buyers for 5 days.",
+                    f"Create a 'customer favourite' post highlighting {disc_name}'s rating.",
+                    "Boost the post to lookalike audiences of your existing buyers for 7 days (minimum BDT 5,000 for meaningful reach).",
                     "Share 1-2 authentic customer reviews in the post copy.",
                     "Link directly to the product page to reduce friction.",
                 ],
-                "suggested_budget_bdt": 1800,
-                "expected_outcome": "3x increase in product page views, 10-15 new first-time orders within 7 days",
+                "suggested_budget_bdt": 5000,
+                "expected_outcome": "Expect 500–2,000 additional post impressions; 3–8 new first-time inquiries or orders over 1–2 weeks",
                 "priority": "normal",
+                "affected_products": [{"product_id": high_rating_lv[0].get("product_id", ""), "name": disc_name}],
             })
 
     if high_sales_ls:
@@ -1537,14 +1752,15 @@ def _parse_suggestions(
             "target_audience": "customers who previously ordered or viewed this product",
             "key_message": f"{protect_name} is almost sold out — secure yours before stock runs out.",
             "execution_steps": [
-                f"Post a low-stock urgency message for {protect_name} on Facebook.",
+                f"Post a low-stock urgency message for {protect_name} on Facebook (no budget needed — organic reach to followers).",
                 "Send WhatsApp broadcast to previous buyers: 'Limited stock remaining — order now to avoid disappointment.'",
                 "Do NOT offer a discount — demand is already high.",
                 "After restocking, send a 'back in stock' broadcast to customers who inquired.",
             ],
-            "suggested_budget_bdt": 800,
-            "expected_outcome": "Sell out remaining stock within 3 days, collect waitlist for restock",
+            "suggested_budget_bdt": 1000,
+            "expected_outcome": "Converts warm, existing interest — don't expect net-new customers; goal is to close pending demand before stock runs out",
             "priority": "normal",
+            "affected_products": [{"product_id": high_sales_ls[0].get("product_id", ""), "name": protect_name}],
         })
 
     # TODO: re-enable competitor price suggestion rule after product matching completes

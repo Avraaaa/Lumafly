@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Eye } from "lucide-react";
+import { useTranslations, useLocale } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -21,11 +22,12 @@ import {
   type SortValue,
 } from "@/components/admin/sortable-table";
 import {
-  formatDate,
-  formatMoney,
+  formatDateLocale,
+  formatMoneyLocale,
   OrderStatusBadge,
   PaymentStatusBadge,
 } from "@/components/admin/store-format";
+import { translateOrderStatus, translatePaymentStatus } from "@/lib/i18n-labels";
 import { listOrders } from "@/lib/api/orders";
 import type { Order, OrderStatus } from "@/lib/types";
 
@@ -38,13 +40,6 @@ const orderStatuses: Array<OrderStatus | ""> = [
   "cancelled",
   "returned",
 ];
-
-function titleize(value: string) {
-  return value
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
 
 type OrderSortKey = "order" | "customer" | "status" | "payment" | "total" | "created";
 
@@ -61,6 +56,10 @@ function getOrderSortValue(order: Order, key: OrderSortKey): SortValue {
 }
 
 export default function AdminOrdersPage() {
+  const t = useTranslations("adminOrders");
+  const tLabels = useTranslations("labels");
+  const locale = useLocale();
+
   const [orders, setOrders] = useState<Order[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<OrderStatus | "">("");
@@ -91,7 +90,7 @@ export default function AdminOrdersPage() {
         if (active) setOrders(data.items);
       } catch (err: unknown) {
         if (active) {
-          setError(err instanceof Error ? err.message : "Failed to load orders");
+          setError(err instanceof Error ? err.message : t("loadFailed"));
           setOrders([]);
         }
       } finally {
@@ -109,16 +108,16 @@ export default function AdminOrdersPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Orders</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">
-            Review customer orders and manage fulfillment status.
+            {t("subtitle")}
           </p>
         </div>
       </div>
 
       <div className="flex flex-col gap-3 py-2 sm:flex-row sm:items-center">
         <Input
-          placeholder="Search order number, customer, or phone..."
+          placeholder={t("searchPlaceholder")}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           className="max-w-sm"
@@ -135,7 +134,7 @@ export default function AdminOrdersPage() {
                   : "px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:bg-muted transition-colors"
               }
             >
-              {s ? titleize(s) : "All"}
+              {s ? translateOrderStatus(tLabels, s) : t("filterAll")}
             </button>
           ))}
         </div>
@@ -152,55 +151,55 @@ export default function AdminOrdersPage() {
           <TableHeader>
             <TableRow>
               <SortableTableHead
-                label="Order"
+                label={t("colOrder")}
                 sortKey="order"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Customer"
+                label={t("colCustomer")}
                 sortKey="customer"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Status"
+                label={t("colStatus")}
                 sortKey="status"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Payment"
+                label={t("colPayment")}
                 sortKey="payment"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Total"
+                label={t("colTotal")}
                 sortKey="total"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
               <SortableTableHead
-                label="Created"
+                label={t("colCreated")}
                 sortKey="created"
                 sort={sort}
                 onSort={(key) => setSort((current) => nextSort(current, key))}
               />
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="text-right">{t("colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                  Loading orders...
+                  {t("loading")}
                 </TableCell>
               </TableRow>
             ) : orders.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                  No orders found.
+                  {t("noOrders")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -217,13 +216,13 @@ export default function AdminOrdersPage() {
                   <TableCell>
                     <div className="flex items-center gap-2.5">
                       <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-                        {(order.customer?.name || order.customer?.email || "G")
+                        {(order.customer?.name || order.customer?.email || t("guest").charAt(0))
                           .charAt(0)
                           .toUpperCase()}
                       </div>
                       <div>
                         <div className="font-medium">
-                          {order.customer?.name || order.customer?.email || "Guest"}
+                          {order.customer?.name || order.customer?.email || t("guest")}
                         </div>
                         <div className="text-xs text-muted-foreground">
                           {order.customer?.phone || order.customer?.email || "-"}
@@ -232,13 +231,13 @@ export default function AdminOrdersPage() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <OrderStatusBadge status={order.status} />
+                    <OrderStatusBadge status={order.status} label={translateOrderStatus(tLabels, order.status)} />
                   </TableCell>
                   <TableCell>
-                    <PaymentStatusBadge status={order.payment_status} />
+                    <PaymentStatusBadge status={order.payment_status} label={translatePaymentStatus(tLabels, order.payment_status)} />
                   </TableCell>
-                  <TableCell>{formatMoney(order.total)}</TableCell>
-                  <TableCell>{formatDate(order.created_at)}</TableCell>
+                  <TableCell>{formatMoneyLocale(order.total, locale)}</TableCell>
+                  <TableCell>{formatDateLocale(order.created_at, locale)}</TableCell>
                   <TableCell className="text-right">
                     <Link
                       href={`/admin/orders/${order.id}`}

@@ -5,16 +5,25 @@ import type {
   PaymentStatus,
 } from "@/lib/types";
 
-const moneyFormatter = new Intl.NumberFormat("en-BD", {
-  style: "currency",
-  currency: "BDT",
-  maximumFractionDigits: 0,
-});
+function makeMoneyFormatter(locale: string) {
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: "BDT",
+    maximumFractionDigits: 0,
+  });
+}
 
-const dateFormatter = new Intl.DateTimeFormat("en-BD", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+function makeDateFormatter(locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+// Default formatters (English-BD). Locale-aware callers should use
+// formatMoneyLocale / formatDateLocale instead.
+const moneyFormatter = makeMoneyFormatter("en-BD");
+const dateFormatter = makeDateFormatter("en-BD");
 
 const orderStatusClasses: Record<OrderStatus, string> = {
   pending: "bg-amber-50 text-amber-700 ring-amber-600/20",
@@ -53,10 +62,37 @@ export function formatMoney(value: MoneyValue | null | undefined) {
   return moneyFormatter.format(Number.isFinite(amount) ? amount : 0);
 }
 
+/**
+ * Locale-aware money formatter.
+ * Bangla locale renders as "১,২৩৪৳"; English locale renders as "BDT 1,234".
+ */
+export function formatMoneyLocale(
+  value: MoneyValue | null | undefined,
+  locale: string,
+) {
+  const amount =
+    typeof value === "string" ? Number.parseFloat(value) : Number(value ?? 0);
+  const safe = Number.isFinite(amount) ? amount : 0;
+  // For Bangla locale use bn-BD which natively uses ৳ and Bengali numerals.
+  const intlLocale = locale === "bn" ? "bn-BD" : "en-BD";
+  return makeMoneyFormatter(intlLocale).format(safe);
+}
+
 export function formatDate(value: string | null | undefined) {
   if (!value) return "-";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "-" : dateFormatter.format(date);
+}
+
+/**
+ * Locale-aware date formatter.
+ */
+export function formatDateLocale(value: string | null | undefined, locale: string) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  const intlLocale = locale === "bn" ? "bn-BD" : "en-BD";
+  return makeDateFormatter(intlLocale).format(date);
 }
 
 export function formatUnknown(value: unknown): string {
@@ -97,11 +133,13 @@ export function SegmentBadge({ segment, label }: { segment: CustomerSegment; lab
 
 export function JsonSummary({
   value,
+  emptyLabel = "No address saved.",
 }: {
   value: Record<string, unknown> | null;
+  emptyLabel?: string;
 }) {
   if (!value || Object.keys(value).length === 0) {
-    return <p className="text-sm text-muted-foreground">No address saved.</p>;
+    return <p className="text-sm text-muted-foreground">{emptyLabel}</p>;
   }
 
   return (

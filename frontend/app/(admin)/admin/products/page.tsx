@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Archive, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Table,
@@ -26,6 +26,7 @@ import { Product } from "@/lib/types";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { ImportDialog } from "@/components/admin/products/ImportDialog";
+import { formatCurrency, formatNumber, localizedProductName } from "@/lib/locale-utils";
 
 type ProductSortKey = "name" | "sku" | "price" | "stock" | "status";
 
@@ -43,6 +44,7 @@ function getProductSortValue(product: Product, key: ProductSortKey): SortValue {
 function ProductsPageContent() {
   const t = useTranslations("adminProducts");
   const tCommon = useTranslations("common");
+  const locale = useLocale();
   const searchParams = useSearchParams();
   const highlightId = searchParams.get("highlight");
 
@@ -169,6 +171,7 @@ function ProductsPageContent() {
             ) : (
               sortedProducts.map((product) => {
                 const isHighlighted = activeHighlight === product.id;
+                const displayName = localizedProductName(product, locale) || product.name;
                 return (
                   <TableRow
                     key={product.id}
@@ -180,13 +183,13 @@ function ProductsPageContent() {
                     }
                   >
                     <TableCell className="font-medium">
-                      <Link href={`/admin/products/${product.id}`} className="hover:underline">
-                        {product.name}
+                      <Link href={`/admin/products/${product.id}`} className="break-words hover:underline">
+                        {displayName}
                       </Link>
                     </TableCell>
                     <TableCell>{product.sku || "-"}</TableCell>
-                    <TableCell>৳ {product.price}</TableCell>
-                    <TableCell>{product.stock_qty}</TableCell>
+                    <TableCell>{formatCurrency(product.price, locale)}</TableCell>
+                    <TableCell>{formatNumber(product.stock_qty, locale)}</TableCell>
                     <TableCell>
                       {product.is_active ? (
                         <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset bg-green-50 text-green-700 ring-green-600/20">{t("statusActive")}</span>

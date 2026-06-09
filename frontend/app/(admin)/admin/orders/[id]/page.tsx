@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
+import { useTranslations, useLocale } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -20,14 +21,15 @@ import {
   type SortValue,
 } from "@/components/admin/sortable-table";
 import {
-  formatDate,
-  formatMoney,
+  formatDateLocale,
+  formatMoneyLocale,
   formatUnknown,
   JsonSummary,
   OrderStatusBadge,
   PaymentStatusBadge,
   SegmentBadge,
 } from "@/components/admin/store-format";
+import { translateOrderStatus, translatePaymentStatus, translateCustomerSegment } from "@/lib/i18n-labels";
 import { getOrder, updateOrderStatus, updatePaymentStatus } from "@/lib/api/orders";
 import type { Order, OrderItem, OrderStatus, PaymentStatus } from "@/lib/types";
 import { toast } from "sonner";
@@ -72,6 +74,10 @@ function getLineItemSortValue(item: OrderItem, key: LineItemSortKey): SortValue 
 }
 
 export default function AdminOrderDetailPage() {
+  const t = useTranslations("adminOrders");
+  const tLabels = useTranslations("labels");
+  const locale = useLocale();
+
   const params = useParams();
   const orderId = getRouteId(params.id);
   const [order, setOrder] = useState<Order | null>(null);
@@ -108,7 +114,7 @@ export default function AdminOrderDetailPage() {
         }
       } catch (err: unknown) {
         if (active) {
-          setError(err instanceof Error ? err.message : "Failed to load order");
+          setError(err instanceof Error ? err.message : t("loadOrderFailed"));
         }
       } finally {
         if (active) setLoading(false);
@@ -129,9 +135,9 @@ export default function AdminOrderDetailPage() {
       setOrder(updated);
       setSelectedStatus(updated.status);
       setSelectedPaymentStatus(updated.payment_status);
-      toast.success("Order status updated");
+      toast.success(t("orderStatusUpdated"));
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to update status");
+      toast.error(err instanceof Error ? err.message : t("orderStatusFailed"));
     } finally {
       setUpdating(false);
     }
@@ -145,9 +151,9 @@ export default function AdminOrderDetailPage() {
       setOrder(updated);
       setSelectedStatus(updated.status);
       setSelectedPaymentStatus(updated.payment_status);
-      toast.success("Payment status updated");
+      toast.success(t("paymentStatusUpdated"));
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to update payment status");
+      toast.error(err instanceof Error ? err.message : t("paymentStatusFailed"));
     } finally {
       setUpdatingPayment(false);
     }
@@ -157,7 +163,7 @@ export default function AdminOrderDetailPage() {
     return (
       <div className="flex items-center justify-center py-12 text-muted-foreground gap-2">
         <Loader2 className="h-5 w-5 animate-spin" />
-        <span className="text-sm">Loading order...</span>
+        <span className="text-sm">{t("loadingOrder")}</span>
       </div>
     );
   }
@@ -169,10 +175,10 @@ export default function AdminOrderDetailPage() {
           href="/admin/orders"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Orders
+          <ArrowLeft className="h-3.5 w-3.5" /> {t("backToOrders")}
         </Link>
         <div className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {error || "Order not found."}
+          {error || t("orderNotFound")}
         </div>
       </div>
     );
@@ -186,7 +192,7 @@ export default function AdminOrderDetailPage() {
             href="/admin/orders"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Orders
+            <ArrowLeft className="h-3.5 w-3.5" /> {t("backToOrders")}
           </Link>
           <div className="space-y-1">
             <h1 className="text-2xl font-bold tracking-tight">
@@ -207,7 +213,7 @@ export default function AdminOrderDetailPage() {
           >
             {orderStatuses.map((s) => (
               <option key={s} value={s}>
-                {s.replace("_", " ")}
+                {translateOrderStatus(tLabels, s)}
               </option>
             ))}
           </select>
@@ -216,7 +222,7 @@ export default function AdminOrderDetailPage() {
             disabled={updating || selectedStatus === order.status}
             size="sm"
           >
-            {updating ? "Updating..." : "Update status"}
+            {updating ? t("updating") : t("updateStatus")}
           </Button>
           <div className="h-4 w-px bg-border mx-1" />
           <select
@@ -226,7 +232,7 @@ export default function AdminOrderDetailPage() {
           >
             {paymentStatuses.map((s) => (
               <option key={s} value={s}>
-                {s.charAt(0).toUpperCase() + s.slice(1)}
+                {translatePaymentStatus(tLabels, s)}
               </option>
             ))}
           </select>
@@ -236,7 +242,7 @@ export default function AdminOrderDetailPage() {
             size="sm"
             variant="outline"
           >
-            {updatingPayment ? "Updating..." : "Update payment"}
+            {updatingPayment ? t("updating") : t("updatePayment")}
           </Button>
         </div>
       </div>
@@ -244,36 +250,36 @@ export default function AdminOrderDetailPage() {
       <div className="grid gap-4 lg:grid-cols-[1.4fr_0.8fr]">
         <div className="space-y-4">
           <section className="rounded-xl border border-border p-5 shadow-sm">
-            <h2 className="mb-3 text-base font-semibold">Line Items</h2>
+            <h2 className="mb-3 text-base font-semibold">{t("lineItems")}</h2>
             <Table>
               <TableHeader>
                 <TableRow>
                   <SortableTableHead
-                    label="Product"
+                    label={t("colProduct")}
                     sortKey="product"
                     sort={lineItemSort}
                     onSort={(key) => setLineItemSort((current) => nextSort(current, key))}
                   />
                   <SortableTableHead
-                    label="Qty"
+                    label={t("colQty")}
                     sortKey="quantity"
                     sort={lineItemSort}
                     onSort={(key) => setLineItemSort((current) => nextSort(current, key))}
                   />
                   <SortableTableHead
-                    label="Unit"
+                    label={t("colUnit")}
                     sortKey="unit"
                     sort={lineItemSort}
                     onSort={(key) => setLineItemSort((current) => nextSort(current, key))}
                   />
                   <SortableTableHead
-                    label="Discount"
+                    label={t("colDiscount")}
                     sortKey="discount"
                     sort={lineItemSort}
                     onSort={(key) => setLineItemSort((current) => nextSort(current, key))}
                   />
                   <SortableTableHead
-                    label="Total"
+                    label={t("colTotal")}
                     sortKey="total"
                     sort={lineItemSort}
                     onSort={(key) => setLineItemSort((current) => nextSort(current, key))}
@@ -289,10 +295,10 @@ export default function AdminOrderDetailPage() {
                       {item.product_name}
                     </TableCell>
                     <TableCell>{item.quantity}</TableCell>
-                    <TableCell>{formatMoney(item.unit_price)}</TableCell>
-                    <TableCell>{formatMoney(item.discount_amount)}</TableCell>
+                    <TableCell>{formatMoneyLocale(item.unit_price, locale)}</TableCell>
+                    <TableCell>{formatMoneyLocale(item.discount_amount, locale)}</TableCell>
                     <TableCell className="text-right">
-                      {formatMoney(item.total)}
+                      {formatMoneyLocale(item.total, locale)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -301,13 +307,13 @@ export default function AdminOrderDetailPage() {
           </section>
 
           <section className="rounded-xl border border-border p-5 shadow-sm">
-            <h2 className="mb-3 text-base font-semibold">Shipping Address</h2>
-            <JsonSummary value={order.shipping_address} />
+            <h2 className="mb-3 text-base font-semibold">{t("shippingAddress")}</h2>
+            <JsonSummary value={order.shipping_address} emptyLabel={t("noAddressSaved")} />
           </section>
 
           {order.notes && (
             <section className="rounded-xl border border-border p-5 shadow-sm">
-              <h2 className="mb-2 text-base font-semibold">Notes</h2>
+              <h2 className="mb-2 text-base font-semibold">{t("orderNotes")}</h2>
               <p className="whitespace-pre-wrap text-sm">{order.notes}</p>
             </section>
           )}
@@ -315,58 +321,58 @@ export default function AdminOrderDetailPage() {
 
         <div className="space-y-4">
           <section className="rounded-xl border border-border p-5 shadow-sm">
-            <h2 className="mb-3 text-base font-semibold">Customer</h2>
+            <h2 className="mb-3 text-base font-semibold">{t("customerSection")}</h2>
             {order.customer ? (
               <dl className="space-y-3">
-                <Field label="Name" value={formatUnknown(order.customer.name)} />
-                <Field label="Email" value={formatUnknown(order.customer.email)} />
-                <Field label="Phone" value={formatUnknown(order.customer.phone)} />
-                <Field label="Segment" value={<SegmentBadge segment={order.customer.segment} />} />
+                <Field label={t("colName")} value={formatUnknown(order.customer.name)} />
+                <Field label={t("colEmail")} value={formatUnknown(order.customer.email)} />
+                <Field label={t("colPhone")} value={formatUnknown(order.customer.phone)} />
+                <Field label={t("colSegment")} value={<SegmentBadge segment={order.customer.segment} label={translateCustomerSegment(tLabels, order.customer.segment)} />} />
                 <Field
-                  label="Lifetime Value"
-                  value={formatMoney(order.customer.lifetime_value)}
+                  label={t("colLifetimeValue")}
+                  value={formatMoneyLocale(order.customer.lifetime_value, locale)}
                 />
-                <Field label="Total Orders" value={order.customer.total_orders} />
+                <Field label={t("colTotalOrders")} value={order.customer.total_orders} />
               </dl>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Guest checkout with no saved customer profile.
+                {t("guestCheckout")}
               </p>
             )}
           </section>
 
           <section className="rounded-xl border border-border p-5 shadow-sm">
-            <h2 className="mb-3 text-base font-semibold">Totals</h2>
+            <h2 className="mb-3 text-base font-semibold">{t("totalsSection")}</h2>
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Subtotal</dt>
-                <dd>{formatMoney(order.subtotal)}</dd>
+                <dt className="text-muted-foreground">{t("subtotal")}</dt>
+                <dd>{formatMoneyLocale(order.subtotal, locale)}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Discount</dt>
-                <dd>{formatMoney(order.discount_amount)}</dd>
+                <dt className="text-muted-foreground">{t("discount")}</dt>
+                <dd>{formatMoneyLocale(order.discount_amount, locale)}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Tax</dt>
-                <dd>{formatMoney(order.tax_amount)}</dd>
+                <dt className="text-muted-foreground">{t("tax")}</dt>
+                <dd>{formatMoneyLocale(order.tax_amount, locale)}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Shipping</dt>
-                <dd>{formatMoney(order.shipping_amount)}</dd>
+                <dt className="text-muted-foreground">{t("shipping")}</dt>
+                <dd>{formatMoneyLocale(order.shipping_amount, locale)}</dd>
               </div>
               <div className="flex justify-between gap-4 border-t pt-2 text-base font-semibold">
-                <dt>Total</dt>
-                <dd>{formatMoney(order.total)}</dd>
+                <dt>{t("total")}</dt>
+                <dd>{formatMoneyLocale(order.total, locale)}</dd>
               </div>
             </dl>
           </section>
 
           <section className="rounded-xl border border-border p-5 shadow-sm">
-            <h2 className="mb-3 text-base font-semibold">Order Metadata</h2>
+            <h2 className="mb-3 text-base font-semibold">{t("orderMetadata")}</h2>
             <dl className="space-y-3">
-              <Field label="Payment Method" value={formatUnknown(order.payment_method)} />
-              <Field label="Created" value={formatDate(order.created_at)} />
-              <Field label="Updated" value={formatDate(order.updated_at)} />
+              <Field label={t("paymentMethod")} value={formatUnknown(order.payment_method)} />
+              <Field label={t("createdAt")} value={formatDateLocale(order.created_at, locale)} />
+              <Field label={t("updatedAt")} value={formatDateLocale(order.updated_at, locale)} />
             </dl>
           </section>
         </div>

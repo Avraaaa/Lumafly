@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, DollarSign, Megaphone, Package } from "lucide-react";
-import { formatMoney } from "@/components/admin/store-format";
+import Link from "next/link";
+import { ChevronDown, ChevronRight, DollarSign, ExternalLink, Megaphone, Package } from "lucide-react";
+import { useTranslations, useLocale } from "next-intl";
+import { formatMoneyLocale } from "@/components/admin/store-format";
 import { DIAGNOSIS_LABELS } from "@/lib/actionLocalize";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -132,6 +134,9 @@ const TIER_COLORS: Record<string, string> = {
 // ── Marketing Panel ───────────────────────────────────────────────────────────
 
 function MarketingPanel({ details }: { details: Record<string, unknown> }) {
+  const locale = useLocale();
+  const [affectedOpen, setAffectedOpen] = useState(false);
+
   const name        = str(details.name || details.campaign_name);
   const type        = str(details.type);
   const platform    = str(details.platform);
@@ -144,6 +149,12 @@ function MarketingPanel({ details }: { details: Record<string, unknown> }) {
   const discount    = details.discount ?? details.discount_pct;
   const steps       = Array.isArray(details.execution_steps) ? (details.execution_steps as unknown[]) : [];
   const products    = Array.isArray(details.recommended_products) ? (details.recommended_products as unknown[]) : [];
+  const affectedRaw = Array.isArray(details.affected_products) ? (details.affected_products as unknown[]) : [];
+  const affectedProducts = affectedRaw
+    .filter((p): p is { name: string; product_id?: string } =>
+      typeof p === "object" && p !== null && typeof (p as Record<string, unknown>).name === "string"
+    )
+    .map((p) => p as { name: string; product_id?: string });
   const platformKey = platform.toLowerCase().replace(/\s+/g, "_");
 
   return (
@@ -191,7 +202,7 @@ function MarketingPanel({ details }: { details: Record<string, unknown> }) {
           {budget != null && str(budget) !== "" && (
             <div className="min-w-0">
               <SectionLabel>Budget</SectionLabel>
-              <p className="mt-1 text-sm font-medium">{formatMoney(Number(budget))}</p>
+              <p className="mt-1 text-sm font-medium">{formatMoneyLocale(Number(budget), locale)}</p>
             </div>
           )}
           {(startDate || endDate) && (
@@ -223,8 +234,8 @@ function MarketingPanel({ details }: { details: Record<string, unknown> }) {
         </div>
       )}
 
-      {/* Recommended products */}
-      {products.length > 0 && (
+      {/* Recommended products (legacy string array) */}
+      {products.length > 0 && affectedProducts.length === 0 && (
         <div className="min-w-0">
           <SectionLabel>Recommended Products</SectionLabel>
           <div className="mt-1 flex flex-wrap gap-1.5">
@@ -238,6 +249,52 @@ function MarketingPanel({ details }: { details: Record<string, unknown> }) {
             ))}
           </div>
         </div>
+      )}
+
+      {/* Affected products — collapsible */}
+      {affectedProducts.length > 0 ? (
+        <div className="min-w-0 rounded-md border border-border">
+          <button
+            type="button"
+            onClick={() => setAffectedOpen((o) => !o)}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left"
+          >
+            {affectedOpen
+              ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            }
+            <Package className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <span className="text-xs font-medium">
+              {affectedProducts.length} affected product{affectedProducts.length !== 1 ? "s" : ""}
+            </span>
+          </button>
+          {affectedOpen && (
+            <div className="border-t border-border px-3 py-2">
+              <div className="flex flex-wrap gap-1.5">
+                {affectedProducts.map((p, i) => {
+                  const chip = (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-0.5 text-xs hover:bg-muted transition-colors">
+                      <Package className="h-3 w-3 shrink-0 text-muted-foreground" />
+                      {p.name}
+                      {p.product_id && <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" />}
+                    </span>
+                  );
+                  return p.product_id ? (
+                    <Link key={i} href={`/admin/products/${p.product_id}`} target="_blank">
+                      {chip}
+                    </Link>
+                  ) : (
+                    <span key={i}>{chip}</span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Applies to all products (no specific product scope).
+        </p>
       )}
 
       {/* Expected outcome */}
@@ -260,6 +317,9 @@ function PricingPanel({
   details: Record<string, unknown>;
   actionType: string;
 }) {
+  const t = useTranslations("adminPricing");
+  const locale = useLocale();
+
   const productName      = str(details.product_name);
   const currentPrice     = details.current_price;
   const recommendedPrice = details.recommended_price;
@@ -278,10 +338,10 @@ function PricingPanel({
 
   // Only include price cards that have values
   const priceCards: { label: string; value: string; highlight?: boolean }[] = [];
-  if (currentPrice != null)     priceCards.push({ label: "Current Price",       value: formatMoney(Number(currentPrice)) });
-  if (recommendedPrice != null) priceCards.push({ label: "Suggested Price",     value: formatMoney(Number(recommendedPrice)), highlight: true });
-  if (competitorAvg != null)    priceCards.push({ label: "Competitor Average",  value: formatMoney(Number(competitorAvg)) });
-  if (competitorPrice != null)  priceCards.push({ label: "Competitor Price",    value: formatMoney(Number(competitorPrice)) });
+  if (currentPrice != null)     priceCards.push({ label: t("labelCurrentPrice"),      value: formatMoneyLocale(Number(currentPrice), locale) });
+  if (recommendedPrice != null) priceCards.push({ label: t("labelSuggestedPrice"),    value: formatMoneyLocale(Number(recommendedPrice), locale), highlight: true });
+  if (competitorAvg != null)    priceCards.push({ label: t("labelCompetitorAverage"), value: formatMoneyLocale(Number(competitorAvg), locale) });
+  if (competitorPrice != null)  priceCards.push({ label: t("labelCompetitorPrice"),   value: formatMoneyLocale(Number(competitorPrice), locale) });
 
   return (
     <div className="min-w-0 space-y-4">
@@ -331,17 +391,17 @@ function PricingPanel({
         <div className="grid grid-cols-2 gap-2">
           {revDelta != null && (
             <div className="min-w-0 rounded-md border border-blue-100 bg-blue-50 px-3 py-2">
-              <SectionLabel>Revenue Impact</SectionLabel>
+              <SectionLabel>{t("labelRevenueImpact")}</SectionLabel>
               <p className="mt-1 text-sm font-semibold text-blue-800">
-                {formatMoney(Number(revDelta))}
+                {formatMoneyLocale(Number(revDelta), locale)}
               </p>
             </div>
           )}
           {profDelta != null && (
             <div className="min-w-0 rounded-md border border-green-100 bg-green-50 px-3 py-2">
-              <SectionLabel>Profit Impact</SectionLabel>
+              <SectionLabel>{t("labelProfitImpact")}</SectionLabel>
               <p className="mt-1 text-sm font-semibold text-green-800">
-                {formatMoney(Number(profDelta))}
+                {formatMoneyLocale(Number(profDelta), locale)}
               </p>
             </div>
           )}

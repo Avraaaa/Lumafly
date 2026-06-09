@@ -19,8 +19,10 @@ from backend.services.inventory.service import (
     get_low_stock_products,
     get_stock_status,
 )
+from backend.services.notifications.service import NotificationService
 
 router = APIRouter(tags=["inventory"])
+notification_service = NotificationService()
 
 
 class StockAdjustRequest(BaseModel):
@@ -108,6 +110,30 @@ async def trigger_generate_suggestions(
     if not user.shop_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
     result = await generate_reorder_suggestions(db, user.shop_id, user.id)
+    if result.get("created", 0) > 0:
+        await notification_service.create_event(
+            db,
+            shop_id=user.shop_id,
+            event_type="inventory_suggestion_ready",
+            payload={"summary": result["message"], "created": result["created"]},
+            source="inventory.generate_suggestions",
+        )
+    low_stock_items = await get_low_stock_products(db, user.shop_id)
+    if low_stock_items:
+        first = low_stock_items[0]
+        event_type = "out_of_stock" if first.get("is_out_of_stock") else "low_stock"
+        await notification_service.create_event(
+            db,
+            shop_id=user.shop_id,
+            event_type=event_type,
+            payload={
+                "product_id": first["id"],
+                "product_name": first["name"],
+                "stock_qty": first["stock_qty"],
+                "low_stock_count": len(low_stock_items),
+            },
+            source="inventory.low_stock",
+        )
     return result
 
 

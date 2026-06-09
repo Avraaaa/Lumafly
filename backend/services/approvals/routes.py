@@ -10,8 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.deps import get_db, require_role
 from backend.models.recommendation import ApprovalQueue
 from backend.models.shop import User
+from backend.services.notifications.service import NotificationService
 
 router = APIRouter(tags=["approvals"])
+notification_service = NotificationService()
 
 
 class CreateApprovalRequest(BaseModel):
@@ -99,6 +101,18 @@ async def create_approval(
     )
     db.add(item)
     await db.flush()
+    await notification_service.create_event(
+        db,
+        shop_id=user.shop_id,
+        event_type="approval_pending",
+        payload={
+            "module": item.module,
+            "summary": item.summary,
+            "approval_id": str(item.id),
+            "priority": item.priority,
+        },
+        source="approval_queue",
+    )
     return _serialize(item)
 
 

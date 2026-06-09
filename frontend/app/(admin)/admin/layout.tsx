@@ -55,6 +55,7 @@ export default async function AdminLayout({
           <NavLink href="/admin/assistant">{t("nav.assistant")}</NavLink>
           <NavLink href="/admin/conversations">{t("nav.conversations")}</NavLink>
           <NavLink href="/admin/approvals">{t("nav.approvals")}</NavLink>
+          <NavLink href="/admin/notifications">{t("nav.notifications")}</NavLink>
           <NavLink href="/admin/analytics">{t("nav.analytics")}</NavLink>
           <NavLink href="/admin/scraping">{t("nav.scraping")}</NavLink>
         </nav>

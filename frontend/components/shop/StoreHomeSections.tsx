@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { ArrowRight, Headphones, RefreshCw, ShieldCheck, Truck } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, getLocale } from "next-intl/server";
 import { StoreNewsletter } from "@/components/shop/StoreNewsletter";
 import { StoreProductCard } from "@/components/shop/StoreProductCard";
 import type { CatalogCategory, CatalogProduct } from "@/app/(public)/catalog-data";
 import { catalogHref } from "@/app/(public)/catalog-data";
+import { localizedText } from "@/lib/locale-utils";
 
 const CATEGORY_IMAGES = [
   "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=900",
@@ -21,7 +22,12 @@ type DisplayCategory = {
   image: string;
 };
 
-function getDisplayCategories(categories: CatalogCategory[], activeProducts: string, discover: string): DisplayCategory[] {
+function getDisplayCategories(
+  categories: CatalogCategory[],
+  activeProducts: string,
+  discover: string,
+  locale: string,
+): DisplayCategory[] {
   const FALLBACK_CATEGORIES = [
     { id: "fashion", name: "Fashion", description: "Premium Apparel" },
     { id: "electronics", name: "Electronics", description: "Shop Tech" },
@@ -33,7 +39,7 @@ function getDisplayCategories(categories: CatalogCategory[], activeProducts: str
     categories.length > 0
       ? categories.slice(0, 4).map((category) => ({
           id: category.id,
-          name: category.name,
+          name: localizedText(category.name, category.name_bn, locale) ?? category.name,
           description:
             category.active_product_count > 0
               ? `${category.active_product_count} ${activeProducts}`
@@ -151,7 +157,8 @@ export async function StoreCategoryGrid({
   categories: CatalogCategory[];
 }) {
   const t = await getTranslations("home");
-  const [first, second, third, fourth] = getDisplayCategories(categories, t("activeProducts"), t("discover"));
+  const locale = await getLocale();
+  const [first, second, third, fourth] = getDisplayCategories(categories, t("activeProducts"), t("discover"), locale);
 
   if (!first || !second || !third || !fourth) return null;
 

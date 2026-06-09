@@ -600,49 +600,58 @@ Make the finance tab more useful than static revenue tables.
 
 ---
 
-## Week 24: Email and WhatsApp Notifications
+## Week 24: Zero-Cost Notifications
 
 ### Goal
 
-Push important business alerts outside the dashboard.
+Send important business alerts through free channels only: dashboard/WebSocket, Browser Push, optional free SMTP config, and manual WhatsApp `wa.me` links.
 
 ### Notification provider design
 
 ```txt
 NotificationService
   -> WebSocketProvider
-  -> EmailProvider
-  -> WhatsAppProvider
+  -> BrowserPushProvider
+  -> FreeSmtpEmailProvider
+  -> WhatsAppManualLinkProvider
 ```
 
 ### Events to notify
 
-- [ ] Low stock
-- [ ] Out of stock
-- [ ] Expiry alert
-- [ ] Campaign started
+- [x] Low stock
+- [x] Out of stock
+- [x] Expiry alert
 - [ ] Campaign underperforming
-- [ ] Pricing suggestion ready
-- [ ] Inventory suggestion ready
-- [ ] Approval pending
-- [ ] Order paid
-- [ ] Customer escalation
-- [ ] Daily business summary
+- [x] Pricing suggestion ready
+- [x] Inventory suggestion ready
+- [x] Approval pending
+- [x] Order paid
+- [x] Customer escalation
+- [x] Daily business summary
 
 ### Implementation tasks
 
-- [ ] Add notification templates.
-- [ ] Add user notification preferences.
-- [ ] Add email provider first.
-- [ ] Add WhatsApp provider abstraction after email.
-- [ ] Store delivery status and failure reason.
-- [ ] Keep WebSocket notifications for in-dashboard real time alerts.
+- [x] Add SQLAlchemy models and Alembic migration for notification contacts, preferences, templates, events, deliveries, and browser push subscriptions.
+- [x] Add English notification templates with locale field ready for Bangla.
+- [x] Add user notification contacts and event/channel preferences.
+- [x] Add Browser Push provider using VAPID config and skip logging when missing.
+- [x] Add optional free SMTP provider and skip logging when SMTP is not configured.
+- [x] Add manual WhatsApp provider that only generates `wa.me` links and never sends automatically.
+- [x] Store delivery status, failure reason, manual URL, provider, and timestamps.
+- [x] Keep WebSocket notifications for in-dashboard real time alerts.
+- [x] Add notification API endpoints for contacts, preferences, events, deliveries, VAPID public key, push subscribe/unsubscribe, test notification, and daily summary.
+- [x] Add admin Notifications Settings page with contacts, browser push/test actions, event/channel matrix, recent deliveries, and WhatsApp action links.
+- [x] Integrate event creation for low stock, inventory suggestions, approval pending, customer escalation, and daily business summary.
+- [x] Add focused backend tests for service/provider behavior.
 
 ### Acceptance criteria
 
-- Owner can receive important alerts by email.
-- WhatsApp can be added without rewriting all notification logic.
-- Notification preferences prevent spam.
+- [x] Owner can receive dashboard/WebSocket alerts.
+- [x] Browser Push can be enabled when free VAPID config and the `pywebpush` package exist.
+- [x] Optional SMTP email is skipped with a logged reason when SMTP is not configured.
+- [x] WhatsApp requires manual owner action through a saved `wa.me` URL.
+- [x] Notification preferences, opt-outs, and quiet hours prevent spam.
+- [x] Backend pytest execution verified for Week 24 notification tests in a project-local Python 3.12 test environment.
 
 ---
 
@@ -654,21 +663,28 @@ Make Bangla work consistently across admin and public pages.
 
 ### Implementation tasks
 
-- [ ] Audit all pages for hardcoded English labels.
-- [ ] Add missing translation keys for products, inventory, pricing, finance, marketing, customers, conversations, approvals, notifications, and roles.
-- [ ] Translate status labels such as critical, overpriced, underpriced, low stock, expiring, pending, approved, rejected, scheduled.
-- [ ] Add proper Bangla font fallback.
-- [ ] Localize currency as BDT.
-- [ ] Localize date and number formatting.
-- [ ] Use `name_bn`, `description_bn`, and category Bangla fields where available.
-- [ ] Keep fallback to English when Bangla field is missing.
-- [ ] Fix layout overflow caused by Bangla text length.
+- [x] Audit all pages for hardcoded English labels.
+- [x] Add missing translation keys for products, inventory, pricing, finance, marketing, customers, conversations, approvals, notifications, and roles.
+- [x] Translate status labels such as critical, overpriced, underpriced, low stock, expiring, pending, approved, rejected, scheduled.
+- [x] Add proper Bangla font fallback.
+- [x] Localize currency as BDT.
+- [x] Localize date and number formatting.
+- [x] Use `name_bn`, `description_bn`, and category Bangla fields where available.
+- [x] Keep fallback to English when Bangla field is missing.
+- [x] Fix layout overflow caused by Bangla text length.
 
 ### Acceptance criteria
 
 - Changing language affects all major admin and storefront pages.
 - Product/category/status labels render correctly in Bangla.
 - Bangla text does not break cards, tables, or approval details.
+
+### Completed implementation notes
+
+- Added shared locale helpers for localized product/category text, safe Bangla fallback, BDT currency, dates, numbers, and notification/role labels.
+- Updated public catalog, product cards/detail, admin product list/detail/edit, and notification settings to use locale-aware labels and formatting.
+- Passed `category_name_bn` through the public catalog API so storefront products can render Bangla category names.
+- Verified with `npx tsc --noEmit`, targeted ESLint for changed files, and `npm run build`. Full `npm run lint` is still blocked by pre-existing unrelated lint errors in analytics, marketing, and scraping pages.
 
 ---
 

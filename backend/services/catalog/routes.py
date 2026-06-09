@@ -35,6 +35,7 @@ class PublicProductSummary(BaseModel):
     id: UUID
     category_id: UUID | None = None
     category_name: str | None = None
+    category_name_bn: str | None = None
     category_slug: str | None = None
     category_parent_id: UUID | None = None
     name: str
@@ -112,6 +113,7 @@ def public_product_payload(product: Product) -> PublicProductSummary:
         id=product.id,
         category_id=product.category_id,
         category_name=category.name if category else product.category,
+        category_name_bn=category.name_bn if category else None,
         category_slug=category.slug if category else None,
         category_parent_id=category.parent_id if category else None,
         name=product.name,

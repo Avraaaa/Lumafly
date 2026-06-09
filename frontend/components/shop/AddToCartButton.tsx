@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/components/shop/CartProvider";
 import type { CartItem } from "@/lib/types";
+import { useTranslations } from "next-intl";
 
 type AddToCartButtonProps = {
   item: CartItem;
@@ -27,6 +28,7 @@ export function AddToCartButton({
   children,
 }: AddToCartButtonProps) {
   const { addItem } = useCart();
+  const t = useTranslations("product");
   const outOfStock = disabled || item.stock_qty === 0;
 
   return (
@@ -45,7 +47,7 @@ export function AddToCartButton({
       {children || (
         <>
           <ShoppingCart className="h-4 w-4" />
-          {outOfStock ? "Out of stock" : "Add to cart"}
+          {outOfStock ? t("outOfStock") : t("addToCart")}
         </>
       )}
     </Button>

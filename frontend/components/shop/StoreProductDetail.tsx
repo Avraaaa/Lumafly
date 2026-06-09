@@ -8,7 +8,13 @@ import { useTranslations, useLocale } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/components/shop/CartProvider";
 import { initCampaignAttribution } from "@/lib/campaign-attribution";
-import { localizedText } from "@/lib/locale-utils";
+import {
+  formatDate,
+  formatNumber,
+  localizedCategoryName,
+  localizedProductDescription,
+  localizedProductName,
+} from "@/lib/locale-utils";
 import type { CatalogProduct } from "@/app/(public)/catalog-data";
 import { formatPrice, getPublicImageUrl } from "@/app/(public)/catalog-data";
 
@@ -69,13 +75,14 @@ export function StoreProductDetail({
     : product.previous_price
     ? Math.round((1 - product.price / product.previous_price) * 100)
     : null;
-  const displayName = localizedText(product.name, product.name_bn, locale) ?? product.name;
+  const displayName = localizedProductName(product, locale) || product.name;
+  const categoryName = localizedCategoryName(product, locale);
   const rating = product.rating ?? 0;
   const selectedImage = images[activeImage];
 
   // Locale-aware description: show Bangla when available and locale=bn
   const description =
-    localizedText(product.description, product.description_bn, locale) ??
+    localizedProductDescription(product, locale) ??
     t("detailsComingSoon");
 
   useEffect(() => {
@@ -160,9 +167,9 @@ export function StoreProductDetail({
 
       <div className="flex flex-col gap-6">
         <div className="flex items-center gap-2">
-          {product.category_name && (
+          {categoryName && (
             <span className="text-xs font-semibold uppercase tracking-widest text-accent">
-              {product.category_name}
+              {categoryName}
             </span>
           )}
         {product.previous_price && <StoreBadge>{t("limitedOffer")}</StoreBadge>}
@@ -187,9 +194,13 @@ export function StoreProductDetail({
               />
             ))}
           </div>
-          <span className="text-sm font-semibold text-content">{rating ? rating.toFixed(1) : t("newArrival")}</span>
+          <span className="text-sm font-semibold text-content">
+            {rating ? formatNumber(rating.toFixed(1), locale) : t("newArrival")}
+          </span>
           {product.review_count > 0 && (
-            <span className="text-sm text-content-muted">({product.review_count})</span>
+            <span className="text-sm text-content-muted">
+              ({formatNumber(product.review_count, locale)})
+            </span>
           )}
           <span
             className={cn(
@@ -197,17 +208,19 @@ export function StoreProductDetail({
               inStock ? "text-green-600" : "text-red-500",
             )}
           >
-            {inStock ? `${product.stock_qty} ${t("inStock")}` : t("outOfStock")}
+            {inStock
+              ? t("stockCount", { count: formatNumber(product.stock_qty, locale) })
+              : t("outOfStock")}
           </span>
         </div>
 
         <div className="flex items-baseline gap-3">
           <span className="font-heading text-3xl font-bold text-content">
-            {formatPrice(product.price)}
+            {formatPrice(product.price, locale)}
           </span>
           {product.previous_price && (
             <span className="text-lg text-content-muted line-through">
-              {formatPrice(product.previous_price)}
+              {formatPrice(product.previous_price, locale)}
             </span>
           )}
         </div>
@@ -222,7 +235,7 @@ export function StoreProductDetail({
               -
             </button>
             <span className="w-10 text-center text-sm font-semibold text-content">
-              {quantity}
+              {formatNumber(quantity, locale)}
             </span>
             <button
               type="button"
@@ -296,7 +309,7 @@ export function StoreProductDetail({
               )}
             >
               {tab === "reviews"
-                ? `${t("tabs.reviews")} (0)`
+                ? `${t("tabs.reviews")} (${formatNumber(product.review_count, locale)})`
                 : tab === "description"
                 ? t("tabs.description")
                 : t("tabs.specs")}
@@ -331,14 +344,16 @@ export function StoreProductDetail({
 
         {activeTab === "specs" && (
           <div className="grid max-w-2xl gap-2 text-sm text-content-muted sm:grid-cols-2">
-            <p>{t("unit")}: {product.unit || "Standard unit"}</p>
-            <p>{t("category")}: {product.category_name || "Uncategorized"}</p>
-            {product.brand && <p>Brand: {product.brand}</p>}
-            {product.color && <p>Color: {product.color}</p>}
-            {product.materials && <p>Materials: {product.materials}</p>}
-            {product.expiry_date && <p>Expiry: {new Date(product.expiry_date).toLocaleDateString()}</p>}
-            <p>Sold: {product.sold_count}</p>
-            <p>Reviews: {product.review_count}</p>
+            <p>{t("unit")}: {product.unit || t("standardUnit")}</p>
+            <p>{t("category")}: {categoryName || t("uncategorized")}</p>
+            {product.brand && <p>{t("specBrand")}: {product.brand}</p>}
+            {product.color && <p>{t("specColor")}: {product.color}</p>}
+            {product.materials && <p>{t("specMaterials")}: {product.materials}</p>}
+            {product.expiry_date && (
+              <p>{t("specExpiry")}: {formatDate(product.expiry_date, locale)}</p>
+            )}
+            <p>{t("specSold")}: {formatNumber(product.sold_count, locale)}</p>
+            <p>{t("specReviews")}: {formatNumber(product.review_count, locale)}</p>
           </div>
         )}
 
@@ -346,7 +361,10 @@ export function StoreProductDetail({
           <div className="max-w-2xl">
             <p className="text-sm text-content-muted">
               {product.review_count > 0
-                ? `${product.review_count} reviews, average rating ${rating.toFixed(1)}`
+                ? t("reviewSummary", {
+                    count: formatNumber(product.review_count, locale),
+                    rating: formatNumber(rating.toFixed(1), locale),
+                  })
                 : t("noReviews")}
             </p>
           </div>

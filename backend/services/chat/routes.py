@@ -18,8 +18,10 @@ from backend.services.chat.conversation_intel import (
     extract_chat_features,
     extract_keywords,
 )
+from backend.services.notifications.service import NotificationService
 
 router = APIRouter(tags=["chat"])
+notification_service = NotificationService()
 
 
 class StartChatRequest(BaseModel):
@@ -315,6 +317,16 @@ async def escalate_conversation(
     if conversation.session_id != session_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid session")
     conversation.status = "escalated"
+    await notification_service.create_event(
+        db,
+        shop_id=conversation.shop_id,
+        event_type="customer_escalation",
+        payload={
+            "conversation_id": str(conversation.id),
+            "category": conversation.category or "uncategorized",
+        },
+        source="chat.escalate",
+    )
     return {"status": "escalated", "conversation_id": str(conversation_id)}
 
 
