@@ -151,7 +151,13 @@ export function AdminTableShell({
   children: ReactNode;
   className?: string;
 }) {
-  return <div className={cn("admin-table-shell", className)}>{children}</div>;
+  return (
+    <div
+      className={cn("rounded-[4px] overflow-hidden border border-[#D8DEE6] bg-white", className)}
+    >
+      {children}
+    </div>
+  );
 }
 
 // ─── Rich KPI Card System ──────────────────────────────────────────────────────

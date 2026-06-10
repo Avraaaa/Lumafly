@@ -116,11 +116,11 @@ function OpsWidget({ label, value, sub, icon, loading, href, palette, statusBadg
         borderLeft: `3px solid ${palette.rail}`,
         borderRadius: "4px",
       }}
-      className="px-4 py-3 flex items-center justify-between gap-3 transition-colors hover:brightness-[0.98] group"
+      className="px-4 py-4 flex items-center justify-between gap-3 transition-colors hover:brightness-[0.98] group"
     >
-      <div className="flex items-center gap-3 min-w-0 flex-1">
+      <div className="flex items-center gap-3.5 min-w-0 flex-1">
         <span
-          className="shrink-0 flex items-center justify-center w-8 h-8 rounded-[3px]"
+          className="shrink-0 flex items-center justify-center w-10 h-10 rounded-[3px]"
           style={{ background: palette.iconBg, color: palette.iconColor }}
         >
           {icon}
@@ -128,14 +128,14 @@ function OpsWidget({ label, value, sub, icon, loading, href, palette, statusBadg
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span
-              className="text-[10px] font-semibold uppercase tracking-wider"
+              className="text-xs font-semibold uppercase tracking-wider"
               style={{ color: "#7A7060" }}
             >
               {label}
             </span>
             {statusBadge && (
               <span
-                className="text-[10px] font-medium px-1.5 py-0.5 rounded-[3px]"
+                className="text-[11px] font-medium px-1.5 py-0.5 rounded-[3px]"
                 style={{ background: statusBadge.bg, color: statusBadge.text }}
               >
                 {statusBadge.label}
@@ -143,11 +143,11 @@ function OpsWidget({ label, value, sub, icon, loading, href, palette, statusBadg
             )}
           </div>
           {!loading && chips && chips.length > 0 && (
-            <div className="flex flex-wrap gap-1 mt-0.5">
+            <div className="flex flex-wrap gap-1 mt-1">
               {chips.map((c) => (
                 <span
                   key={c}
-                  className="text-[10px] px-1.5 py-0.5 rounded-[3px]"
+                  className="text-[11px] px-1.5 py-0.5 rounded-[3px]"
                   style={{ background: "rgba(231,225,216,0.60)", color: "#524A3E" }}
                 >
                   {c}
@@ -156,15 +156,15 @@ function OpsWidget({ label, value, sub, icon, loading, href, palette, statusBadg
             </div>
           )}
           {!loading && sub && !chips?.length && (
-            <span className="text-xs" style={{ color: "#9A9080" }}>{sub}</span>
+            <span className="text-sm" style={{ color: "#9A9080" }}>{sub}</span>
           )}
         </div>
       </div>
       <div className="shrink-0 flex items-center gap-2">
         {loading ? (
-          <Loader2 className="h-4 w-4 animate-spin" style={{ color: "#9A9080" }} />
+          <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#9A9080" }} />
         ) : (
-          <span className="text-xl font-bold tabular-nums" style={{ color: palette.valueColor }}>
+          <span className="text-2xl font-bold tabular-nums" style={{ color: palette.valueColor }}>
             {value}
           </span>
         )}

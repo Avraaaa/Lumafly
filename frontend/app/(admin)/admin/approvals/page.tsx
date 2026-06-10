@@ -71,6 +71,16 @@ const PRIORITY_COLORS: Record<string, string> = {
   low: "bg-gray-50 text-gray-600 ring-gray-500/10",
 };
 
+const MODULE_COLORS: Record<string, string> = {
+  pricing: "bg-orange-50 text-[#954a00] ring-orange-600/20",
+  marketing: "bg-purple-50 text-purple-700 ring-purple-600/20",
+  inventory: "bg-blue-50 text-blue-700 ring-blue-600/20",
+  finance: "bg-green-50 text-green-700 ring-green-600/20",
+  orders: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
+  customers: "bg-slate-50 text-slate-700 ring-slate-600/20",
+  general: "bg-gray-50 text-gray-700 ring-gray-500/10",
+};
+
 const PRIORITY_RANK: Record<string, number> = {
   low: 1,
   normal: 2,
@@ -96,6 +106,18 @@ function PriorityBadge({ priority, label }: { priority: string; label: string })
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
         PRIORITY_COLORS[priority] ?? PRIORITY_COLORS.normal
+      }`}
+    >
+      {label}
+    </span>
+  );
+}
+
+function ModuleBadge({ module, label }: { module: string; label: string }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
+        MODULE_COLORS[module] ?? MODULE_COLORS.general
       }`}
     >
       {label}
@@ -426,11 +448,13 @@ export default function ApprovalsPage() {
                         <p className="font-medium text-sm truncate">{localizedSummary}</p>
                         <p className="text-xs text-muted-foreground">{localizeActionType(item.action_type, actionLocale)}</p>
                       </TableCell>
-                      <TableCell className="text-sm">{localizeModule(item.module, actionLocale)}</TableCell>
+                      <TableCell>
+                        <ModuleBadge module={item.module} label={localizeModule(item.module, actionLocale)} />
+                      </TableCell>
                       <TableCell>
                         <PriorityBadge priority={item.priority} label={localizePriority(item.priority, actionLocale)} />
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell className="text-sm font-medium tabular-nums text-[#172033]">
                         {new Date(item.created_at).toLocaleDateString()}
                       </TableCell>
                       {statusFilter !== "pending" && (

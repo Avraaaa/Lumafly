@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
-import { Bot, User, ShieldCheck, Loader2, ChevronLeft, Tag, CheckCircle } from "lucide-react";
+import { Bot, User, ShieldCheck, Loader2, ChevronLeft, Tag, CheckCircle, Eye } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { AdminTabs } from "@/components/admin/admin-ui";
 import { Button } from "@/components/ui/button";
@@ -434,11 +434,13 @@ export default function ConversationsPage() {
                   <TableCell className="text-right">
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="icon"
                       onClick={() => openConversation(c.id)}
                       disabled={detailLoading}
+                      aria-label={t("btnView")}
+                      title={t("btnView")}
                     >
-                      {t("btnView")}
+                      <Eye className="h-4 w-4" />
                     </Button>
                   </TableCell>
                 </TableRow>

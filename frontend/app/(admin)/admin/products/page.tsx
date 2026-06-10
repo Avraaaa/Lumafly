@@ -118,7 +118,9 @@ function ProductsPageContent() {
   useEffect(() => {
     if (!activeHighlight || loading || sortedProducts.length === 0) return;
     const idx = sortedProducts.findIndex((p) => p.id === activeHighlight);
-    if (idx !== -1) setPage(Math.floor(idx / PAGE_SIZE) + 1);
+    if (idx !== -1) {
+      queueMicrotask(() => setPage(Math.floor(idx / PAGE_SIZE) + 1));
+    }
   }, [activeHighlight, loading, sortedProducts]);
 
   async function handleArchive(id: string) {
@@ -240,13 +242,17 @@ function ProductsPageContent() {
                     }
                   >
                     <TableCell className="font-medium">
-                      <Link href={`/admin/products/${product.id}`} className="break-words hover:underline">
+                      <Link href={`/admin/products/${product.id}`} className="break-words text-[#172033] hover:underline">
                         {displayName}
                       </Link>
                     </TableCell>
                     <TableCell>{product.sku || "-"}</TableCell>
                     <TableCell>{formatCurrency(product.price, locale)}</TableCell>
-                    <TableCell>{formatNumber(product.stock_qty, locale)}</TableCell>
+                    <TableCell>
+                      <span className={`font-semibold tabular-nums ${product.stock_qty <= 5 ? "text-red-600" : "text-[#172033]"}`}>
+                        {formatNumber(product.stock_qty, locale)}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       {product.is_active ? (
                         <span className="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset bg-green-50 text-green-700 ring-green-600/20">{t("statusActive")}</span>
@@ -256,7 +262,7 @@ function ProductsPageContent() {
                     </TableCell>
                     <TableCell className="text-right">
                       <Link href={`/admin/products/${product.id}/edit`} className={buttonVariants({ variant: "ghost", size: "icon" })}>
-                        <Pencil className="h-4 w-4" />
+                        <Pencil className="h-4 w-4 text-[#954a00]" />
                       </Link>
                       <Button variant="ghost" size="icon" onClick={() => handleArchive(product.id)} disabled={!product.is_active}>
                         <Archive className="h-4 w-4 text-orange-500" />

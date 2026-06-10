@@ -10,11 +10,11 @@ import {
   ExternalLink,
   Loader2,
   Package,
+  Pencil,
   Plus,
   Sparkles,
   Trash2,
   XCircle,
-  Copy,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -101,6 +101,20 @@ const STATUS_COLORS: Record<string, string> = {
   paused:    "bg-yellow-50 text-yellow-700 ring-yellow-600/20",
   completed: "bg-purple-50 text-purple-700 ring-purple-600/20",
   cancelled: "bg-red-50 text-red-600 ring-red-500/10",
+};
+
+const TYPE_COLORS: Record<string, string> = {
+  discount: "bg-orange-50 text-[#954a00] ring-orange-600/20",
+  bundle: "bg-blue-50 text-blue-700 ring-blue-600/20",
+  seasonal: "bg-purple-50 text-purple-700 ring-purple-600/20",
+  loyalty: "bg-green-50 text-green-700 ring-green-600/20",
+  flash_sale: "bg-red-50 text-red-700 ring-red-600/20",
+  facebook_ads: "bg-blue-50 text-blue-700 ring-blue-600/20",
+  whatsapp: "bg-green-50 text-green-700 ring-green-600/20",
+  sms: "bg-slate-50 text-slate-700 ring-slate-600/20",
+  google_ads: "bg-yellow-50 text-yellow-700 ring-yellow-600/20",
+  in_store: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
+  general: "bg-gray-50 text-gray-700 ring-gray-500/10",
 };
 
 const PRIORITY_COLORS: Record<string, string> = {
@@ -280,6 +294,14 @@ function StatusBadge({ status, label }: { status: string; label?: string }) {
   );
 }
 
+function TypeBadge({ type, label }: { type: string; label?: string }) {
+  return (
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${TYPE_COLORS[type] ?? TYPE_COLORS.general}`}>
+      {label ?? type.replace(/_/g, " ")}
+    </span>
+  );
+}
+
 function PriorityBadge({ priority, label }: { priority: string; label?: string }) {
   return (
     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${PRIORITY_COLORS[priority] ?? PRIORITY_COLORS.normal}`}>
@@ -357,9 +379,7 @@ function CampaignDetailView({ suggestion }: { suggestion: ApprovalItem }) {
       {/* Badges */}
       <div className="flex flex-wrap gap-1.5">
         {type && (
-          <span className="rounded px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground">
-            {type.replace(/_/g, " ")}
-          </span>
+          <TypeBadge type={type} />
         )}
         {platform && (
           <span className="rounded px-2 py-0.5 text-xs font-medium bg-primary/10 text-primary">
@@ -852,9 +872,7 @@ export default function MarketingPage() {
                         <p className="text-sm font-semibold">{s.summary}</p>
                         <PriorityBadge priority={s.priority} />
                         {Boolean(d.type) && (
-                          <span className="text-xs bg-muted rounded px-1.5 py-0.5">
-                            {translateCampaignType(tLabels, String(d.type))}
-                          </span>
+                          <TypeBadge type={String(d.type)} label={translateCampaignType(tLabels, String(d.type))} />
                         )}
                       </div>
                       {Boolean(d.platform) && (
@@ -995,9 +1013,11 @@ export default function MarketingPage() {
                         </Button>
                       </TableCell>
                       <TableCell className="max-w-xs">
-                        <p className="font-medium text-sm truncate">{c.name}</p>
+                        <p className="truncate text-sm font-medium text-[#172033]">{c.name}</p>
                       </TableCell>
-                      <TableCell className="text-sm">{translateCampaignType(tLabels, c.type)}</TableCell>
+                      <TableCell>
+                        <TypeBadge type={c.type} label={translateCampaignType(tLabels, c.type)} />
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <StatusBadge status={c.status} label={translateCampaignStatus(tLabels, c.status)} />
@@ -1027,10 +1047,10 @@ export default function MarketingPage() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell className="text-sm font-medium tabular-nums text-[#172033]">
                         {c.budget ? formatMoney(c.budget) : "—"}
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell className="text-sm font-medium tabular-nums text-[#172033]">
                         {c.starts_at ? new Date(c.starts_at).toLocaleDateString() : "—"}
                       </TableCell>
                       <TableCell className="text-right">
@@ -1055,19 +1075,21 @@ export default function MarketingPage() {
                           )}
                           <Button
                             variant="ghost"
-                            size="sm"
-                            className="text-xs"
+                            size="icon"
                             onClick={() => openEdit(c)}
+                            title={tCommon("edit")}
                           >
-                            {tCommon("edit")}
+                            <Pencil className="h-4 w-4 text-[#954a00]" />
                           </Button>
                           <Button
                             variant="ghost"
-                            size="sm"
-                            className="text-xs"
+                            size="icon"
                             onClick={() => handleGenerateCopy(c)}
+                            title={t("copyDialog")}
                           >
-                            {t("copyDialog")}
+                            <span className="material-symbols-outlined text-[18px] text-[#172033]" aria-hidden="true">
+                              content_copy
+                            </span>
                           </Button>
                           {c.status === "draft" && (
                             <Button
@@ -1143,7 +1165,9 @@ export default function MarketingPage() {
                                       }}
                                       className="shrink-0 rounded p-0.5 hover:bg-muted transition-colors"
                                     >
-                                      <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                                      <span className="material-symbols-outlined text-[16px] text-muted-foreground" aria-hidden="true">
+                                        content_copy
+                                      </span>
                                     </button>
                                   </span>
                                 ) : (
@@ -1438,7 +1462,9 @@ export default function MarketingPage() {
                         }
                       }}
                     >
-                      <Copy className="h-4 w-4" />
+                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                        content_copy
+                      </span>
                     </Button>
                   </div>
                 </div>

@@ -202,6 +202,15 @@ export default function AdminCustomersPage() {
 
       <AdminTableShell>
         <Table>
+          <colgroup>
+            <col style={{ width: "28%" }} />
+            <col style={{ width: "18%" }} />
+            <col style={{ width: "12%" }} />
+            <col style={{ width: "15%" }} />
+            <col style={{ width: "13%" }} />
+            <col style={{ width: "10%" }} />
+            <col style={{ width: "4%" }} />
+          </colgroup>
           <TableHeader>
             <TableRow>
               <SortableTableHead
@@ -282,12 +291,12 @@ export default function AdminCustomersPage() {
                       label={translateCustomerSegment(tLabels, customer.segment)}
                     />
                   </TableCell>
-                  <TableCell>{customer.total_orders}</TableCell>
+                  <TableCell className="font-semibold tabular-nums text-primary">{customer.total_orders}</TableCell>
                   <TableCell className="font-medium text-foreground">
                     {formatMoney(customer.lifetime_value)}
                   </TableCell>
                   <TableCell>{formatDate(customer.last_purchase_at)}</TableCell>
-                  <TableCell>{formatDate(customer.created_at)}</TableCell>
+                  <TableCell className="font-medium tabular-nums text-[#172033]">{formatDate(customer.created_at)}</TableCell>
                   <TableCell className="text-right">
                     <Link
                       href={`/admin/customers/${customer.id}`}

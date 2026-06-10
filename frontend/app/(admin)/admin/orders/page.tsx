@@ -234,7 +234,9 @@ export default function AdminOrdersPage() {
                   <TableCell>
                     <PaymentStatusBadge status={order.payment_status} label={translatePaymentStatus(tLabels, order.payment_status)} />
                   </TableCell>
-                  <TableCell>{formatMoneyLocale(order.total, locale)}</TableCell>
+                  <TableCell className="font-semibold tabular-nums text-[#172033]">
+                    {formatMoneyLocale(order.total, locale)}
+                  </TableCell>
                   <TableCell>{formatDateLocale(order.created_at, locale)}</TableCell>
                   <TableCell className="text-right">
                     <Link

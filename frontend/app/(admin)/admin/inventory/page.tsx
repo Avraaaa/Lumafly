@@ -3,10 +3,6 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Package,
-  AlertTriangle,
-  Clock,
-  TrendingDown,
   Loader2,
   RefreshCw,
   CheckCircle,
@@ -16,7 +12,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { AdminPageHeader, AdminTabs } from "@/components/admin/admin-ui";
+import { AdminKpiCardRich, AdminPageHeader, AdminTabs } from "@/components/admin/admin-ui";
 import {
   nextSort,
   sortItems,
@@ -37,7 +33,6 @@ import {
   type LowStockProduct,
   type ExpiringProduct,
   type InventorySuggestion,
-  type ProductPerformance,
 } from "@/lib/api/client";
 
 const PRIORITY_COLORS: Record<string, string> = {
@@ -72,46 +67,6 @@ function getExpiringSortValue(product: ExpiringProduct, key: ExpiringSortKey, vi
     views: viewsMap[product.id] ?? 0,
   };
   return values[key];
-}
-
-function KpiCard({
-  label,
-  value,
-  sub,
-  icon,
-  variant = "default",
-  loading,
-}: {
-  label: string;
-  value: string | number;
-  sub?: string;
-  icon: React.ReactNode;
-  variant?: "default" | "warning" | "danger";
-  loading?: boolean;
-}) {
-  const valueColor =
-    variant === "danger"
-      ? "text-red-600"
-      : variant === "warning"
-        ? "text-orange-500"
-        : "text-card-foreground";
-
-  return (
-    <div className="rounded-lg border border-border bg-card p-5 flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-muted-foreground uppercase tracking-wide">{label}</span>
-        <span className="text-muted-foreground">{icon}</span>
-      </div>
-      {loading ? (
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-      ) : (
-        <>
-          <span className={`text-2xl font-bold ${valueColor}`}>{value}</span>
-          {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
-        </>
-      )}
-    </div>
-  );
 }
 
 function SectionHeader({ title, count }: { title: string; count?: number }) {
@@ -274,57 +229,50 @@ export default function InventoryPage() {
       )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
-        <KpiCard
+        <AdminKpiCardRich
           label={t("kpiActive")}
           value={status?.total_active ?? "—"}
-          icon={<Package className="h-4 w-4" />}
           loading={loading}
         />
-        <KpiCard
+        <AdminKpiCardRich
           label={t("kpiOutOfStock")}
           value={status?.out_of_stock ?? "—"}
-          icon={<AlertTriangle className="h-4 w-4" />}
-          variant={status && status.out_of_stock > 0 ? "danger" : "default"}
+          variant={status && status.out_of_stock > 0 ? "review" : "approved"}
           loading={loading}
         />
-        <KpiCard
+        <AdminKpiCardRich
           label={t("kpiLowStock")}
           value={status?.low_stock ?? "—"}
-          sub={t("kpiLowStockSub")}
-          icon={<TrendingDown className="h-4 w-4" />}
-          variant={status && status.low_stock > 0 ? "warning" : "default"}
+          subtitle={t("kpiLowStockSub")}
+          variant={status && status.low_stock > 0 ? "review" : "approved"}
           loading={loading}
         />
-        <KpiCard
+        <AdminKpiCardRich
           label="Expired"
           value={status?.expired ?? "—"}
-          sub="past expiry date"
-          icon={<AlertTriangle className="h-4 w-4" />}
-          variant={status && status.expired > 0 ? "danger" : "default"}
+          subtitle="past expiry date"
+          variant={status && status.expired > 0 ? "review" : "approved"}
           loading={loading}
         />
-        <KpiCard
+        <AdminKpiCardRich
           label="Critical (≤7d)"
           value={status?.critical_expiry ?? "—"}
-          sub="expires this week"
-          icon={<Clock className="h-4 w-4" />}
-          variant={status && status.critical_expiry > 0 ? "danger" : "default"}
+          subtitle="expires this week"
+          variant={status && status.critical_expiry > 0 ? "review" : "approved"}
           loading={loading}
         />
-        <KpiCard
+        <AdminKpiCardRich
           label={t("kpiExpiringSoon")}
           value={status?.expiring_soon ?? "—"}
-          sub="8–30 days"
-          icon={<Clock className="h-4 w-4" />}
-          variant={status && status.expiring_soon > 0 ? "warning" : "default"}
+          subtitle="8–30 days"
+          variant={status && status.expiring_soon > 0 ? "review" : "approved"}
           loading={loading}
         />
-        <KpiCard
+        <AdminKpiCardRich
           label="Watch (31–60d)"
           value={status?.watch ?? "—"}
-          sub="monitor closely"
-          icon={<Clock className="h-4 w-4" />}
-          variant={status && status.watch > 0 ? "warning" : "default"}
+          subtitle="monitor closely"
+          variant={status && status.watch > 0 ? "review" : "approved"}
           loading={loading}
         />
       </div>
@@ -464,7 +412,7 @@ export default function InventoryPage() {
                 {sortedLowStock.map((product) => (
                   <tr key={product.id} className="hover:bg-muted/50 transition-colors">
                     <td className="px-4 py-3 min-w-[200px]">
-                      <a href={`/admin/products/${product.id}`} className="font-medium hover:underline flex items-center gap-2">
+                      <a href={`/admin/products/${product.id}`} className="flex items-center gap-2 font-medium text-[#172033] hover:underline">
                         {product.name}
                       </a>
                     </td>
@@ -472,7 +420,7 @@ export default function InventoryPage() {
                       {product.sku || "-"}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <span className="font-semibold text-orange-600">{product.stock_qty}</span>
+                      <span className="font-semibold text-red-600">{product.stock_qty}</span>
                     </td>
                     <td className="px-4 py-3 text-right hidden md:table-cell whitespace-nowrap">
                       {product.sales_count}
@@ -584,7 +532,7 @@ export default function InventoryPage() {
                   return (
                     <tr key={product.id} className={`hover:bg-muted/50 transition-colors ${rowClass}`}>
                       <td className="px-4 py-3 min-w-[200px]">
-                        <a href={`/admin/products/${product.id}`} className="font-medium hover:underline flex items-center gap-2">
+                        <a href={`/admin/products/${product.id}`} className="flex items-center gap-2 font-medium text-[#172033] hover:underline">
                           {product.name}
                         </a>
                       </td>
@@ -599,8 +547,10 @@ export default function InventoryPage() {
                           {daysLabel}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right text-muted-foreground">
-                        {product.stock_qty}
+                      <td className="px-4 py-3 text-right">
+                        <span className={`font-semibold ${product.stock_qty <= 5 ? "text-red-600" : "text-[#172033]"}`}>
+                          {product.stock_qty}
+                        </span>
                       </td>
                       <td className="px-4 py-3 text-right hidden lg:table-cell whitespace-nowrap text-muted-foreground">
                         {viewsMap[product.id] ?? 0}

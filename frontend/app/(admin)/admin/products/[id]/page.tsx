@@ -103,7 +103,7 @@ export default function ProductDetailPage() {
 
         <div className="flex shrink-0 items-center gap-2">
           <Link href={`/admin/products/${product.id}/edit`} className={buttonVariants({ variant: "outline" })}>
-            <Pencil className="mr-2 h-4 w-4" /> {tCommon("edit")}
+            <Pencil className="mr-2 h-4 w-4 text-[#954a00]" /> {tCommon("edit")}
           </Link>
           {product.is_active && (
             <Button variant="outline" onClick={handleArchive} disabled={archiving}>

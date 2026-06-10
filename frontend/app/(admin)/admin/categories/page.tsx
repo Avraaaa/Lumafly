@@ -167,12 +167,16 @@ export default function CategoriesPage() {
             ) : (
               sortedCategories.map((category) => (
                 <TableRow key={category.id}>
-                  <TableCell className="font-medium">{category.name}</TableCell>
-                  <TableCell>{category.slug}</TableCell>
+                  <TableCell className="font-medium text-[#172033]">{category.name}</TableCell>
+                  <TableCell>
+                    <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20">
+                      {category.slug}
+                    </span>
+                  </TableCell>
                   <TableCell>{category.sort_order}</TableCell>
                   <TableCell className="text-right">
                     <Button variant="ghost" size="icon" onClick={() => handleEdit(category)}>
-                      <Pencil className="h-4 w-4" />
+                      <Pencil className="h-4 w-4 text-[#954a00]" />
                     </Button>
                     <Button variant="ghost" size="icon" onClick={() => handleDelete(category.id)}>
                       <Trash2 className="h-4 w-4 text-red-500" />

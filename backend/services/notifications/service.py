@@ -109,57 +109,59 @@ class NotificationService:
                     )
                     continue
 
-                contact = await self._resolve_contact(db, event.shop_id, recipient, channel)
-                if contact is not None and contact.opt_out:
+                contacts = await self._resolve_contacts(db, event.shop_id, recipient, channel)
+                rendered = await self._render(db, event.event_type, channel, preference.locale, event.payload)
+                provider = self.providers[channel]
+
+                for contact in contacts:
+                    if contact is not None and contact.opt_out:
+                        deliveries.append(
+                            self._log_delivery(
+                                event=event,
+                                user_id=recipient.id,
+                                channel=channel,
+                                contact_id=contact.id,
+                                contact_value=contact.contact_value,
+                                provider="notification_service",
+                                status="skipped",
+                                failure_reason="Contact opted out",
+                            )
+                        )
+                        continue
+
+                    provider_request = ProviderSendRequest(
+                        event_id=event.id,
+                        shop_id=event.shop_id,
+                        user_id=recipient.id,
+                        event_type=event.event_type,
+                        channel=channel,
+                        rendered=rendered,
+                        payload=event.payload,
+                        contact_id=contact.id if contact else None,
+                        contact_value=self._contact_value(recipient, contact, channel),
+                    )
+                    result = await provider.send(db, provider_request)
+                    if result.provider_message_id:
+                        logger.info(
+                            "Notification delivered: event=%s channel=%s provider=%s message_id=%s",
+                            event.event_type,
+                            channel,
+                            result.provider,
+                            result.provider_message_id,
+                        )
                     deliveries.append(
                         self._log_delivery(
                             event=event,
                             user_id=recipient.id,
                             channel=channel,
-                            contact_id=contact.id,
-                            contact_value=contact.contact_value,
-                            provider="notification_service",
-                            status="skipped",
-                            failure_reason="Contact opted out",
+                            contact_id=contact.id if contact else None,
+                            contact_value=provider_request.contact_value,
+                            provider=result.provider,
+                            status=result.status,
+                            failure_reason=result.failure_reason,
+                            manual_url=result.manual_url,
                         )
                     )
-                    continue
-
-                rendered = await self._render(db, event.event_type, channel, preference.locale, event.payload)
-                provider = self.providers[channel]
-                provider_request = ProviderSendRequest(
-                    event_id=event.id,
-                    shop_id=event.shop_id,
-                    user_id=recipient.id,
-                    event_type=event.event_type,
-                    channel=channel,
-                    rendered=rendered,
-                    payload=event.payload,
-                    contact_id=contact.id if contact else None,
-                    contact_value=self._contact_value(recipient, contact, channel),
-                )
-                result = await provider.send(db, provider_request)
-                if result.provider_message_id:
-                    logger.info(
-                        "Notification delivered: event=%s channel=%s provider=%s message_id=%s",
-                        event.event_type,
-                        channel,
-                        result.provider,
-                        result.provider_message_id,
-                    )
-                deliveries.append(
-                    self._log_delivery(
-                        event=event,
-                        user_id=recipient.id,
-                        channel=channel,
-                        contact_id=contact.id if contact else None,
-                        contact_value=provider_request.contact_value,
-                        provider=result.provider,
-                        status=result.status,
-                        failure_reason=result.failure_reason,
-                        manual_url=result.manual_url,
-                    )
-                )
 
         for delivery in deliveries:
             db.add(delivery)
@@ -226,6 +228,29 @@ class NotificationService:
                 NotificationContact.contact_type == contact_type,
             ).order_by(NotificationContact.created_at.desc())
         )
+
+    async def _resolve_contacts(
+        self,
+        db: AsyncSession,
+        shop_id: UUID,
+        user: User,
+        channel: str,
+    ) -> list[NotificationContact | None]:
+        contact_type = "email" if channel == "email" else "phone" if channel == "whatsapp_manual" else None
+        if contact_type is None:
+            return [None]
+        if channel != "email":
+            return [await self._resolve_contact(db, shop_id, user, channel)]
+
+        result = await db.execute(
+            select(NotificationContact).where(
+                NotificationContact.shop_id == shop_id,
+                NotificationContact.user_id == user.id,
+                NotificationContact.contact_type == "email",
+            ).order_by(NotificationContact.created_at.desc())
+        )
+        contacts = list(result.scalars().all())
+        return contacts if contacts else [None]
 
     async def _render(
         self,

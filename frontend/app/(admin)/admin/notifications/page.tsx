@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { BellRing, Check, Mail, Monitor, Plus, Send, Smartphone } from "lucide-react";
+import { BellRing, Check, Mail, Monitor, Plus, Send, Smartphone, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   createNotificationContact,
+  deleteNotificationContact,
   getEmailStatus,
   getVapidPublicKey,
   listNotificationContacts,
@@ -119,6 +120,20 @@ export default function NotificationsSettingsPage() {
       setContactValue("");
       setContactLabel("");
       setMessage(t("contactSaved"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function removeContact(contact: NotificationContact) {
+    setBusy(`contact:${contact.id}`);
+    try {
+      await deleteNotificationContact(contact.id);
+      setContacts((current) => current.filter((item) => item.id !== contact.id));
+      setMessage(t("contactDeleted"));
+    } catch {
+      setMessage(t("contactDeleteFailed"));
+      await load();
     } finally {
       setBusy(null);
     }
@@ -266,7 +281,21 @@ export default function NotificationsSettingsPage() {
                   <p className="truncate font-medium">{contact.contact_value}</p>
                   <p className="text-xs text-muted-foreground">{contact.label || contact.contact_type}</p>
                 </div>
-                {contact.opt_out ? <Badge variant="secondary">{t("optedOut")}</Badge> : <Badge variant="outline">{t("active")}</Badge>}
+                <div className="flex shrink-0 items-center gap-2">
+                  {contact.opt_out ? <Badge variant="secondary">{t("optedOut")}</Badge> : <Badge variant="outline">{t("active")}</Badge>}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-destructive hover:text-destructive"
+                    disabled={busy === `contact:${contact.id}`}
+                    onClick={() => removeContact(contact)}
+                    aria-label={t("deleteContactAria", { contact: contact.contact_value })}
+                    title={t("deleteContact")}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
             ))}
           </div>

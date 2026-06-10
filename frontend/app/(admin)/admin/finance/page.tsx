@@ -148,6 +148,23 @@ function titleize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+const CAMPAIGN_TYPE_COLORS: Record<string, string> = {
+  discount: "bg-orange-50 text-[#954a00] ring-orange-600/20",
+  bundle: "bg-blue-50 text-blue-700 ring-blue-600/20",
+  seasonal: "bg-purple-50 text-purple-700 ring-purple-600/20",
+  loyalty: "bg-green-50 text-green-700 ring-green-600/20",
+  flash_sale: "bg-red-50 text-red-700 ring-red-600/20",
+  general: "bg-gray-50 text-gray-700 ring-gray-500/10",
+};
+
+function CampaignTypeBadge({ type }: { type: string }) {
+  return (
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${CAMPAIGN_TYPE_COLORS[type] ?? CAMPAIGN_TYPE_COLORS.general}`}>
+      {titleize(type.replace(/_/g, " "))}
+    </span>
+  );
+}
+
 export default function FinancePage() {
   const t = useTranslations("adminFinance");
   const tCommon = useTranslations("common");
@@ -662,7 +679,9 @@ export default function FinancePage() {
                     campaigns.map((camp) => (
                       <TableRow key={camp.campaign_id}>
                         <TableCell className="font-medium text-sm">{camp.name}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{camp.type}</TableCell>
+                        <TableCell>
+                          <CampaignTypeBadge type={camp.type} />
+                        </TableCell>
                         <TableCell>
                           <AdminStatusBadge
                             tone={camp.status === "active" ? "good" : camp.status === "completed" ? "neutral" : "neutral"}
@@ -934,7 +953,7 @@ export default function FinancePage() {
                         <TableCell className="text-right">
                           <div className="flex gap-1 justify-end">
                             <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => openEditDialog(exp)}>
-                              <Pencil className="h-3.5 w-3.5" />
+                              <Pencil className="h-3.5 w-3.5 text-[#954a00]" />
                             </Button>
                             <Button
                               size="icon"

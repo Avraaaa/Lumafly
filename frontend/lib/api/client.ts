@@ -535,6 +535,12 @@ export async function updateNotificationContact(contactId: string, data: {
   });
 }
 
+export async function deleteNotificationContact(contactId: string) {
+  return fetchWithAuth<void>(`/notifications/contacts/${contactId}`, {
+    method: "DELETE",
+  });
+}
+
 export async function listNotificationPreferences() {
   return fetchWithAuth<{ items: NotificationPreference[] }>("/notifications/preferences");
 }

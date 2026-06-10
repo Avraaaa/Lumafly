@@ -145,6 +145,17 @@ async def update_contact(
     return contact
 
 
+@router.delete("/contacts/{contact_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_contact(
+    contact_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    contact = await _get_contact(db, contact_id, user)
+    await db.delete(contact)
+    await db.flush()
+
+
 @router.get("/preferences", response_model=dict[str, list[NotificationPreferenceOut]])
 async def list_preferences(
     db: AsyncSession = Depends(get_db),

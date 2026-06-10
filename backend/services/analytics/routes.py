@@ -113,7 +113,6 @@ async def get_dashboard_summary(
     from backend.models.order import Order
     from backend.models.customer import Customer
     from backend.models.marketing import MarketingCampaign
-    from backend.services.inventory.service import get_stock_status
 
     if not user.shop_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
@@ -169,23 +168,30 @@ async def get_dashboard_summary(
         )
     )
 
-    # Inventory Alerts — combine real stock issues with pending inventory queue items
-    inventory_alerts = None
-    try:
-        inv_status = await get_stock_status(db, shop_id)
-        stock_alerts = inv_status["out_of_stock"] + inv_status["low_stock"] + inv_status["expiring_soon"]
-        queue_alerts_row = await db.execute(
-            select(func.count()).where(
-                ApprovalQueue.shop_id == shop_id,
-                ApprovalQueue.module == "inventory",
-                ApprovalQueue.status == "pending",
-            )
+    # Inventory Alerts — use safe_fetch for each component so partial failures degrade gracefully
+    _inv_out_of_stock = await safe_fetch(
+        select(func.count()).where(
+            Product.shop_id == shop_id,
+            Product.is_active.is_(True),
+            Product.stock_qty == 0,
         )
-        queue_alerts = queue_alerts_row.scalar_one()
-        # Use the higher of the two: real stock status or queued AI alerts
-        inventory_alerts = max(stock_alerts, queue_alerts)
-    except Exception:
-        pass
+    )
+    _inv_low_stock = await safe_fetch(
+        select(func.count()).where(
+            Product.shop_id == shop_id,
+            Product.is_active.is_(True),
+            Product.stock_qty > 0,
+            Product.stock_qty <= 10,
+        )
+    )
+    _inv_queue = await safe_fetch(
+        select(func.count()).where(
+            ApprovalQueue.shop_id == shop_id,
+            ApprovalQueue.module == "inventory",
+            ApprovalQueue.status == "pending",
+        )
+    )
+    inventory_alerts = max(int(_inv_out_of_stock) + int(_inv_low_stock), int(_inv_queue))
 
     # Action Items (Top 5 Pending Approvals)
     try:

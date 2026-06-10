@@ -129,6 +129,21 @@ function formatPct(value: string | number | null | undefined) {
   return `${num > 0 ? "+" : ""}${num.toFixed(1)}%`;
 }
 
+function getMarketReference(item: PricingAnalysisItem) {
+  if (item.market_median_price != null) return toNumber(item.market_median_price);
+  if (item.market_avg_price != null) return toNumber(item.market_avg_price);
+  return null;
+}
+
+function getMarketReferenceColor(item: PricingAnalysisItem) {
+  const marketReference = getMarketReference(item);
+  if (marketReference === null) return "text-muted-foreground";
+  const ourPrice = toNumber(item.our_price);
+  if (ourPrice > marketReference) return "text-red-600 font-semibold";
+  if (ourPrice < marketReference) return "text-[#172033] font-semibold";
+  return "text-foreground font-medium";
+}
+
 function getPricingErrorMessage(error: unknown) {
   if (error instanceof ApiError && error.status === 501) {
     return "The API URL is still serving an old placeholder pricing route. Use the refreshed backend port or stop the stale process on port 8000.";
@@ -863,7 +878,7 @@ export default function PricingPage() {
                           </div>
                         </td>
                         <td className="px-4 py-3 text-right">{formatMoney(item.our_price)}</td>
-                        <td className="hidden px-4 py-3 text-right md:table-cell">
+                        <td className={`hidden px-4 py-3 text-right md:table-cell ${getMarketReferenceColor(item)}`}>
                           {item.market_median_price != null
                             ? formatMoney(item.market_median_price)
                             : item.market_avg_price == null
@@ -1167,7 +1182,7 @@ export default function PricingPage() {
             </span>
             {reviewProduct ? (
               <span className="rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
-                Reviewing {reviewProduct.product_name}
+                Reviewing {reviewProduct?.product_name}
               </span>
             ) : null}
           </div>

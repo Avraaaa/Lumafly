@@ -82,21 +82,23 @@ export function SortButton<Key extends string>({
 }) {
   const active = sort.key === sortKey;
   const Icon = active ? (sort.direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+  const labelColor = "#172033";
+  const iconColor = "#A8683A";
 
   return (
     <button
       type="button"
       onClick={() => onSort(sortKey)}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "inline-flex h-9 items-center gap-1.5 rounded-md text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        active ? "font-semibold" : "font-medium",
         align === "right" ? "ml-auto justify-end" : "justify-start",
-        active && "text-foreground",
         className,
       )}
       aria-label={`Sort by ${label}`}
     >
-      <span>{label}</span>
-      <Icon className="h-3.5 w-3.5" />
+      <span style={{ color: labelColor }}>{label}</span>
+      <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: iconColor }} />
     </button>
   );
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Search, Sparkles, UserCircle, X } from "lucide-react";
+import { Menu, Sparkles, UserCircle, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -55,16 +55,6 @@ export function AdminShell({
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
-
-            <div className="relative hidden min-w-0 flex-1 sm:block">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="search"
-                aria-label={t("shell.search")}
-                placeholder={t("shell.searchPlaceholder")}
-                className="h-12 w-full max-w-xl rounded-none border border-border bg-background pl-12 pr-4 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary"
-              />
-            </div>
 
             <div className="ml-auto" />
             <LanguageSwitcher />
