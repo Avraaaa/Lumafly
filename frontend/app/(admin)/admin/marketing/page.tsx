@@ -9,7 +9,6 @@ import {
   Eye,
   ExternalLink,
   Loader2,
-  Megaphone,
   Package,
   Plus,
   Sparkles,
@@ -22,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
-import { AdminPageHeader, AdminTabs } from "@/components/admin/admin-ui";
+import { AdminPageHeader, AdminTabs, AdminKpiCardRich } from "@/components/admin/admin-ui";
 import {
   Dialog,
   DialogContent,
@@ -272,45 +271,6 @@ function FinancialsPanel({ financials }: { financials: CampaignFinancials | null
 }
 
 // ── Small components ──────────────────────────────────────────────────────────
-
-function KpiCard({
-  label,
-  value,
-  sub,
-  icon,
-  variant = "default",
-  loading,
-}: {
-  label: string;
-  value: string | number;
-  sub?: string;
-  icon: React.ReactNode;
-  variant?: "default" | "warning" | "danger";
-  loading?: boolean;
-}) {
-  const valueColor =
-    variant === "danger"
-      ? "text-red-600"
-      : variant === "warning"
-        ? "text-orange-500"
-        : "text-card-foreground";
-  return (
-    <div className="rounded-lg border border-border bg-card p-5 flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-muted-foreground uppercase tracking-wide">{label}</span>
-        <span className="text-muted-foreground">{icon}</span>
-      </div>
-      {loading ? (
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-      ) : (
-        <>
-          <span className={`text-2xl font-bold ${valueColor}`}>{value}</span>
-          {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
-        </>
-      )}
-    </div>
-  );
-}
 
 function StatusBadge({ status, label }: { status: string; label?: string }) {
   return (
@@ -843,29 +803,29 @@ export default function MarketingPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KpiCard
+        <AdminKpiCardRich
+          variant="hero"
           label={t("kpiTotalCampaigns")}
           value={summary?.total ?? "—"}
-          icon={<Megaphone className="h-4 w-4" />}
           loading={loading}
         />
-        <KpiCard
+        <AdminKpiCardRich
+          variant="revenue"
           label={t("kpiActive")}
           value={summary?.by_status.active ?? "—"}
-          icon={<Megaphone className="h-4 w-4" />}
           loading={loading}
         />
-        <KpiCard
+        <AdminKpiCardRich
+          variant="approved"
           label={t("kpiDraft")}
           value={summary?.by_status.draft ?? "—"}
-          icon={<Megaphone className="h-4 w-4" />}
           loading={loading}
         />
-        <KpiCard
+        <AdminKpiCardRich
+          variant="review"
           label={t("kpiBudget")}
           value={summary ? formatMoney(summary.active_budget) : "—"}
-          sub="BDT"
-          icon={<Megaphone className="h-4 w-4" />}
+          subtitle="BDT"
           loading={loading}
         />
       </div>

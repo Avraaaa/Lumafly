@@ -360,7 +360,15 @@ export default function ConversationsPage() {
       />
 
       <div className="rounded-md border">
-        <Table>
+        <Table style={{ tableLayout: "fixed" }}>
+          <colgroup>
+            <col style={{ width: "30%" }} />
+            <col style={{ width: "13%" }} />
+            <col style={{ width: "18%" }} />
+            <col style={{ width: "8%" }} />
+            <col style={{ width: "19%" }} />
+            <col style={{ width: "12%" }} />
+          </colgroup>
           <TableHeader>
             <TableRow>
               <SortableTableHead
@@ -412,16 +420,16 @@ export default function ConversationsPage() {
             ) : (
               sortedConversations.map((c) => (
                 <TableRow key={c.id}>
-                  <TableCell className="font-mono text-sm">
-                    {c.session_id?.slice(0, 8) ?? c.id.slice(0, 8)}…
+                  <TableCell className="font-mono text-xs break-all">
+                    {c.session_id ?? c.id}
                   </TableCell>
                   <TableCell>{statusBadge(c.derived_status)}</TableCell>
                   <TableCell>{categoryBadge(c.category) ?? <span className="text-xs text-muted-foreground">—</span>}</TableCell>
                   <TableCell className="text-sm text-muted-foreground text-center">
                     {c.message_count}
                   </TableCell>
-                  <TableCell className="text-base text-muted-foreground">
-                    {new Date(c.created_at).toLocaleString()}
+                  <TableCell className="text-xs text-muted-foreground">
+                    {new Date(c.created_at).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                   </TableCell>
                   <TableCell className="text-right">
                     <Button

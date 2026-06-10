@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
-import { AdminPageHeader, AdminTableShell, AdminTabs } from "@/components/admin/admin-ui";
+import { AdminPageHeader, AdminTableShell, AdminTabs, AdminKpiCardRich, type AdminKpiVariant } from "@/components/admin/admin-ui";
 import {
   Table,
   TableBody,
@@ -42,12 +42,12 @@ const customerSegments: Array<CustomerSegment | ""> = [
   "churned",
 ];
 
-const segmentLeftBorder: Record<CustomerSegment, string> = {
-  new: "border-l-4 border-l-blue-500",
-  repeat: "border-l-4 border-l-green-500",
-  high_value: "border-l-4 border-l-purple-500",
-  at_risk: "border-l-4 border-l-amber-500",
-  churned: "border-l-4 border-l-slate-400",
+const SEGMENT_VARIANT: Record<CustomerSegment, AdminKpiVariant> = {
+  new: "confidence",
+  repeat: "revenue",
+  high_value: "hero",
+  at_risk: "review",
+  churned: "approved",
 };
 
 type CustomerSortKey =
@@ -158,24 +158,13 @@ export default function AdminCustomersPage() {
           .map((item) => {
             const summary = segments.find((entry) => entry.segment === item);
             return (
-              <div
+              <AdminKpiCardRich
                 key={item}
-                className={`rounded-xl border border-border p-5 shadow-sm overflow-hidden ${segmentLeftBorder[item]}`}
-              >
-                <div className="mb-3">
-                  <SegmentBadge
-                    segment={item}
-                    label={translateCustomerSegment(tLabels, item)}
-                  />
-                </div>
-                <div className="text-2xl font-bold">
-                  {summary?.customer_count ?? 0}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {summary?.total_orders ?? 0} orders ·{" "}
-                  {formatMoney(summary?.lifetime_value ?? 0)} LTV
-                </div>
-              </div>
+                variant={SEGMENT_VARIANT[item]}
+                label={translateCustomerSegment(tLabels, item)}
+                value={summary?.customer_count ?? 0}
+                subtitle={`${summary?.total_orders ?? 0} orders · ${formatMoney(summary?.lifetime_value ?? 0)} LTV`}
+              />
             );
           })}
       </div>

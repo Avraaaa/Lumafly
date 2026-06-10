@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function AdminPageHeader({
@@ -150,6 +152,194 @@ export function AdminTableShell({
   className?: string;
 }) {
   return <div className={cn("admin-table-shell", className)}>{children}</div>;
+}
+
+// ─── Rich KPI Card System ──────────────────────────────────────────────────────
+
+export const ADMIN_KPI_PALETTE = {
+  hero: {
+    bg: "#172033",
+    border: "#243352",
+    rail: null as string | null,
+    label: "rgba(247,243,234,0.5)",
+    value: "#F7F3EA",
+    subtitle: "rgba(247,243,234,0.4)",
+    footerBorder: "rgba(247,243,234,0.1)",
+    footerLabel: "rgba(247,243,234,0.42)",
+    footerValue: "rgba(247,243,234,0.82)",
+    footerAccent: "#D97B6E",
+    badgeBg: "rgba(196,122,44,0.22)",
+    badgeText: "#E8A770",
+    badgeRing: "rgba(196,122,44,0.35)",
+    deltaUp: "#6EBD96",
+    deltaDown: "#D97B6E",
+    loader: "rgba(247,243,234,0.45)",
+  },
+  confidence: {
+    bg: "#ECE8F3",
+    border: "#C0B4D8",
+    rail: "#7C6FAB",
+    label: "#5A5070",
+    value: "#1E1A2E",
+    subtitle: "#7A6E90",
+    footerBorder: "#C0B4D8",
+    footerLabel: "#7A6E90",
+    footerValue: "#1E1A2E",
+    footerAccent: "#7C6FAB",
+    badgeBg: "#DDD7EE",
+    badgeText: "#4A3882",
+    badgeRing: "#C0B4D8",
+    deltaUp: "#3F7A5B",
+    deltaDown: "#A0443E",
+    loader: "#7C6FAB",
+  },
+  revenue: {
+    bg: "#E6EEE7",
+    border: "#AFC8B4",
+    rail: "#3F7A5B",
+    label: "#3A5040",
+    value: "#1A3028",
+    subtitle: "#5E7862",
+    footerBorder: "#AFC8B4",
+    footerLabel: "#5E7862",
+    footerValue: "#1A3028",
+    footerAccent: "#3F7A5B",
+    badgeBg: "#CDE0D2",
+    badgeText: "#1E5038",
+    badgeRing: "#AFC8B4",
+    deltaUp: "#3F7A5B",
+    deltaDown: "#A0443E",
+    loader: "#3F7A5B",
+  },
+  review: {
+    bg: "#EFE4D2",
+    border: "#CCAA7E",
+    rail: "#B86A2B",
+    label: "#5C3A18",
+    value: "#3A2010",
+    subtitle: "#7E5830",
+    footerBorder: "#CCAA7E",
+    footerLabel: "#7E5830",
+    footerValue: "#3A2010",
+    footerAccent: "#B86A2B",
+    badgeBg: "#E0C8A0",
+    badgeText: "#7A3A10",
+    badgeRing: "#CCAA7E",
+    deltaUp: "#3F7A5B",
+    deltaDown: "#A0443E",
+    loader: "#B86A2B",
+  },
+  approved: {
+    bg: "#E8EEF6",
+    border: "#A8C0D8",
+    rail: "#2A5A7A",
+    label: "#2A3E52",
+    value: "#1A2A3A",
+    subtitle: "#4A6278",
+    footerBorder: "#A8C0D8",
+    footerLabel: "#4A6278",
+    footerValue: "#1A2A3A",
+    footerAccent: "#2A5A7A",
+    badgeBg: "#CCD8EE",
+    badgeText: "#1A3860",
+    badgeRing: "#A8C0D8",
+    deltaUp: "#3F7A5B",
+    deltaDown: "#A0443E",
+    loader: "#2A5A7A",
+  },
+};
+
+export type AdminKpiVariant = keyof typeof ADMIN_KPI_PALETTE;
+
+export function AdminKpiCardRich({
+  label, value, subtitle, badge, delta, deltaTone, footer, loading,
+  variant = "approved", href,
+}: {
+  label: string;
+  value: ReactNode;
+  subtitle?: string;
+  badge?: string;
+  delta?: string;
+  deltaTone?: "up" | "down" | "neutral";
+  footer?: ReactNode;
+  loading?: boolean;
+  variant?: AdminKpiVariant;
+  href?: string;
+}) {
+  const p = ADMIN_KPI_PALETTE[variant];
+  const deltaColor =
+    deltaTone === "up" ? p.deltaUp :
+    deltaTone === "down" ? p.deltaDown : p.subtitle;
+
+  const inner = (
+    <div
+      className="relative flex flex-col gap-0 rounded-[3px] p-5 h-full"
+      style={{
+        background: p.bg,
+        border: `1px solid ${p.border}`,
+        borderLeft: p.rail ? `3px solid ${p.rail}` : `1px solid ${p.border}`,
+      }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className="text-[11px] font-semibold uppercase tracking-[0.1em]"
+          style={{ color: p.label }}
+        >
+          {label}
+        </span>
+        {badge && (
+          <span
+            className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]"
+            style={{ background: p.badgeBg, color: p.badgeText, boxShadow: `inset 0 0 0 1px ${p.badgeRing}` }}
+          >
+            {badge}
+          </span>
+        )}
+      </div>
+      {loading ? (
+        <Loader2 className="mt-4 h-5 w-5 animate-spin" style={{ color: p.loader }} />
+      ) : (
+        <>
+          <div className="mt-3 flex items-baseline gap-2">
+            <span
+              className="text-[28px] font-semibold tabular-nums leading-none"
+              style={{ color: p.value }}
+            >
+              {value}
+            </span>
+            {delta && (
+              <span className="text-xs font-medium tabular-nums" style={{ color: deltaColor }}>
+                {delta}
+              </span>
+            )}
+          </div>
+          {subtitle && (
+            <p className="mt-1.5 text-xs" style={{ color: p.subtitle }}>{subtitle}</p>
+          )}
+          {footer && (
+            <div className="mt-4 pt-3" style={{ borderTop: `1px solid ${p.footerBorder}` }}>
+              {footer}
+            </div>
+          )}
+        </>
+      )}
+      {href && (
+        <ArrowRight
+          className="absolute bottom-3.5 right-3.5 h-3.5 w-3.5 opacity-30 group-hover:opacity-60 transition-opacity"
+          style={{ color: p.value }}
+        />
+      )}
+    </div>
+  );
+
+  if (href) {
+    return (
+      <Link href={href} className="block h-full group">
+        {inner}
+      </Link>
+    );
+  }
+  return inner;
 }
 
 export function AdminStatusBadge({

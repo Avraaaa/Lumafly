@@ -229,7 +229,7 @@ async def get_dashboard_summary(
         "searches_7d": searches_7d,
         "orders_today": orders_today,
         "orders_month": orders_month,
-        "revenue_month": float(revenue_month or 0.0) if revenue_month is not None else None,
+        "revenue_month": float(revenue_month) if revenue_month is not None else 0.0,
         "total_customers": total_customers,
         "active_campaigns": active_campaigns,
         "pricing_signals": pricing_signals,

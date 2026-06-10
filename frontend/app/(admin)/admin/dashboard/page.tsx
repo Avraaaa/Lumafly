@@ -20,112 +20,79 @@ import {
   Zap,
 } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
-import { AdminTabs } from "@/components/admin/admin-ui";
+import { AdminTabs, AdminKpiCardRich } from "@/components/admin/admin-ui";
 import { getDashboardSummary, DashboardSummary } from "@/lib/api/client";
 import { localizeActionSummary, localizeActionType, localizePriority, localizeModule } from "@/lib/actionLocalize";
 import type { ActionLocale } from "@/lib/actionLocalize";
 
-// ─── Semantic color map ────────────────────────────────────────────────────────
-const MODULE_COLORS: Record<string, { border: string; badge: string; text: string; icon: string }> = {
-  marketing: {
-    border: "border-l-violet-500",
-    badge: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
-    text: "text-violet-700 dark:text-violet-300",
-    icon: "bg-violet-100 text-violet-600 dark:bg-violet-900/40",
+// ─── Module palette (muted enterprise, hex-based) ────────────────────────────
+const MODULE_PALETTE: Record<string, {
+  rail: string;
+  badgeBg: string;
+  badgeText: string;
+  badgeBorder: string;
+}> = {
+  pricing:       { rail: "#6B5E7A", badgeBg: "rgba(43,34,51,0.10)",   badgeText: "#3E2E52", badgeBorder: "rgba(107,94,122,0.30)" },
+  marketing:     { rail: "#355C63", badgeBg: "rgba(53,92,99,0.10)",   badgeText: "#234850", badgeBorder: "rgba(53,92,99,0.30)" },
+  inventory:     { rail: "#A8683A", badgeBg: "rgba(168,104,58,0.10)", badgeText: "#6A3E18", badgeBorder: "rgba(168,104,58,0.30)" },
+  finance:       { rail: "#66725F", badgeBg: "rgba(102,114,95,0.10)", badgeText: "#3A4635", badgeBorder: "rgba(102,114,95,0.30)" },
+  conversations: { rail: "#4A7A8A", badgeBg: "#E8EEF3",              badgeText: "#1E3A48", badgeBorder: "rgba(74,122,138,0.30)" },
+};
+function getModulePalette(module: string) {
+  return MODULE_PALETTE[module.toLowerCase()] ?? MODULE_PALETTE.finance;
+}
+
+// ─── Priority palette ────────────────────────────────────────────────────────
+const PRIORITY_PALETTE: Record<string, { bg: string; text: string }> = {
+  critical: { bg: "rgba(163,84,68,0.12)",   text: "#7A2C1A" },
+  high:     { bg: "rgba(168,104,58,0.12)",  text: "#6A3E18" },
+  normal:   { bg: "rgba(232,238,243,0.90)", text: "#1E3A48" },
+  low:      { bg: "rgba(231,225,216,0.60)", text: "#524A3E" },
+};
+function getPriorityPalette(priority: string) {
+  return PRIORITY_PALETTE[priority] ?? PRIORITY_PALETTE.normal;
+}
+
+// ─── Operations palette ───────────────────────────────────────────────────────
+const OPS_PALETTE = {
+  inventory: {
+    rail: "#66725F",
+    cardBg: "rgba(102,114,95,0.06)",
+    iconBg: "rgba(102,114,95,0.12)",
+    iconColor: "#3E4A38",
+    valueColor: "#3A4635",
+    healthyBadge: { bg: "rgba(102,114,95,0.14)", text: "#3A4635" },
+    alertBadge:   { bg: "rgba(168,104,58,0.12)", text: "#6A3E18" },
   },
   pricing: {
-    border: "border-l-purple-500",
-    badge: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
-    text: "text-purple-700 dark:text-purple-300",
-    icon: "bg-purple-100 text-purple-600 dark:bg-purple-900/40",
+    rail: "#6B5E7A",
+    cardBg: "rgba(43,34,51,0.05)",
+    iconBg: "rgba(43,34,51,0.10)",
+    iconColor: "#3E2E52",
+    valueColor: "#3E2E52",
+    activeBadge: { bg: "rgba(43,34,51,0.10)",    text: "#3E2E52" },
+    clearBadge:  { bg: "rgba(231,225,216,0.50)",  text: "#524A3E" },
   },
-  inventory: {
-    border: "border-l-amber-500",
-    badge: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-    text: "text-amber-700 dark:text-amber-300",
-    icon: "bg-amber-100 text-amber-600 dark:bg-amber-900/40",
+  demand: {
+    rail: "#355C63",
+    cardBg: "rgba(53,92,99,0.05)",
+    iconBg: "rgba(53,92,99,0.10)",
+    iconColor: "#234850",
+    valueColor: "#234850",
+    activeBadge: { bg: "rgba(53,92,99,0.12)",    text: "#234850" },
+    clearBadge:  { bg: "rgba(231,225,216,0.50)",  text: "#524A3E" },
   },
-  finance: {
-    border: "border-l-green-500",
-    badge: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
-    text: "text-green-700 dark:text-green-300",
-    icon: "bg-green-100 text-green-600 dark:bg-green-900/40",
+  approvals: {
+    rail: "#A8683A",
+    cardBg: "rgba(168,104,58,0.05)",
+    iconBg: "rgba(168,104,58,0.10)",
+    iconColor: "#6A3E18",
+    valueColor: "#6A3E18",
+    activeBadge: { bg: "rgba(168,104,58,0.12)",  text: "#6A3E18" },
+    clearBadge:  { bg: "rgba(231,225,216,0.50)",  text: "#524A3E" },
   },
-  conversations: {
-    border: "border-l-teal-500",
-    badge: "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300",
-    text: "text-teal-700 dark:text-teal-300",
-    icon: "bg-teal-100 text-teal-600 dark:bg-teal-900/40",
-  },
-};
-
-const PRIORITY_COLORS: Record<string, string> = {
-  critical: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
-  high: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
-  normal: "bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300",
-  low: "bg-muted text-muted-foreground",
-};
-
-function getModuleColor(module: string) {
-  return MODULE_COLORS[module.toLowerCase()] ?? MODULE_COLORS.finance;
-}
-
-// ─── KPI Card ─────────────────────────────────────────────────────────────────
-interface KpiCardProps {
-  label: string;
-  value: string | number;
-  sub?: string;
-  icon: React.ReactNode;
-  loading?: boolean;
-  href?: string;
-  accentClass?: string;
-  valueClass?: string;
-  badge?: { label: string; cls: string };
-}
-
-function KpiCard({ label, value, sub, icon, loading, href, accentClass, valueClass, badge }: KpiCardProps) {
-  const inner = (
-    <div
-      className={`relative bg-card border border-border rounded-lg border-l-4 ${accentClass ?? "border-l-border"} p-4 flex flex-col gap-2 h-full transition-all hover:shadow-sm hover:border-r-border group`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex flex-col gap-1 min-w-0 flex-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground leading-none">
-            {label}
-          </span>
-          {badge && (
-            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-sm w-fit ${badge.cls}`}>
-              {badge.label}
-            </span>
-          )}
-        </div>
-        <span className="text-muted-foreground shrink-0 group-hover:text-foreground transition-colors">
-          {icon}
-        </span>
-      </div>
-
-      {loading ? (
-        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-      ) : (
-        <div className="flex flex-col gap-0.5">
-          <span className={`text-2xl font-bold tracking-tight ${valueClass ?? "text-foreground"}`}>
-            {value}
-          </span>
-          {sub && (
-            <span className="text-xs text-muted-foreground leading-tight">{sub}</span>
-          )}
-        </div>
-      )}
-
-      {href && (
-        <ArrowRight className="absolute bottom-3.5 right-3.5 h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-muted-foreground transition-colors" />
-      )}
-    </div>
-  );
-
-  if (href) return <Link href={href} className="block h-full">{inner}</Link>;
-  return inner;
-}
+} as const;
+type OpsPaletteEntry = (typeof OPS_PALETTE)[keyof typeof OPS_PALETTE];
 
 // ─── Operations Widget ────────────────────────────────────────────────────────
 interface OpsWidgetProps {
@@ -135,55 +102,78 @@ interface OpsWidgetProps {
   icon: React.ReactNode;
   loading?: boolean;
   href?: string;
-  borderCls: string;
-  valueCls?: string;
-  statusBadge?: { label: string; cls: string };
+  palette: OpsPaletteEntry;
+  statusBadge?: { label: string; bg: string; text: string };
   chips?: string[];
 }
 
-function OpsWidget({ label, value, sub, icon, loading, href, borderCls, valueCls, statusBadge, chips }: OpsWidgetProps) {
+function OpsWidget({ label, value, sub, icon, loading, href, palette, statusBadge, chips }: OpsWidgetProps) {
   const inner = (
     <div
-      className={`bg-card border border-border rounded-lg border-l-4 ${borderCls} px-4 py-3 flex items-center justify-between gap-3 transition-all hover:shadow-sm group`}
+      style={{
+        background: palette.cardBg,
+        border: "1px solid #E0D8CC",
+        borderLeft: `3px solid ${palette.rail}`,
+        borderRadius: "4px",
+      }}
+      className="px-4 py-3 flex items-center justify-between gap-3 transition-colors hover:brightness-[0.98] group"
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
-        <span className="shrink-0 text-muted-foreground group-hover:text-foreground transition-colors">
+        <span
+          className="shrink-0 flex items-center justify-center w-8 h-8 rounded-[3px]"
+          style={{ background: palette.iconBg, color: palette.iconColor }}
+        >
           {icon}
         </span>
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <span
+              className="text-[10px] font-semibold uppercase tracking-wider"
+              style={{ color: "#7A7060" }}
+            >
               {label}
             </span>
             {statusBadge && (
-              <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-sm ${statusBadge.cls}`}>
+              <span
+                className="text-[10px] font-medium px-1.5 py-0.5 rounded-[3px]"
+                style={{ background: statusBadge.bg, color: statusBadge.text }}
+              >
                 {statusBadge.label}
               </span>
             )}
           </div>
           {!loading && chips && chips.length > 0 && (
-            <div className="flex flex-wrap gap-1 mt-1">
+            <div className="flex flex-wrap gap-1 mt-0.5">
               {chips.map((c) => (
-                <span key={c} className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-sm">
+                <span
+                  key={c}
+                  className="text-[10px] px-1.5 py-0.5 rounded-[3px]"
+                  style={{ background: "rgba(231,225,216,0.60)", color: "#524A3E" }}
+                >
                   {c}
                 </span>
               ))}
             </div>
           )}
           {!loading && sub && !chips?.length && (
-            <span className="text-xs text-muted-foreground">{sub}</span>
+            <span className="text-xs" style={{ color: "#9A9080" }}>{sub}</span>
           )}
         </div>
       </div>
       <div className="shrink-0 flex items-center gap-2">
         {loading ? (
-          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+          <Loader2 className="h-4 w-4 animate-spin" style={{ color: "#9A9080" }} />
         ) : (
-          <span className={`text-xl font-bold tabular-nums ${valueCls ?? "text-foreground"}`}>
+          <span className="text-xl font-bold tabular-nums" style={{ color: palette.valueColor }}>
             {value}
           </span>
         )}
-        {href && <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-muted-foreground transition-colors" />}
+        {href && (
+          <ArrowRight
+            className="h-3.5 w-3.5 opacity-30 group-hover:opacity-60 transition-opacity"
+            style={{ color: palette.rail }}
+          />
+        )}
       </div>
     </div>
   );
@@ -272,51 +262,42 @@ export default function DashboardPage() {
 
       {/* ── KPI row ──────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <KpiCard
+        <AdminKpiCardRich
+          variant="hero"
           label={t("kpi.revenueMonth")}
           value={
             stats && stats.revenue_month != null
-                ? `৳${stats.revenue_month.toLocaleString()}`
-                : "—"
+              ? `৳${stats.revenue_month.toLocaleString()}`
+              : "—"
           }
-          sub={stats?.revenue_month != null ? t("subThisMonth") : t("subUnavailable")}
-          icon={<TrendingUp className="h-4 w-4" />}
+          subtitle={stats?.revenue_month != null ? t("subThisMonth") : t("subUnavailable")}
           loading={loading}
           href="/admin/finance"
-          accentClass="border-l-green-500"
-          valueClass="text-green-700 dark:text-green-400"
         />
-        <KpiCard
+        <AdminKpiCardRich
+          variant="revenue"
           label={t("kpi.ordersToday")}
           value={stats?.orders_today ?? "—"}
-          sub={stats ? `${stats.orders_month} ${t("subThisMonth")}` : undefined}
-          icon={<ShoppingCart className="h-4 w-4" />}
+          subtitle={stats ? `${stats.orders_month} ${t("subThisMonth")}` : undefined}
           loading={loading}
           href="/admin/orders"
-          accentClass="border-l-blue-500"
         />
-        <KpiCard
+        <AdminKpiCardRich
+          variant="confidence"
           label={t("kpi.totalCustomers")}
           value={stats?.total_customers ?? "—"}
-          sub={t("subRegisteredAccounts")}
-          icon={<Users className="h-4 w-4" />}
+          subtitle={t("subRegisteredAccounts")}
           loading={loading}
           href="/admin/customers"
-          accentClass="border-l-teal-500"
         />
-        <KpiCard
+        <AdminKpiCardRich
+          variant="approved"
           label={t("kpi.activeCampaigns")}
           value={stats?.active_campaigns ?? "—"}
-          sub={stats?.active_campaigns ? t("subRunningNow") : t("subNoneRunning")}
-          icon={<Megaphone className="h-4 w-4" />}
+          subtitle={stats?.active_campaigns ? t("subRunningNow") : t("subNoneRunning")}
+          badge={stats?.active_campaigns ? t("badgeActive") : undefined}
           loading={loading}
           href="/admin/marketing"
-          accentClass="border-l-violet-500"
-          badge={
-            stats?.active_campaigns
-              ? { label: t("badgeActive"), cls: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300" }
-              : undefined
-          }
         />
       </div>
 
@@ -324,35 +305,61 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         {/* AI Action Center — 2/3 */}
-        <div className="lg:col-span-2 flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-amber-500" />
-              <h3 className="text-base font-semibold tracking-tight">{t("aiActionCenter")}</h3>
-              {!loading && stats?.pending_approvals ? (
-                <span className="text-[11px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 px-1.5 py-0.5 rounded-sm">
-                  {stats.pending_approvals} {t("pendingBadge")}
-                </span>
-              ) : null}
-            </div>
-            <Link
-              href="/admin/approvals"
-              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+        <div className="lg:col-span-2">
+          <div
+            className="overflow-hidden"
+            style={{
+              background: "#FAF7F2",
+              border: "1px solid #DDD5C8",
+              borderRadius: "4px",
+            }}
+          >
+            {/* Card header */}
+            <div
+              className="flex items-center justify-between px-5 py-4"
+              style={{ borderBottom: "1px solid #DDD5C8" }}
             >
-              {t("viewAll")} <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+              <div className="flex items-center gap-3">
+                <span
+                  className="flex items-center justify-center w-7 h-7 rounded-[3px]"
+                  style={{ background: "rgba(168,104,58,0.12)", color: "#A8683A" }}
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                </span>
+                <h3
+                  className="text-sm font-semibold tracking-tight"
+                  style={{ color: "#172033" }}
+                >
+                  {t("aiActionCenter")}
+                </h3>
+                {!loading && stats?.pending_approvals ? (
+                  <span
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                    style={{ background: "rgba(168,104,58,0.14)", color: "#6A3E18" }}
+                  >
+                    {stats.pending_approvals} {t("pendingBadge")}
+                  </span>
+                ) : null}
+              </div>
+              <Link
+                href="/admin/approvals"
+                className="text-[11px] flex items-center gap-1 transition-opacity hover:opacity-80"
+                style={{ color: "#9A9080" }}
+              >
+                {t("viewAll")} <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
 
-          <div className="bg-card rounded-lg border border-border overflow-hidden">
+            {/* Rows */}
             {loading ? (
               <div className="p-10 flex justify-center">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#9A9080" }} />
               </div>
             ) : stats?.action_items && stats.action_items.length > 0 ? (
-              <div className="divide-y divide-border">
+              <div>
                 {stats.action_items.map((action) => {
-                  const mc = getModuleColor(action.module);
-                  const pc = PRIORITY_COLORS[action.priority] ?? PRIORITY_COLORS.normal;
+                  const mp = getModulePalette(action.module);
+                  const pp = getPriorityPalette(action.priority);
                   const localizedSummary = localizeActionSummary(
                     action.module,
                     action.action_type,
@@ -363,26 +370,50 @@ export default function DashboardPage() {
                   return (
                     <div
                       key={action.id}
-                      className={`flex items-start justify-between gap-3 px-4 py-3 hover:bg-muted/30 transition-colors border-l-2 ${mc.border}`}
+                      className="flex items-start justify-between gap-3 px-5 py-3.5 hover:bg-black/[0.015] transition-colors"
+                      style={{
+                        borderLeft: `3px solid ${mp.rail}`,
+                        borderBottom: "1px solid #EDE7DE",
+                      }}
                     >
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm uppercase tracking-wide ${mc.badge}`}>
+                        <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                          <span
+                            className="text-[10px] font-bold px-1.5 py-0.5 rounded-[3px] uppercase tracking-wide"
+                            style={{
+                              background: mp.badgeBg,
+                              color: mp.badgeText,
+                              boxShadow: `inset 0 0 0 1px ${mp.badgeBorder}`,
+                            }}
+                          >
                             {localizeModule(action.module, actionLocale)}
                           </span>
-                          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-sm uppercase ${pc}`}>
+                          <span
+                            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px] uppercase"
+                            style={{ background: pp.bg, color: pp.text }}
+                          >
                             {localizePriority(action.priority, actionLocale)}
                           </span>
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-[10px]" style={{ color: "#9A9080" }}>
                             {localizeActionType(action.action_type, actionLocale)}
                           </span>
                         </div>
-                        <p className="text-sm text-foreground leading-snug line-clamp-2">
+                        <p
+                          className="text-sm leading-snug line-clamp-2"
+                          style={{ color: "#2A2218" }}
+                        >
                           {localizedSummary}
                         </p>
                       </div>
-                      <Link href="/admin/approvals" className="shrink-0">
-                        <span className="text-xs font-medium border border-border rounded px-2.5 py-1 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors whitespace-nowrap">
+                      <Link href="/admin/approvals" className="shrink-0 mt-0.5">
+                        <span
+                          className="text-[11px] font-medium px-2.5 py-1 rounded-[3px] transition-colors hover:bg-stone-50 whitespace-nowrap"
+                          style={{
+                            border: "1px solid #C8BEAE",
+                            color: "#524A3E",
+                            background: "rgba(255,255,255,0.7)",
+                          }}
+                        >
                           {t("kpi.review")}
                         </span>
                       </Link>
@@ -391,8 +422,8 @@ export default function DashboardPage() {
                 })}
               </div>
             ) : (
-              <div className="py-10 flex flex-col items-center gap-2 text-muted-foreground">
-                <CheckCircle className="h-7 w-7 text-green-500/60" />
+              <div className="py-10 flex flex-col items-center gap-2" style={{ color: "#9A9080" }}>
+                <CheckCircle className="h-7 w-7" style={{ color: "rgba(102,114,95,0.5)" }} />
                 <p className="text-sm">{t("noRecommendations")}</p>
               </div>
             )}
@@ -401,9 +432,12 @@ export default function DashboardPage() {
 
         {/* Operations — 1/3 */}
         <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <h3 className="text-base font-semibold tracking-tight">{t("operations")}</h3>
-          </div>
+          <h3
+            className="text-sm font-semibold tracking-tight"
+            style={{ color: "#172033" }}
+          >
+            {t("operations")}
+          </h3>
 
           <div className="flex flex-col gap-2.5">
             {/* Inventory Health */}
@@ -426,20 +460,11 @@ export default function DashboardPage() {
               icon={<AlertTriangle className="h-4 w-4" />}
               loading={loading}
               href="/admin/inventory"
-              borderCls={
-                stats?.inventory_alerts && stats.inventory_alerts > 0
-                  ? "border-l-amber-500"
-                  : "border-l-green-400"
-              }
-              valueCls={
-                stats?.inventory_alerts && stats.inventory_alerts > 0
-                  ? "text-amber-600 dark:text-amber-400"
-                  : "text-green-600 dark:text-green-400"
-              }
+              palette={OPS_PALETTE.inventory}
               statusBadge={
                 stats?.inventory_alerts && stats.inventory_alerts > 0
-                  ? { label: t("badgeReview"), cls: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" }
-                  : { label: t("badgeHealthy"), cls: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" }
+                  ? { label: t("badgeReview"),   ...OPS_PALETTE.inventory.alertBadge }
+                  : { label: t("badgeHealthy"),  ...OPS_PALETTE.inventory.healthyBadge }
               }
             />
 
@@ -457,20 +482,11 @@ export default function DashboardPage() {
               icon={<Tag className="h-4 w-4" />}
               loading={loading}
               href="/admin/pricing"
-              borderCls={
-                stats?.pricing_signals && stats.pricing_signals > 0
-                  ? "border-l-purple-500"
-                  : "border-l-muted"
-              }
-              valueCls={
-                stats?.pricing_signals && stats.pricing_signals > 0
-                  ? "text-purple-600 dark:text-purple-400"
-                  : undefined
-              }
+              palette={OPS_PALETTE.pricing}
               statusBadge={
                 stats?.pricing_signals && stats.pricing_signals > 0
-                  ? { label: t("badgeActionNeeded"), cls: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300" }
-                  : { label: t("badgeClear"), cls: "bg-muted text-muted-foreground" }
+                  ? { label: t("badgeActionNeeded"), ...OPS_PALETTE.pricing.activeBadge }
+                  : { label: t("badgeClear"),        ...OPS_PALETTE.pricing.clearBadge }
               }
             />
 
@@ -482,17 +498,16 @@ export default function DashboardPage() {
               icon={<Search className="h-4 w-4" />}
               loading={loading}
               href="/admin/conversations"
-              borderCls="border-l-teal-500"
-              valueCls="text-teal-600 dark:text-teal-400"
+              palette={OPS_PALETTE.demand}
               chips={demandChips.length > 0 ? demandChips : undefined}
               statusBadge={
                 demandTotal > 0
-                  ? { label: t("badgeActive"), cls: "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300" }
-                  : { label: t("badgeQuiet"), cls: "bg-muted text-muted-foreground" }
+                  ? { label: t("badgeActive"), ...OPS_PALETTE.demand.activeBadge }
+                  : { label: t("badgeQuiet"),  ...OPS_PALETTE.demand.clearBadge }
               }
             />
 
-            {/* Pending Actions compact row */}
+            {/* Pending Actions */}
             <OpsWidget
               label={t("kpi.pendingApprovals")}
               value={stats?.pending_approvals ?? "—"}
@@ -500,20 +515,11 @@ export default function DashboardPage() {
               icon={<Clock className="h-4 w-4" />}
               loading={loading}
               href="/admin/approvals"
-              borderCls={
-                stats?.pending_approvals && stats.pending_approvals > 0
-                  ? "border-l-amber-500"
-                  : "border-l-muted"
-              }
-              valueCls={
-                stats?.pending_approvals && stats.pending_approvals > 0
-                  ? "text-amber-600 dark:text-amber-400"
-                  : undefined
-              }
+              palette={OPS_PALETTE.approvals}
               statusBadge={
                 stats?.pending_approvals && stats.pending_approvals > 0
-                  ? { label: t("badgeReview"), cls: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" }
-                  : { label: t("badgeClear"), cls: "bg-muted text-muted-foreground" }
+                  ? { label: t("badgeReview"), ...OPS_PALETTE.approvals.activeBadge }
+                  : { label: t("badgeClear"),  ...OPS_PALETTE.approvals.clearBadge }
               }
             />
           </div>

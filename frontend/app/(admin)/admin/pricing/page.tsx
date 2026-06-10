@@ -2,15 +2,11 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
-  ArrowDown,
-  ArrowUp,
-  BarChart3,
   CheckCircle,
   Eye,
   Loader2,
   Play,
   RefreshCw,
-  Scale,
   Trash2,
   Wand2,
   ChevronDown,
@@ -33,7 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
-import { AdminPageHeader, AdminTabs } from "@/components/admin/admin-ui";
+import { AdminPageHeader, AdminTabs, AdminKpiCardRich, ADMIN_KPI_PALETTE } from "@/components/admin/admin-ui";
 import { translatePricingTier, translatePriority } from "@/lib/i18n-labels";
 import {
   nextSort,
@@ -141,36 +137,6 @@ function getPricingErrorMessage(error: unknown) {
 }
 
 
-function KpiCard({
-  label,
-  value,
-  sub,
-  icon,
-  loading,
-}: {
-  label: string;
-  value: string | number;
-  sub?: string;
-  icon: React.ReactNode;
-  loading?: boolean;
-}) {
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
-        <span className="text-muted-foreground">{icon}</span>
-      </div>
-      {loading ? (
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-      ) : (
-        <>
-          <span className="text-2xl font-bold">{value}</span>
-          {sub ? <span className="text-xs text-muted-foreground">{sub}</span> : null}
-        </>
-      )}
-    </div>
-  );
-}
 
 const VERDICT_BANNER: Record<PricingVerdictCategory, string> = {
   good_for_profit:               "border-green-200 bg-green-50 text-green-800",
@@ -304,6 +270,7 @@ export default function PricingPage() {
     key: "product",
     direction: "asc",
   });
+  const [approvedCount, setApprovedCount] = useState(0);
 
   const selectedProduct = useMemo(
     () => items.find((item) => item.product_id === selectedProductId) ?? null,
@@ -338,6 +305,21 @@ export default function PricingPage() {
     ),
     [competitors, competitorSort, reviewProductId],
   );
+
+  const kpiMetrics = useMemo(() => {
+    const total = suggestions.length;
+    const highConf = suggestions.filter((s) => s.details?.confidence === "high").length;
+    const medConf = suggestions.filter((s) => s.details?.confidence === "medium").length;
+    const critical = suggestions.filter((s) => s.priority === "critical").length;
+    const high = suggestions.filter((s) => s.priority === "high").length;
+    const low = suggestions.filter((s) => s.priority === "low").length;
+    const revenueSum = suggestions.reduce((acc, s) => {
+      const v = toNumber(s.details?.expected_revenue_delta);
+      return acc + (Number.isFinite(v) ? v : 0);
+    }, 0);
+    const confPct = total > 0 ? Math.round((highConf / total) * 100) : null;
+    return { total, highConf, medConf, critical, high, low, revenueSum, confPct };
+  }, [suggestions]);
 
   const reviewProduct = useMemo(
     () => items.find((item) => item.product_id === reviewProductId) ?? null,
@@ -437,6 +419,7 @@ export default function PricingPage() {
     try {
       await approveItem(id);
       setSuggestions(s => s.filter(i => i.id !== id));
+      setApprovedCount((n) => n + 1);
       setMessage("Pricing suggestion approved and applied.");
     } catch (err: unknown) {
       setError(getPricingErrorMessage(err));
@@ -564,28 +547,33 @@ export default function PricingPage() {
 
   return (
     <div className="w-full max-w-full min-w-0 space-y-8 overflow-x-hidden pb-12">
-      <AdminPageHeader
-        eyebrow="Growth"
-        title={t("title")}
-        description={t("subtitle")}
-        actions={
+      <div className="flex flex-col gap-4">
+        <AdminPageHeader
+          eyebrow="Growth"
+          title={t("title")}
+          description={t("subtitle")}
+        />
+
+        <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" onClick={load} disabled={loading || isPending}>
+          <RefreshCw className="mr-1 h-4 w-4" />
+          {t("btnRefresh")}
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setScrapeDialogOpen(true)} disabled={isPending}>
+          <Play className="mr-1 h-4 w-4" />
+          {t("btnRunScraping")}
+        </Button>
+        {lastScrapedAt && (
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
+            Last scraped {new Date(lastScrapedAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+          </span>
+        )}
+        <Button size="sm" onClick={handleGenerateSuggestions} disabled={isPending || loading}>
+          {isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Wand2 className="mr-1 h-4 w-4" />}
+          {t("btnGenerateSuggestions")}
+        </Button>
+        {suggestions.length > 0 && (
           <>
-          <Button variant="outline" size="sm" onClick={load} disabled={loading || isPending}>
-            <RefreshCw className="mr-1 h-4 w-4" />
-            {t("btnRefresh")}
-          </Button>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setScrapeDialogOpen(true)} disabled={isPending}>
-              <Play className="mr-1 h-4 w-4" />
-              {t("btnRunScraping")}
-            </Button>
-            {lastScrapedAt && (
-              <span className="text-xs text-muted-foreground whitespace-nowrap">
-                Last scraped {new Date(lastScrapedAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
-              </span>
-            )}
-          </div>
-          {suggestions.length > 0 && (
             <Button
               variant="outline"
               size="sm"
@@ -596,12 +584,6 @@ export default function PricingPage() {
               <Trash2 className="mr-1 h-4 w-4" />
               {t("btnClearSuggestions")}
             </Button>
-          )}
-          <Button size="sm" onClick={handleGenerateSuggestions} disabled={isPending || loading}>
-            {isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Wand2 className="mr-1 h-4 w-4" />}
-            {t("btnGenerateSuggestions")}
-          </Button>
-          {suggestions.length > 0 && (
             <Button
               variant="outline"
               size="sm"
@@ -611,10 +593,10 @@ export default function PricingPage() {
               <Download className="mr-1 h-4 w-4" />
               {t("btnExportCsv")}
             </Button>
-          )}
           </>
-        }
-      />
+        )}
+        </div>
+      </div>
 
       <AdminTabs
         active={pathname.startsWith("/admin/pricing") ? "pricing" : "marketing"}
@@ -729,40 +711,64 @@ export default function PricingPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <KpiCard
-          label={t("kpiTracked")}
-          value={summary?.tracked_products ?? "-"}
-          sub={`${summary?.total_products ?? 0} active products`}
-          icon={<Scale className="h-4 w-4" />}
+      <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        <AdminKpiCardRich
+          variant="hero"
+          label="Suggestions Generated"
+          value={kpiMetrics.total}
+          subtitle={kpiMetrics.total === 0 ? "Run AI generation to populate" : `${kpiMetrics.highConf} high-confidence`}
+          badge="AI"
+          loading={loading}
+          footer={kpiMetrics.total > 0 ? (
+            <div className="flex flex-col gap-1.5 text-[11px]" style={{ color: ADMIN_KPI_PALETTE.hero.footerLabel }}>
+              <div className="flex justify-between">
+                <span>High priority</span>
+                <span className="font-semibold tabular-nums" style={{ color: ADMIN_KPI_PALETTE.hero.footerValue }}>{kpiMetrics.high}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Critical</span>
+                <span className="font-semibold tabular-nums" style={{ color: ADMIN_KPI_PALETTE.hero.footerAccent }}>{kpiMetrics.critical}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Low risk</span>
+                <span className="font-semibold tabular-nums" style={{ color: ADMIN_KPI_PALETTE.hero.footerValue }}>{kpiMetrics.low}</span>
+              </div>
+            </div>
+          ) : undefined}
+        />
+        <AdminKpiCardRich
+          variant="confidence"
+          label="AI Confidence"
+          value={kpiMetrics.confPct !== null ? `${kpiMetrics.confPct}%` : "—"}
+          subtitle={kpiMetrics.total > 0 ? `${kpiMetrics.highConf} high · ${kpiMetrics.medConf} medium` : "No suggestions yet"}
+          badge="LIVE"
           loading={loading}
         />
-        <KpiCard
-          label={translatePricingTier(tLabels, "safe")}
-          value={summary?.safe ?? "-"}
-          sub={t("kpiTrackedSub")}
-          icon={<CheckCircle className="h-4 w-4" />}
+        <AdminKpiCardRich
+          variant="revenue"
+          label="Revenue Opportunity"
+          value={kpiMetrics.revenueSum !== 0 ? formatMoney(kpiMetrics.revenueSum) : "—"}
+          subtitle="Estimated across all suggestions"
           loading={loading}
         />
-        <KpiCard
-          label={t("kpiOverpriced")}
-          value={(summary != null) ? (summary.overpriced + summary.critical_overpriced) : "-"}
-          sub={summary != null ? `${summary.critical_overpriced} ${t("kpiOverpricedSub")}` : undefined}
-          icon={<ArrowDown className="h-4 w-4 text-red-500" />}
+        <AdminKpiCardRich
+          variant="review"
+          label="Needs Review"
+          value={kpiMetrics.critical + kpiMetrics.high}
+          subtitle={kpiMetrics.critical + kpiMetrics.high > 0
+            ? `${kpiMetrics.critical} critical · ${kpiMetrics.high} high`
+            : "All clear"}
+          delta={kpiMetrics.critical > 0 ? `${kpiMetrics.critical} urgent` : undefined}
+          deltaTone={kpiMetrics.critical > 0 ? "down" : "neutral"}
           loading={loading}
         />
-        <KpiCard
-          label={t("kpiUnderpriced")}
-          value={(summary != null) ? (summary.underpriced + summary.critical_underpriced) : "-"}
-          sub={summary != null ? `${summary.critical_underpriced} ${t("kpiUnderpricedSub")}` : undefined}
-          icon={<ArrowUp className="h-4 w-4 text-blue-500" />}
-          loading={loading}
-        />
-        <KpiCard
-          label="Avg Gap"
-          value={formatPct(summary?.avg_market_gap_pct)}
-          sub={`${summary?.reduce_price_count ?? 0} reduce, ${summary?.increase_price_count ?? 0} raise`}
-          icon={<BarChart3 className="h-4 w-4" />}
+        <AdminKpiCardRich
+          variant="approved"
+          label="Approved"
+          value={approvedCount}
+          subtitle="This session"
+          delta={approvedCount > 0 ? `+${approvedCount}` : undefined}
+          deltaTone="up"
           loading={loading}
         />
       </div>

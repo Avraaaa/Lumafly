@@ -3,12 +3,6 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import {
-  TrendingUp,
-  TrendingDown,
-  DollarSign,
-  ShoppingCart,
-  Receipt,
-  Calculator,
   Loader2,
   Plus,
   Pencil,
@@ -17,15 +11,12 @@ import {
   Download,
   CheckCircle2,
   Repeat,
-  ArrowDownCircle,
-  ArrowUpCircle,
-  Activity,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AdminPageHeader,
   AdminTabs,
-  AdminKpiCard,
+  AdminKpiCardRich,
   AdminDataPanel,
   AdminTableShell,
   AdminStatusBadge,
@@ -461,53 +452,47 @@ export default function FinancePage() {
 
           {/* KPI Grid */}
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            <AdminKpiCard
+            <AdminKpiCardRich
+              variant="revenue"
               label={t("kpiRevenue")}
-              value={loading ? <Loader2 className="h-5 w-5 animate-spin" /> : (summary ? formatMoney(summary.revenue) : "—")}
-              sub={`${periodDays} days`}
-              icon={<TrendingUp className="h-4 w-4" />}
-              tone="good"
-              size="sm"
+              value={summary ? formatMoney(summary.revenue) : "—"}
+              subtitle={`${periodDays} days`}
+              loading={loading}
             />
-            <AdminKpiCard
+            <AdminKpiCardRich
+              variant="review"
               label={t("kpiEstCost")}
-              value={loading ? <Loader2 className="h-5 w-5 animate-spin" /> : (summary ? formatMoney(summary.estimated_cost) : "—")}
-              sub={summary?.estimated_cost === 0 ? "(no cost data)" : undefined}
-              icon={<ShoppingCart className="h-4 w-4" />}
-              tone="default"
-              size="sm"
+              value={summary ? formatMoney(summary.estimated_cost) : "—"}
+              subtitle={summary?.estimated_cost === 0 ? "(no cost data)" : undefined}
+              loading={loading}
             />
-            <AdminKpiCard
+            <AdminKpiCardRich
+              variant={gpTone === "good" ? "revenue" : "review"}
               label={t("kpiGrossProfit")}
-              value={loading ? <Loader2 className="h-5 w-5 animate-spin" /> : (summary ? formatMoney(summary.gross_profit) : "—")}
-              sub={summary ? `${summary.gross_margin_pct.toFixed(1)}% margin` : undefined}
-              icon={<DollarSign className="h-4 w-4" />}
-              tone={gpTone}
-              size="sm"
+              value={summary ? formatMoney(summary.gross_profit) : "—"}
+              subtitle={summary ? `${summary.gross_margin_pct.toFixed(1)}% margin` : undefined}
+              loading={loading}
             />
-            <AdminKpiCard
+            <AdminKpiCardRich
+              variant="review"
               label={t("kpiExpenses")}
-              value={loading ? <Loader2 className="h-5 w-5 animate-spin" /> : (summary ? formatMoney(summary.total_expenses) : "—")}
-              sub={t("kpiManualEntries")}
-              icon={<Receipt className="h-4 w-4" />}
-              tone="warn"
-              size="sm"
+              value={summary ? formatMoney(summary.total_expenses) : "—"}
+              subtitle={t("kpiManualEntries")}
+              loading={loading}
             />
-            <AdminKpiCard
+            <AdminKpiCardRich
+              variant={npTone === "good" ? "revenue" : "review"}
               label={t("kpiNetProfit")}
-              value={loading ? <Loader2 className="h-5 w-5 animate-spin" /> : (summary ? formatMoney(summary.net_profit) : "—")}
-              sub={t("kpiGrossMinusExpenses")}
-              icon={<TrendingDown className="h-4 w-4" />}
-              tone={npTone}
-              size="sm"
+              value={summary ? formatMoney(summary.net_profit) : "—"}
+              subtitle={t("kpiGrossMinusExpenses")}
+              loading={loading}
             />
-            <AdminKpiCard
+            <AdminKpiCardRich
+              variant="approved"
               label={t("kpiEstVat")}
-              value={loading ? <Loader2 className="h-5 w-5 animate-spin" /> : (summary ? formatMoney(summary.vat_estimate) : "—")}
-              sub={t("kpiVatNote")}
-              icon={<Calculator className="h-4 w-4" />}
-              tone="warn"
-              size="sm"
+              value={summary ? formatMoney(summary.vat_estimate) : "—"}
+              subtitle={t("kpiVatNote")}
+              loading={loading}
             />
           </div>
 
@@ -718,30 +703,26 @@ export default function FinancePage() {
 
           {/* Aggregate KPIs */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <AdminKpiCard
+            <AdminKpiCardRich
+              variant="revenue"
               label={t("kpiExpectedIn")}
-              value={loading ? <Loader2 className="h-5 w-5 animate-spin" /> : formatMoney(cashflowTotals.in)}
-              sub="12 week projection"
-              icon={<ArrowDownCircle className="h-4 w-4" />}
-              tone="good"
+              value={formatMoney(cashflowTotals.in)}
+              subtitle="12 week projection"
+              loading={loading}
             />
-            <AdminKpiCard
+            <AdminKpiCardRich
+              variant="review"
               label={t("kpiExpectedOut")}
-              value={loading ? <Loader2 className="h-5 w-5 animate-spin" /> : formatMoney(cashflowTotals.out)}
-              sub="expenses + obligations"
-              icon={<ArrowUpCircle className="h-4 w-4" />}
-              tone="danger"
+              value={formatMoney(cashflowTotals.out)}
+              subtitle="expenses + obligations"
+              loading={loading}
             />
-            <AdminKpiCard
+            <AdminKpiCardRich
+              variant={cashflowTotals.net >= 0 ? "revenue" : "review"}
               label={t("kpiNetCashFlow")}
-              value={loading ? <Loader2 className="h-5 w-5 animate-spin" /> : (
-                <span className={cashflowTotals.net >= 0 ? "text-green-600" : "text-red-600"}>
-                  {cashflowTotals.net >= 0 ? "+" : ""}{formatMoney(cashflowTotals.net)}
-                </span>
-              )}
-              sub="in − out"
-              icon={<Activity className="h-4 w-4" />}
-              tone={cashflowTotals.net >= 0 ? "good" : "danger"}
+              value={`${cashflowTotals.net >= 0 ? "+" : ""}${formatMoney(cashflowTotals.net)}`}
+              subtitle="in − out"
+              loading={loading}
             />
           </div>
 
