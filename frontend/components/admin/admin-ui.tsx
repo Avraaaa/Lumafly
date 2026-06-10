@@ -286,16 +286,16 @@ export function AdminKpiCardRich({
         borderLeft: p.rail ? `3px solid ${p.rail}` : `1px solid ${p.border}`,
       }}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-w-0 items-start justify-between gap-2">
         <span
-          className="text-[11px] font-semibold uppercase tracking-[0.1em]"
+          className="min-w-0 text-[11px] font-semibold uppercase leading-snug tracking-[0.1em]"
           style={{ color: p.label }}
         >
           {label}
         </span>
         {badge && (
           <span
-            className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]"
+            className="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]"
             style={{ background: p.badgeBg, color: p.badgeText, boxShadow: `inset 0 0 0 1px ${p.badgeRing}` }}
           >
             {badge}
@@ -306,21 +306,21 @@ export function AdminKpiCardRich({
         <Loader2 className="mt-4 h-5 w-5 animate-spin" style={{ color: p.loader }} />
       ) : (
         <>
-          <div className="mt-3 flex items-baseline gap-2">
+          <div className="mt-3 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
             <span
-              className="text-[28px] font-semibold tabular-nums leading-none"
+              className="min-w-0 max-w-full break-words text-[clamp(1.125rem,2vw,1.75rem)] font-semibold tabular-nums leading-tight"
               style={{ color: p.value }}
             >
               {value}
             </span>
             {delta && (
-              <span className="text-xs font-medium tabular-nums" style={{ color: deltaColor }}>
+              <span className="shrink-0 text-xs font-medium tabular-nums" style={{ color: deltaColor }}>
                 {delta}
               </span>
             )}
           </div>
           {subtitle && (
-            <p className="mt-1.5 text-xs" style={{ color: p.subtitle }}>{subtitle}</p>
+            <p className="mt-1.5 min-w-0 text-xs leading-snug" style={{ color: p.subtitle }}>{subtitle}</p>
           )}
           {footer && (
             <div className="mt-4 pt-3" style={{ borderTop: `1px solid ${p.footerBorder}` }}>

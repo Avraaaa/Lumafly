@@ -166,6 +166,10 @@ function formatMonthLabel(date: Date) {
   return new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(date);
 }
 
+function formatKpiMoney(value: number) {
+  return formatMoney(Math.abs(value));
+}
+
 function buildCalendarDays(month: Date) {
   const start = startOfMonth(month);
   const firstGridDay = new Date(start);
@@ -533,7 +537,7 @@ export default function FinancePage() {
         <div className="space-y-7">
 
           {/* KPI Grid */}
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <AdminKpiCardRich
               variant="revenue"
               label={t("kpiRevenue")}
@@ -565,7 +569,7 @@ export default function FinancePage() {
             <AdminKpiCardRich
               variant={npTone === "good" ? "revenue" : "review"}
               label={t("kpiNetProfit")}
-              value={summary ? formatMoney(summary.net_profit) : "—"}
+              value={summary ? formatKpiMoney(summary.net_profit) : "—"}
               subtitle={t("kpiGrossMinusExpenses")}
               loading={loading}
             />

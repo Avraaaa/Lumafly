@@ -24,6 +24,7 @@ from backend.services.orders.schemas import (
 
 ZERO_MONEY = Decimal("0.00")
 HIGH_VALUE_THRESHOLD = Decimal("10000.00")
+DEFAULT_CHECKOUT_PAYMENT_STATUS = "paid"
 
 
 def normalize_email(email: str | None) -> str | None:
@@ -193,7 +194,7 @@ async def create_checkout_order(db: AsyncSession, checkout: CheckoutRequest) -> 
         total=total,
         currency=shop.currency,
         payment_method=checkout.payment_method,
-        payment_status="unpaid",
+        payment_status=DEFAULT_CHECKOUT_PAYMENT_STATUS,
         shipping_address=checkout.shipping_address,
         notes=checkout.notes,
     )

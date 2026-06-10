@@ -36,7 +36,7 @@ class Order(Base, UUIDPrimaryKey, FullTimestampMixin):
     total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), server_default="BDT", nullable=False)
     payment_method: Mapped[Optional[str]] = mapped_column(String(50))
-    payment_status: Mapped[str] = mapped_column(String(20), server_default="unpaid", nullable=False)
+    payment_status: Mapped[str] = mapped_column(String(20), server_default="paid", nullable=False)
     shipping_address: Mapped[Optional[dict]] = mapped_column(JSONB)
     notes: Mapped[Optional[str]] = mapped_column(Text)
 

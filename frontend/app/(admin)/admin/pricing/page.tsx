@@ -86,11 +86,11 @@ const ACTION_LABELS: Record<string, string> = {
   review_matches: "Review Data",
 };
 
-const PRIORITY_COLORS: Record<string, string> = {
-  critical: "border-red-200 bg-red-50 text-red-700",
-  high: "border-orange-200 bg-orange-50 text-orange-700",
-  normal: "border-blue-200 bg-blue-50 text-blue-700",
-  low: "border-slate-200 bg-slate-50 text-slate-700",
+const PRIORITY_CARD_STYLES: Record<string, string> = {
+  critical: "border-red-300 bg-red-100 text-red-950",
+  high: "border-orange-300 bg-orange-100 text-orange-950",
+  normal: "border-blue-300 bg-blue-100 text-blue-950",
+  low: "border-slate-300 bg-slate-100 text-slate-950",
 };
 
 type VarianceSortKey = "product" | "ourPrice" | "marketAvg" | "gap" | "tier";
@@ -1043,71 +1043,72 @@ export default function PricingPage() {
                 <div
                   key={suggestion.id}
                   id={`suggestion-card-${d.product_id}`}
-                  className={`w-full max-w-full min-w-0 rounded-lg border p-4 transition-shadow box-border ${PRIORITY_COLORS[suggestion.priority] ?? PRIORITY_COLORS.normal}`}
+                  className={`w-full max-w-full min-w-0 rounded-xl border p-5 shadow-sm transition-all hover:shadow-md box-border ${PRIORITY_CARD_STYLES[suggestion.priority] ?? PRIORITY_CARD_STYLES.normal}`}
                 >
                   <div className="mb-3 flex min-w-0 flex-wrap items-start justify-between gap-3">
-                    <p className="min-w-0 text-sm font-semibold leading-snug break-words">{d.product_name ?? suggestion.summary}</p>
+                    <div className="min-w-0 space-y-1">
+                      <p className="min-w-0 text-sm font-semibold leading-snug break-words text-foreground">{d.product_name ?? suggestion.summary}</p>
+                      <p className="text-xs text-foreground/70">{translatePriority(tLabels, suggestion.priority)}</p>
+                    </div>
                     <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                       {d.variance_tier ? (
                         <TierBadge tier={d.variance_tier as PricingTier} label={getTierLabel(d.variance_tier as PricingTier, tLabels)} />
                       ) : null}
                       {d.confidence ? (
-                        <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ${confidenceColors[d.confidence] ?? confidenceColors.low}`}>
+                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${confidenceColors[d.confidence] ?? confidenceColors.low}`}>
                           {d.confidence} confidence
                         </span>
                       ) : null}
-                      <span className="text-xs font-semibold uppercase">{translatePriority(tLabels, suggestion.priority)}</span>
                     </div>
                   </div>
 
-                  {/* Diagnosis */}
-                  <div className="rounded-md bg-white/50 border border-current/10 p-2.5 mb-2.5">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide opacity-50 mb-1">Diagnosis</p>
-                    <p className="text-xs leading-relaxed">{d.diagnosis ?? d.reasoning}</p>
+                  <div className="rounded-lg border border-white/40 bg-white/60 p-3 backdrop-blur-sm">
+                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-foreground/60">Diagnosis</p>
+                    <p className="text-xs leading-relaxed text-foreground/90">{d.diagnosis ?? d.reasoning}</p>
                   </div>
 
                   {/* Proposed action + impact (only for actionable recommendations) */}
                   {d.proposed_action ? (
                     <>
-                      <div className="rounded-md bg-white/50 border border-current/10 p-2.5 mb-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide opacity-50 mb-1">Proposed Action</p>
-                        <p className="text-xs font-medium">{d.proposed_action}</p>
+                      <div className="mt-2.5 rounded-lg border border-white/40 bg-white/60 p-3 backdrop-blur-sm">
+                        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-foreground/60">Proposed Action</p>
+                        <p className="text-xs font-medium text-foreground/90">{d.proposed_action}</p>
                         {d.objective ? (
-                          <p className="text-xs mt-1 opacity-75">{d.objective}</p>
+                          <p className="mt-1 text-xs text-foreground/70">{d.objective}</p>
                         ) : null}
                       </div>
 
                       {(d.expected_revenue_delta != null || d.expected_gross_profit_delta != null || d.expected_units_delta != null) ? (
-                        <div className="grid grid-cols-3 gap-1.5 mb-2.5">
+                        <div className="mt-2.5 grid grid-cols-3 gap-2">
                           {d.expected_revenue_delta != null ? (
-                            <div className="rounded bg-white/50 p-2 text-center">
-                              <p className="text-[10px] uppercase tracking-wide opacity-50">Revenue Δ</p>
+                            <div className="rounded-lg border border-white/40 bg-white/70 p-2 text-center backdrop-blur-sm">
+                              <p className="text-[10px] uppercase tracking-wide text-foreground/60">Revenue Δ</p>
                               <p className={`text-xs font-semibold ${Number(d.expected_revenue_delta) >= 0 ? "text-green-700" : "text-red-700"}`}>
                                 {Number(d.expected_revenue_delta) >= 0 ? "+" : ""}{Number(d.expected_revenue_delta).toFixed(0)} ৳
                               </p>
                               {d.expected_revenue_delta_pct != null ? (
-                                <p className="text-[10px] opacity-50">{formatPct(d.expected_revenue_delta_pct)}</p>
+                                <p className="text-[10px] text-foreground/60">{formatPct(d.expected_revenue_delta_pct)}</p>
                               ) : null}
                             </div>
                           ) : null}
                           {d.expected_gross_profit_delta != null ? (
-                            <div className="rounded bg-white/50 p-2 text-center">
-                              <p className="text-[10px] uppercase tracking-wide opacity-50">Profit Δ</p>
+                            <div className="rounded-lg border border-white/40 bg-white/70 p-2 text-center backdrop-blur-sm">
+                              <p className="text-[10px] uppercase tracking-wide text-foreground/60">Profit Δ</p>
                               <p className={`text-xs font-semibold ${Number(d.expected_gross_profit_delta) >= 0 ? "text-green-700" : "text-red-700"}`}>
                                 {Number(d.expected_gross_profit_delta) >= 0 ? "+" : ""}{Number(d.expected_gross_profit_delta).toFixed(0)} ৳
                               </p>
                               {d.expected_gross_profit_delta_pct != null ? (
-                                <p className="text-[10px] opacity-50">{formatPct(d.expected_gross_profit_delta_pct)}</p>
+                                <p className="text-[10px] text-foreground/60">{formatPct(d.expected_gross_profit_delta_pct)}</p>
                               ) : null}
                             </div>
                           ) : null}
                           {d.expected_units_delta != null ? (
-                            <div className="rounded bg-white/50 p-2 text-center">
-                              <p className="text-[10px] uppercase tracking-wide opacity-50">Units Δ</p>
+                            <div className="rounded-lg border border-white/40 bg-white/70 p-2 text-center backdrop-blur-sm">
+                              <p className="text-[10px] uppercase tracking-wide text-foreground/60">Units Δ</p>
                               <p className={`text-xs font-semibold ${d.expected_units_delta >= 0 ? "text-green-700" : "text-orange-700"}`}>
                                 {d.expected_units_delta >= 0 ? "+" : ""}{d.expected_units_delta}
                               </p>
-                              <p className="text-[10px] opacity-50">/ 30-day</p>
+                              <p className="text-[10px] text-foreground/60">/ 30-day</p>
                             </div>
                           ) : null}
                         </div>
@@ -1117,14 +1118,14 @@ export default function PricingPage() {
 
                   {/* Tradeoffs */}
                   {d.tradeoffs && d.tradeoffs.length > 0 ? (
-                    <div className="mb-2.5 space-y-0.5">
+                    <div className="mt-2.5 space-y-1 rounded-lg border border-white/40 bg-white/50 p-3 backdrop-blur-sm">
                       {d.tradeoffs.map((t, i) => (
-                        <p key={i} className="text-xs opacity-70 leading-snug">&#8226; {t}</p>
+                        <p key={i} className="text-xs leading-snug text-foreground/75">&#8226; {t}</p>
                       ))}
                     </div>
                   ) : null}
 
-                  <div className="flex flex-wrap justify-end gap-2 border-t border-current/10 pt-2">
+                  <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-white/50 pt-3">
                     <Button
                       variant="ghost"
                       size="sm"

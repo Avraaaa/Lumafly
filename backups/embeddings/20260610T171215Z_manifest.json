@@ -1,0 +1,7 @@
+{
+  "backup_timestamp": "20260610T171215Z",
+  "tables": {
+    "matched_competitor_products": 212
+  },
+  "db_host": "aws-1-ap-northeast-1.pooler.supabase.com"
+}

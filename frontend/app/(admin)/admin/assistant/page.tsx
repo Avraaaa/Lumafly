@@ -6,7 +6,7 @@ import ReactMarkdown from "react-markdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AdminPageHeader } from "@/components/admin/admin-ui";
-import { askBusinessQuestion, triggerEmbedding } from "@/lib/api/client";
+import { askBusinessQuestion, triggerEmbedding, triggerKnowledgeEmbedding } from "@/lib/api/client";
 import { toast } from "sonner";
 
 interface Message {
@@ -27,6 +27,7 @@ export default function AssistantPage() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [embedding, setEmbedding] = useState(false);
+  const [knowledgeEmbedding, setKnowledgeEmbedding] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   function updateStorage(newMessages: Message[]) {
@@ -122,6 +123,18 @@ export default function AssistantPage() {
     }
   }
 
+  async function handleEmbedKnowledge() {
+    setKnowledgeEmbedding(true);
+    try {
+      await triggerKnowledgeEmbedding();
+      toast.success("Knowledge indexing started — customer questions, campaigns, and recommendations are being embedded.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to start knowledge indexing");
+    } finally {
+      setKnowledgeEmbedding(false);
+    }
+  }
+
   function handleClear() {
     const defaultMessages: Message[] = [
       {
@@ -166,6 +179,19 @@ export default function AssistantPage() {
               <Zap className="mr-2 h-4 w-4" />
             )}
             Index Products
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleEmbedKnowledge}
+            disabled={knowledgeEmbedding}
+          >
+            {knowledgeEmbedding ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Zap className="mr-2 h-4 w-4" />
+            )}
+            Index Knowledge
           </Button>
           </>
         }

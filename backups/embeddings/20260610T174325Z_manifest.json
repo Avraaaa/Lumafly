@@ -1,0 +1,10 @@
+{
+  "backup_timestamp": "20260610T174325Z",
+  "tables": {
+    "competitor_embeddings": 6974,
+    "market_embeddings": 40,
+    "knowledge_embeddings": 0,
+    "matched_competitor_products": 212
+  },
+  "db_host": "aws-1-ap-northeast-1.pooler.supabase.com"
+}

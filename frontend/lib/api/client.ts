@@ -351,6 +351,10 @@ export async function triggerEmbedding() {
   return fetchWithAuth<{ status: string; shop_id: string }>("/ai/embed-products", { method: "POST" });
 }
 
+export async function triggerKnowledgeEmbedding() {
+  return fetchWithAuth<{ status: string; shop_id: string }>("/ai/embed-knowledge", { method: "POST" });
+}
+
 // Chat — customer chatbot (no auth required)
 export async function fetchPublic<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
