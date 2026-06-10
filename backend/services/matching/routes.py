@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.deps import get_db, require_role
 from backend.models.shop import User
-from backend.rag.engine import RAGEngine
+from backend.rag.engine import EmbeddingUnavailableError, RAGEngine
 from backend.services.matching.schemas import (
     CompetitorMatchResponse,
     ManualLinkRequest,
@@ -52,7 +52,13 @@ async def run_batch_match(
     Runs synchronously — fast enough for demo datasets.
     """
     shop_id = _require_shop(user)
-    summary = await run_batch_matching(db, rag_engine, shop_id)
+    try:
+        summary = await run_batch_matching(db, rag_engine, shop_id)
+    except EmbeddingUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Embedding service unavailable: {exc}",
+        ) from exc
     return summary
 
 
@@ -70,7 +76,13 @@ async def match_one_competitor(
     if cp is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Competitor product not found")
 
-    candidate = await run_match_for_competitor(db, rag_engine, cp, shop_id)
+    try:
+        candidate = await run_match_for_competitor(db, rag_engine, cp, shop_id)
+    except EmbeddingUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Embedding service unavailable: {exc}",
+        ) from exc
     if candidate is None:
         return None
     return MatchCandidateResponse(

@@ -26,7 +26,8 @@ RUN python -m pip install --upgrade pip \
 
 # Verify important runtime dependency is installed
 
-RUN python -c "import resend; print('resend installed')"
+RUN python -c "import resend; print('resend ok')" \
+    && python -c "from fastembed import TextEmbedding; list(TextEmbedding('sentence-transformers/all-MiniLM-L6-v2').embed(['warmup'])); print('fastembed model ok')"
 
 # Copy backend app
 

@@ -22,7 +22,6 @@ from backend.rag.model_pool import ModelPool
 
 if TYPE_CHECKING:
     from groq import AsyncGroq
-    from sentence_transformers import SentenceTransformer
 
 logger = logging.getLogger(__name__)
 
@@ -32,22 +31,22 @@ class EmbeddingUnavailableError(RuntimeError):
 
 
 _pool: ModelPool | None = None
-_st_model: "SentenceTransformer | None" = None
+_st_model: Any | None = None  # fastembed TextEmbedding instance
 _groq_client: "AsyncGroq | None" = None
 
-ST_MODEL_NAME = "all-MiniLM-L6-v2"  # 384-dim, ~90 MB
+ST_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"  # ONNX backend via fastembed, 384-dim
 OLLAMA_FALLBACK_MODEL = "llama3.2:3b"
 LOCAL_RETRIEVAL_MODEL = "local-retrieval-fallback"
 
 
-def _get_st_model() -> "SentenceTransformer":
+def _get_st_model() -> Any:
     global _st_model
     if _st_model is None:
         try:
-            from sentence_transformers import SentenceTransformer
+            from fastembed import TextEmbedding
         except ModuleNotFoundError as exc:
-            raise EmbeddingUnavailableError("The sentence-transformers package is not installed") from exc
-        _st_model = SentenceTransformer(ST_MODEL_NAME)
+            raise EmbeddingUnavailableError("The fastembed package is not installed") from exc
+        _st_model = TextEmbedding(model_name=ST_MODEL_NAME)
     return _st_model
 
 
@@ -70,6 +69,51 @@ def get_model_pool() -> ModelPool:
         # genai.configure(api_key=get_settings().gemini_api_key)  # Gemini — re-enable when switching back
         _pool = ModelPool()
     return _pool
+
+
+async def get_embedding_status(db: AsyncSession) -> dict:
+    """Read-only diagnostic: verify stored embedding dimensions and row counts.
+
+    Does not write, index, or modify any data.
+    """
+    result: dict = {
+        "provider": "fastembed",
+        "model": ST_MODEL_NAME,
+        "expected_dimension": 384,
+        "stored_dimension": None,
+        "market_embeddings_count": 0,
+        "knowledge_embeddings_count": 0,
+        "dimension_compatible": False,
+        "fastembed_available": False,
+    }
+    try:
+        from fastembed import TextEmbedding  # noqa: F401
+        result["fastembed_available"] = True
+    except ModuleNotFoundError:
+        pass
+
+    try:
+        row = (await db.execute(text(
+            "SELECT vector_dims(embedding) AS dim "
+            "FROM market_embeddings WHERE embedding IS NOT NULL LIMIT 1"
+        ))).mappings().one_or_none()
+        if row:
+            result["stored_dimension"] = row["dim"]
+            result["dimension_compatible"] = (row["dim"] == 384)
+        count_row = (await db.execute(text(
+            "SELECT COUNT(*) AS cnt FROM market_embeddings"
+        ))).one()
+        result["market_embeddings_count"] = count_row[0]
+        try:
+            kcount_row = (await db.execute(text(
+                "SELECT COUNT(*) AS cnt FROM knowledge_embeddings"
+            ))).one()
+            result["knowledge_embeddings_count"] = kcount_row[0]
+        except Exception:
+            pass
+    except Exception as exc:
+        logger.warning("Embedding status check failed: %s", exc)
+    return result
 
 
 class RAGEngine:
@@ -110,7 +154,7 @@ class RAGEngine:
             model = _get_st_model()
             loop = asyncio.get_running_loop()
             embedding: list[float] = await loop.run_in_executor(
-                None, lambda: model.encode(text_content, normalize_embeddings=True).tolist()
+                None, lambda: next(model.embed([text_content])).tolist()
             )
             return embedding
         except Exception as e:

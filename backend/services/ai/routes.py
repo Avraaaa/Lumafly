@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.deps import get_db, get_current_user, require_role
 from backend.models.shop import User
-from backend.rag.engine import EmbeddingUnavailableError, RAGEngine
+from backend.rag.engine import EmbeddingUnavailableError, RAGEngine, get_embedding_status
 from backend.services.ai.embedding_service import (
     embed_all_shop_products,
     embed_all_knowledge,
@@ -90,6 +90,26 @@ async def trigger_knowledge_embedding_pipeline(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User account is not linked to a shop")
     background_tasks.add_task(embed_all_knowledge, target_shop)
     return {"status": "started", "shop_id": str(target_shop)}
+
+
+@router.get("/embedding-status")
+async def embedding_status(
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_role("owner", "staff")),
+):
+    """Read-only diagnostic: reports embedding provider, model, dimension, and row counts.
+
+    Does not write, index, or modify any data.
+    Use to verify fastembed compatibility before running embed-products.
+    If dimension_compatible is false, do not run embed-products.
+    """
+    info = await get_embedding_status(db)
+    if not info["dimension_compatible"] and info["stored_dimension"] is not None:
+        logger.warning(
+            "Embedding dimension mismatch: stored=%s expected=384",
+            info.get("stored_dimension"),
+        )
+    return info
 
 
 @router.get("/history")
