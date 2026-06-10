@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
@@ -7,8 +8,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from backend.deps import get_db, require_role
+
+logger = logging.getLogger(__name__)
 from backend.models.chat import ChatConversation, ChatMessage
 from backend.models.shop import Shop, User
 from backend.rag.engine import EmbeddingUnavailableError, RAGEngine
@@ -239,6 +243,23 @@ async def send_message(
             language=body.language,
         )
         ai_content = rag_result["answer"]
+        # Enrich customer message with the SKU of the product the AI answered about.
+        # Only sets primary_sku when no page-level context_sku was already captured.
+        rag_skus = [s.upper() for s in rag_result.get("sources_skus", []) if s]
+        if rag_skus:
+            updated = dict(customer_msg.metadata_json or {})
+            ctx = dict(updated.get("context", {}))
+            if not ctx.get("context_sku"):
+                ctx["primary_sku"] = rag_skus[0]
+            updated["context"] = ctx
+            feats = dict(updated.get("features", {}))
+            existing = set(feats.get("mentioned_skus", []))
+            extra = [s for s in rag_skus if s not in existing]
+            if extra:
+                feats["mentioned_skus"] = feats.get("mentioned_skus", []) + extra
+            updated["features"] = feats
+            customer_msg.metadata_json = updated
+            flag_modified(customer_msg, "metadata_json")
     except EmbeddingUnavailableError:
         ai_content = "Sorry, I'm having trouble answering right now. Please try again shortly."
 

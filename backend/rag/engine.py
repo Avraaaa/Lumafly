@@ -639,5 +639,9 @@ class RAGEngine:
         return {
             "answer": answer,
             "sources": [row["id"] for row in context],
+            "sources_skus": [
+                row["sku"] for row in context
+                if row.get("sku") and not row.get("content_type")
+            ],
             "model_used": model_used,
         }
