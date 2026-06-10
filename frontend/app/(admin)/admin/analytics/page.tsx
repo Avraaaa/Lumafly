@@ -22,6 +22,7 @@ interface ProductSignal {
 
 interface CartConversionRow {
   product_id: string;
+  name?: string;
   views: number;
   add_to_cart: number;
   checkout_started: number;
@@ -376,7 +377,7 @@ function AnalyticsPageContent() {
                   <tr><td colSpan={6} className="text-center py-6 text-muted-foreground">{t("noData")}</td></tr>
                 ) : behaviorData?.cart_conversion.map((row) => (
                   <tr key={row.product_id} className="border-t hover:bg-muted/20">
-                    <td className="px-4 py-2 text-xs text-muted-foreground font-mono">{row.product_id.slice(0, 8)}…</td>
+                    <td className="px-4 py-2 font-medium max-w-xs truncate">{row.name ?? row.product_id.slice(0, 8)}</td>
                     <td className="px-4 py-2 text-right">{row.views}</td>
                     <td className="px-4 py-2 text-right">{row.add_to_cart}</td>
                     <td className="px-4 py-2 text-right">{row.checkout_started}</td>

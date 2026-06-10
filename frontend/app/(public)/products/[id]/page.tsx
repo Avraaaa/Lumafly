@@ -15,6 +15,7 @@ import {
   campaignHref,
   getCampaignId,
   trackCampaignServerEvent,
+  trackServerEvent,
 } from "../../campaign-server-tracking";
 
 const SHOP_ID = process.env.NEXT_PUBLIC_SHOP_ID;
@@ -57,12 +58,15 @@ export default async function ProductDetailPage({
 
   if (!product) notFound();
 
-  await trackCampaignServerEvent({
-    campaignId,
-    eventType: "product_view",
-    path: `/products/${product.id}`,
-    productId: product.id,
-  });
+  await Promise.all([
+    trackServerEvent({ eventType: "product_view", productId: product.id }),
+    trackCampaignServerEvent({
+      campaignId,
+      eventType: "product_view",
+      path: `/products/${product.id}`,
+      productId: product.id,
+    }),
+  ]);
 
   const categories = categoryResponse?.items ?? [];
   const breadcrumbs = findCategoryBreadcrumbs(categories, product.category_id);

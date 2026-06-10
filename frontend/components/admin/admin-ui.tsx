@@ -259,7 +259,7 @@ export type AdminKpiVariant = keyof typeof ADMIN_KPI_PALETTE;
 
 export function AdminKpiCardRich({
   label, value, subtitle, badge, delta, deltaTone, footer, loading,
-  variant = "approved", href,
+  variant = "approved", href, compact,
 }: {
   label: string;
   value: ReactNode;
@@ -271,6 +271,7 @@ export function AdminKpiCardRich({
   loading?: boolean;
   variant?: AdminKpiVariant;
   href?: string;
+  compact?: boolean;
 }) {
   const p = ADMIN_KPI_PALETTE[variant];
   const deltaColor =
@@ -308,7 +309,7 @@ export function AdminKpiCardRich({
         <>
           <div className="mt-3 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
             <span
-              className="min-w-0 max-w-full break-words text-[clamp(1.125rem,2vw,1.75rem)] font-semibold tabular-nums leading-tight"
+              className={`min-w-0 max-w-full break-words font-semibold tabular-nums leading-none ${compact ? "text-[clamp(0.7rem,0.9vw,0.875rem)]" : "text-[clamp(1.125rem,2vw,1.75rem)]"}`}
               style={{ color: p.value }}
             >
               {value}

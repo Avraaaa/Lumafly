@@ -144,7 +144,7 @@ async def get_low_view_high_rating_products(
             WHERE p.shop_id = CAST(:shop_id AS uuid)
               AND p.is_active = TRUE
               AND p.rating >= 4.0
-              AND COALESCE(vc.views, 0) < avg_views.val * 0.5
+              AND (avg_views.val = 0 OR COALESCE(vc.views, 0) < GREATEST(avg_views.val * 0.5, 1))
             ORDER BY p.rating DESC, COALESCE(vc.views, 0) ASC
             LIMIT :limit
         """),
@@ -249,17 +249,19 @@ async def get_add_to_cart_conversion(
     rows = await db.execute(
         text("""
             SELECT
-                product_id::text,
-                COUNT(*) FILTER (WHERE event_type = 'add_to_cart')::int AS carts,
-                COUNT(*) FILTER (WHERE event_type = 'checkout_started')::int AS checkouts,
-                COUNT(*) FILTER (WHERE event_type = 'product_view')::int AS views
-            FROM analytics_events
-            WHERE shop_id = CAST(:shop_id AS uuid)
-              AND product_id IS NOT NULL
-              AND event_type IN ('product_view', 'add_to_cart', 'checkout_started')
-              AND created_at >= :since
-            GROUP BY product_id
-            HAVING COUNT(*) FILTER (WHERE event_type = 'add_to_cart') > 0
+                ae.product_id::text,
+                p.name,
+                COUNT(*) FILTER (WHERE ae.event_type = 'add_to_cart')::int AS carts,
+                COUNT(*) FILTER (WHERE ae.event_type = 'checkout_started')::int AS checkouts,
+                COUNT(*) FILTER (WHERE ae.event_type = 'product_view')::int AS views
+            FROM analytics_events ae
+            LEFT JOIN products p ON p.id = ae.product_id
+            WHERE ae.shop_id = CAST(:shop_id AS uuid)
+              AND ae.product_id IS NOT NULL
+              AND ae.event_type IN ('product_view', 'add_to_cart', 'checkout_started')
+              AND ae.created_at >= :since
+            GROUP BY ae.product_id, p.name
+            HAVING COUNT(*) FILTER (WHERE ae.event_type = 'add_to_cart') > 0
             ORDER BY carts DESC
             LIMIT :limit
         """),
@@ -272,6 +274,7 @@ async def get_add_to_cart_conversion(
         views = row["views"]
         results.append({
             "product_id": row["product_id"],
+            "name": row["name"],
             "views": views,
             "add_to_cart": carts,
             "checkout_started": checkouts,

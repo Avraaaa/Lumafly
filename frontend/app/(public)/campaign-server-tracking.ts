@@ -22,9 +22,11 @@ export function campaignHref(path: string, campaignId?: string | null) {
 
 export async function trackServerEvent({
   eventType,
+  productId,
   metadata,
 }: {
   eventType: string;
+  productId?: string;
   metadata?: Record<string, unknown>;
 }) {
   const shopId = process.env.NEXT_PUBLIC_SHOP_ID;
@@ -37,6 +39,7 @@ export async function trackServerEvent({
       body: JSON.stringify({
         shop_id: shopId,
         event_type: eventType,
+        ...(productId ? { product_id: productId } : {}),
         metadata: { source: "storefront_server", ...metadata },
       }),
     });

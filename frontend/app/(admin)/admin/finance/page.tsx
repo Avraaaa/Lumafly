@@ -539,6 +539,7 @@ export default function FinancePage() {
           {/* KPI Grid */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <AdminKpiCardRich
+              compact
               variant="revenue"
               label={t("kpiRevenue")}
               value={summary ? formatMoney(summary.revenue) : "—"}
@@ -546,13 +547,14 @@ export default function FinancePage() {
               loading={loading}
             />
             <AdminKpiCardRich
+              compact
               variant="review"
               label={t("kpiEstCost")}
               value={summary ? formatMoney(summary.estimated_cost) : "—"}
-              subtitle={summary?.estimated_cost === 0 ? "(no cost data)" : undefined}
               loading={loading}
             />
             <AdminKpiCardRich
+              compact
               variant={gpTone === "good" ? "revenue" : "review"}
               label={t("kpiGrossProfit")}
               value={summary ? formatMoney(summary.gross_profit) : "—"}
@@ -560,6 +562,7 @@ export default function FinancePage() {
               loading={loading}
             />
             <AdminKpiCardRich
+              compact
               variant="review"
               label={t("kpiExpenses")}
               value={summary ? formatMoney(summary.total_expenses) : "—"}
@@ -567,6 +570,7 @@ export default function FinancePage() {
               loading={loading}
             />
             <AdminKpiCardRich
+              compact
               variant={npTone === "good" ? "revenue" : "review"}
               label={t("kpiNetProfit")}
               value={summary ? formatKpiMoney(summary.net_profit) : "—"}
@@ -574,6 +578,7 @@ export default function FinancePage() {
               loading={loading}
             />
             <AdminKpiCardRich
+              compact
               variant="approved"
               label={t("kpiEstVat")}
               value={summary ? formatMoney(summary.vat_estimate) : "—"}
@@ -583,7 +588,7 @@ export default function FinancePage() {
           </div>
 
           <p className="text-xs text-muted-foreground -mt-3">
-            * Revenue from paid orders only. Cost estimated from product cost_price where set. VAT at 15% is an estimate — consult a tax advisor.
+            * Revenue from paid orders only.
           </p>
 
           {/* Monthly P&L */}

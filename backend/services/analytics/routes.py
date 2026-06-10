@@ -85,6 +85,16 @@ async def track_event(
     )
     db.add(event)
 
+    if body.event_type == "product_view" and body.product_id is not None:
+        product = await db.scalar(
+            select(Product).where(
+                Product.id == body.product_id,
+                Product.shop_id == body.shop_id,
+            )
+        )
+        if product is not None:
+            product.view_count += 1
+
 
 async def get_session_campaign_id(db: AsyncSession, shop_id: UUID, session_id: str) -> str | None:
     result = await db.execute(
