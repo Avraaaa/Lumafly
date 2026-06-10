@@ -7,10 +7,11 @@ import {
   Plus,
   Pencil,
   Trash2,
-  Calendar,
   Download,
   CheckCircle2,
-  Repeat,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -117,7 +118,8 @@ const CALENDAR_EVENT_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-type Tab = "overview" | "profitability" | "cashflow" | "expenses";
+type Tab = "overview" | "profitability" | "cashflow" | "calendar" | "expenses";
+type CalendarFilter = "all" | typeof CALENDAR_EVENT_TYPES[number];
 type ProfitSortKey = "product" | "sku" | "units" | "revenue" | "cost" | "profit" | "margin";
 
 function getProfitSortValue(row: ProductProfitability, key: ProfitSortKey): SortValue {
@@ -146,6 +148,39 @@ function getObligationUrgency(due_date: string): {
 
 function titleize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function toDateKey(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function startOfMonth(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function addMonths(date: Date, amount: number) {
+  return new Date(date.getFullYear(), date.getMonth() + amount, 1);
+}
+
+function formatMonthLabel(date: Date) {
+  return new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(date);
+}
+
+function buildCalendarDays(month: Date) {
+  const start = startOfMonth(month);
+  const firstGridDay = new Date(start);
+  firstGridDay.setDate(start.getDate() - start.getDay());
+
+  return Array.from({ length: 42 }, (_, index) => {
+    const day = new Date(firstGridDay);
+    day.setDate(firstGridDay.getDate() + index);
+    return {
+      date: day,
+      key: toDateKey(day),
+      inMonth: day.getMonth() === month.getMonth(),
+      isToday: toDateKey(day) === toDateKey(new Date()),
+    };
+  });
 }
 
 const CAMPAIGN_TYPE_COLORS: Record<string, string> = {
@@ -188,6 +223,12 @@ export default function FinancePage() {
     is_recurring: false, recurrence_period: "", notes: "",
   });
   const [calFormError, setCalFormError] = useState<string | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState(() => startOfMonth(new Date()));
+  const [calendarTypeFilter, setCalendarTypeFilter] = useState<CalendarFilter>("all");
+  const [calendarAssigneeFilter, setCalendarAssigneeFilter] = useState("anyone");
+  const [calendarCreatorFilter, setCalendarCreatorFilter] = useState("anyone");
+  const [calendarTagFilter, setCalendarTagFilter] = useState("all");
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(() => toDateKey(new Date()));
 
   const [profitSort, setProfitSort] = useState<SortState<ProfitSortKey>>({
     key: "revenue",
@@ -260,6 +301,29 @@ export default function FinancePage() {
   );
 
   const currentMonth = new Date().toISOString().slice(0, 7);
+  const calendarDays = useMemo(() => buildCalendarDays(calendarMonth), [calendarMonth]);
+  const filteredCalendarEvents = useMemo(() => {
+    return calendarEvents.filter((event) => (
+      calendarTypeFilter === "all" || event.event_type === calendarTypeFilter
+    ));
+  }, [calendarEvents, calendarTypeFilter]);
+  const calendarEventsByDate = useMemo(() => {
+    return filteredCalendarEvents.reduce<Record<string, CalendarEvent[]>>((acc, event) => {
+      acc[event.due_date] = [...(acc[event.due_date] ?? []), event];
+      return acc;
+    }, {});
+  }, [filteredCalendarEvents]);
+  const selectedDayEvents = calendarEventsByDate[selectedCalendarDate] ?? [];
+  const upcomingCalendarEvents = filteredCalendarEvents
+    .filter((event) => event.due_date >= toDateKey(new Date()))
+    .slice(0, 6);
+  const totalCalendarAmount = filteredCalendarEvents.reduce(
+    (sum, event) => sum + (event.amount ? Number(event.amount) : 0),
+    0,
+  );
+  const overdueCalendarCount = filteredCalendarEvents.filter(
+    (event) => event.due_date < toDateKey(new Date()),
+  ).length;
 
   function openCreateDialog() {
     setExpenseForm({
@@ -459,6 +523,7 @@ export default function FinancePage() {
           { value: "overview",      label: t("tabOverview") },
           { value: "profitability", label: t("tabProfitability") },
           { value: "cashflow",      label: t("tabCashFlow") },
+          { value: "calendar",      label: t("tabCalendar") },
           { value: "expenses",      label: t("tabExpenses") },
         ]}
       />
@@ -806,102 +871,260 @@ export default function FinancePage() {
       )}
 
       {/* ── EXPENSES & OBLIGATIONS TAB ───────────────────────────────────── */}
-      {activeTab === "expenses" && (
+      {activeTab === "calendar" && (
         <div className="space-y-7">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <AdminKpiCardRich
+              variant="approved"
+              label={t("calendarKpiEvents")}
+              value={filteredCalendarEvents.length.toString()}
+              subtitle={t("calendarKpiEventsSub")}
+              loading={loading}
+            />
+            <AdminKpiCardRich
+              variant={overdueCalendarCount > 0 ? "review" : "revenue"}
+              label={t("calendarKpiOverdue")}
+              value={overdueCalendarCount.toString()}
+              subtitle={t("calendarKpiOverdueSub")}
+              loading={loading}
+            />
+            <AdminKpiCardRich
+              variant="review"
+              label={t("calendarKpiPlanned")}
+              value={formatMoney(totalCalendarAmount)}
+              subtitle={t("calendarKpiPlannedSub")}
+              loading={loading}
+            />
+          </div>
 
-          {/* Upcoming Obligations */}
-          <AdminDataPanel
-            title={t("obligationsTitle")}
-            actions={
-              <Button size="sm" onClick={openCalDialog} className="gap-1.5">
-                <Plus className="h-3.5 w-3.5" />
-                {t("btnAddObligation")}
-              </Button>
-            }
-          >
-            <AdminTableShell>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Title</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Due Date</TableHead>
-                    <TableHead className="text-right">{t("colAmount")}</TableHead>
-                    <TableHead>Recurring</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loading ? (
-                    <TableRow>
-                      <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
-                        <Loader2 className="h-5 w-5 animate-spin inline-block" />
-                      </TableCell>
-                    </TableRow>
-                  ) : calendarEvents.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={6} className="py-10 text-center text-muted-foreground text-sm">
-                        {t("noObligations")}
-                      </TableCell>
-                    </TableRow>
+          <section className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="flex flex-col gap-4 border-b border-border bg-muted/30 p-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-heading text-xl font-semibold text-foreground">{t("calendarTitle")}</h2>
+                  <span className="rounded-full border border-border bg-background px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    {t("calendarBadge")}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">{t("calendarSubtitle")}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="outline" onClick={() => setRevision((v) => v + 1)} disabled={isPending} className="h-8 gap-1.5">
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  {t("btnRefresh")}
+                </Button>
+                <Button size="sm" onClick={openCalDialog} className="h-8 gap-1.5">
+                  <Plus className="h-3.5 w-3.5" />
+                  {t("btnAddObligation")}
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid min-h-[620px] grid-cols-1 lg:grid-cols-12">
+              <aside className="border-b border-border bg-card p-4 lg:col-span-2 lg:border-b-0 lg:border-r">
+                <div className="mb-4 flex items-center justify-between">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t("calendarFilters")}</h3>
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-accent hover:text-accent-hover"
+                    onClick={() => {
+                      setCalendarTypeFilter("all");
+                      setCalendarAssigneeFilter("anyone");
+                      setCalendarCreatorFilter("anyone");
+                      setCalendarTagFilter("all");
+                    }}
+                  >
+                    {t("calendarClearFilters")}
+                  </button>
+                </div>
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("calendarFilterType")}</Label>
+                    <Select value={calendarTypeFilter} onValueChange={(value) => setCalendarTypeFilter(value as CalendarFilter)}>
+                      <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">{t("calendarAllTypes")}</SelectItem>
+                        {CALENDAR_EVENT_TYPES.map((type) => (
+                          <SelectItem key={type} value={type}>{CALENDAR_EVENT_LABELS[type]}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("calendarFilterAssigned")}</Label>
+                    <Select value={calendarAssigneeFilter} onValueChange={(value) => setCalendarAssigneeFilter(value ?? "anyone")}>
+                      <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="anyone">{t("calendarAnyone")}</SelectItem>
+                        <SelectItem value="me">{t("calendarMe")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("calendarFilterCreated")}</Label>
+                    <Select value={calendarCreatorFilter} onValueChange={(value) => setCalendarCreatorFilter(value ?? "anyone")}>
+                      <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="anyone">{t("calendarAnyone")}</SelectItem>
+                        <SelectItem value="me">{t("calendarMe")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("calendarFilterTag")}</Label>
+                    <Select value={calendarTagFilter} onValueChange={(value) => setCalendarTagFilter(value ?? "all")}>
+                      <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">{t("calendarAllTags")}</SelectItem>
+                        <SelectItem value="urgent">{t("calendarUrgent")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </aside>
+
+              <div className="flex flex-col border-b border-border bg-card lg:col-span-7 lg:border-b-0 lg:border-r">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex gap-1">
+                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setCalendarMonth((month) => addMonths(month, -1))}>
+                        <ChevronLeft className="h-4 w-4" />
+                      </Button>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setCalendarMonth((month) => addMonths(month, 1))}>
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <span className="text-sm font-bold text-foreground">{formatMonthLabel(calendarMonth)}</span>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8"
+                    onClick={() => {
+                      const today = new Date();
+                      setCalendarMonth(startOfMonth(today));
+                      setSelectedCalendarDate(toDateKey(today));
+                    }}
+                  >
+                    {t("calendarToday")}
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-7 border-b border-border bg-muted/30">
+                  {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+                    <div key={day} className="border-r border-border p-2 text-center text-xs font-bold text-muted-foreground last:border-r-0">{day}</div>
+                  ))}
+                </div>
+
+                <div className="grid flex-1 grid-cols-7">
+                  {calendarDays.map((day, index) => {
+                    const dayEvents = calendarEventsByDate[day.key] ?? [];
+                    const isSelected = selectedCalendarDate === day.key;
+                    return (
+                      <button
+                        type="button"
+                        key={day.key}
+                        onClick={() => setSelectedCalendarDate(day.key)}
+                        className={`min-h-[88px] border-b border-r border-border p-2 text-left transition-colors hover:bg-muted/40 ${
+                          index % 7 === 6 ? "border-r-0" : ""
+                        } ${isSelected ? "bg-accent/10 ring-1 ring-inset ring-accent" : day.inMonth ? "bg-card" : "bg-muted/20"}`}
+                      >
+                        <div className="mb-1 flex items-center justify-between">
+                          <span className={`text-xs font-semibold ${day.inMonth ? "text-foreground" : "text-muted-foreground/60"}`}>{day.date.getDate()}</span>
+                          {day.isToday && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
+                        </div>
+                        <div className="space-y-1">
+                          {dayEvents.slice(0, 2).map((event) => (
+                            <div key={event.id} className="truncate rounded-[4px] border border-accent/20 bg-accent/10 px-1.5 py-1 text-[11px] font-medium text-foreground" title={event.title}>
+                              {event.title}
+                            </div>
+                          ))}
+                          {dayEvents.length > 2 && (
+                            <div className="text-[11px] font-medium text-muted-foreground">+{dayEvents.length - 2} {t("calendarMore")}</div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <aside className="bg-card p-4 lg:col-span-3">
+                <div className="mb-4">
+                  <h3 className="font-heading text-lg font-semibold text-foreground">{t("calendarAgenda")}</h3>
+                  <p className="text-sm text-muted-foreground">{selectedCalendarDate}</p>
+                </div>
+                <div className="space-y-3">
+                  {selectedDayEvents.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">{t("calendarNoDayEvents")}</div>
                   ) : (
-                    calendarEvents.map((ev) => {
-                      const urgency = getObligationUrgency(ev.due_date);
+                    selectedDayEvents.map((event) => {
+                      const urgency = getObligationUrgency(event.due_date);
                       return (
-                        <TableRow key={ev.id}>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                              <span className="text-sm font-medium">{ev.title}</span>
-                              <AdminStatusBadge tone={urgency.tone}>{urgency.label}</AdminStatusBadge>
+                        <div key={event.id} className="rounded-lg border border-border bg-background p-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <div className="font-medium text-foreground">{event.title}</div>
+                              <div className="mt-1 text-xs text-muted-foreground">{CALENDAR_EVENT_LABELS[event.event_type] ?? event.event_type}</div>
                             </div>
-                          </TableCell>
-                          <TableCell className="text-sm">{CALENDAR_EVENT_LABELS[ev.event_type] ?? ev.event_type}</TableCell>
-                          <TableCell className="text-sm tabular-nums">{ev.due_date}</TableCell>
-                          <TableCell className="text-right tabular-nums text-sm">
-                            {ev.amount ? formatMoney(Number(ev.amount)) : <span className="text-muted-foreground">—</span>}
-                          </TableCell>
-                          <TableCell>
-                            {ev.is_recurring && (
-                              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                                <Repeat className="h-3 w-3" />
-                                {ev.recurrence_period ?? "recurring"}
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex gap-1 justify-end">
-                              {!ev.is_completed && (
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  className="h-7 w-7 text-green-700"
-                                  title="Mark complete"
-                                  onClick={() => handleMarkComplete(ev.id)}
-                                  disabled={isPending}
-                                >
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                </Button>
-                              )}
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="h-7 w-7 text-destructive hover:text-destructive"
-                                onClick={() => handleDeleteCalEvent(ev.id)}
-                                disabled={isPending}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
+                            <AdminStatusBadge tone={urgency.tone}>{urgency.label}</AdminStatusBadge>
+                          </div>
+                          <div className="mt-3 flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">{event.is_recurring ? event.recurrence_period ?? "recurring" : t("calendarOneTime")}</span>
+                            <span className="font-semibold tabular-nums">{event.amount ? formatMoney(Number(event.amount)) : "—"}</span>
+                          </div>
+                          {event.notes && <p className="mt-2 text-xs text-muted-foreground">{event.notes}</p>}
+                          <div className="mt-3 flex justify-end gap-1">
+                            {!event.is_completed && (
+                              <Button size="sm" variant="outline" className="h-7 gap-1.5" onClick={() => handleMarkComplete(event.id)} disabled={isPending}>
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {t("calendarComplete")}
                               </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
+                            )}
+                            <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDeleteCalEvent(event.id)} disabled={isPending}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
                       );
                     })
                   )}
-                </TableBody>
-              </Table>
-            </AdminTableShell>
-          </AdminDataPanel>
+                </div>
+
+                <div className="mt-6 border-t border-border pt-4">
+                  <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">{t("calendarUpcoming")}</h3>
+                  <div className="space-y-2">
+                    {upcomingCalendarEvents.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">{t("noObligations")}</p>
+                    ) : (
+                      upcomingCalendarEvents.map((event) => (
+                        <button
+                          key={event.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCalendarDate(event.due_date);
+                            setCalendarMonth(startOfMonth(new Date(`${event.due_date}T00:00:00`)));
+                          }}
+                          className="flex w-full items-center justify-between gap-3 rounded-[4px] border border-border bg-card px-3 py-2 text-left hover:bg-muted/40"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium text-foreground">{event.title}</span>
+                            <span className="block text-xs text-muted-foreground">{event.due_date}</span>
+                          </span>
+                          <span className="shrink-0 text-sm font-semibold tabular-nums">{event.amount ? formatMoney(Number(event.amount)) : "—"}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {activeTab === "expenses" && (
+        <div className="space-y-7">
 
           {/* Manual Expenses */}
           <AdminDataPanel
