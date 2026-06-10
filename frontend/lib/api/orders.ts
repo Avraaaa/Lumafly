@@ -42,7 +42,7 @@ export async function listOrders(
   appendOptionalParam(searchParams, "offset", params.offset);
 
   const query = searchParams.toString();
-  return fetchWithAuth<AdminOrderListResponse>(`/orders${query ? `?${query}` : ""}`);
+  return fetchWithAuth<AdminOrderListResponse>(`/orders/${query ? `?${query}` : ""}`);
 }
 
 export async function getOrder(orderId: string): Promise<Order> {

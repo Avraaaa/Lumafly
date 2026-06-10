@@ -48,7 +48,7 @@ export async function listCustomers(
 
   const query = searchParams.toString();
   return fetchWithAuth<AdminCustomerListResponse>(
-    `/customers${query ? `?${query}` : ""}`,
+    `/customers/${query ? `?${query}` : ""}`,
   );
 }
 

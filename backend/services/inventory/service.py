@@ -87,7 +87,7 @@ async def get_stock_status(db: AsyncSession, shop_id: UUID) -> dict[str, Any]:
             LEFT JOIN categories c ON c.id = p.category_id
             WHERE p.shop_id = CAST(:shop_id AS uuid)
         """),
-        {"shop_id": str(shop_id), "low": LOW_STOCK_THRESHOLD, "today": today.isoformat()},
+        {"shop_id": str(shop_id), "low": LOW_STOCK_THRESHOLD, "today": today},
     )
     row = dict(result.mappings().one())
     return {
@@ -179,7 +179,7 @@ async def get_expiring_products(
             ORDER BY p.expiry_date ASC
             LIMIT 100
         """),
-        {"shop_id": str(shop_id), "cutoff": cutoff.isoformat()},
+        {"shop_id": str(shop_id), "cutoff": cutoff},
     )
     rows = result.mappings().all()
 

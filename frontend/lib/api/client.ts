@@ -250,7 +250,7 @@ export async function listProducts(params?: { search?: string; category_id?: str
   if (params?.offset !== undefined) searchParams.set("offset", params.offset.toString());
   
   const query = searchParams.toString();
-  return fetchWithAuth<ProductListResponse>(`/products${query ? `?${query}` : ""}`);
+  return fetchWithAuth<ProductListResponse>(`/products/${query ? `?${query}` : ""}`);
 }
 
 export async function getProduct(id: string) {
@@ -258,7 +258,7 @@ export async function getProduct(id: string) {
 }
 
 export async function createProduct(data: Record<string, unknown>) {
-  return fetchWithAuth<Product>("/products", {
+  return fetchWithAuth<Product>("/products/", {
     method: "POST",
     body: JSON.stringify(data),
   });
