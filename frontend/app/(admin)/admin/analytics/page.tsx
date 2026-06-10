@@ -112,11 +112,11 @@ function AnalyticsPageContent() {
 
   // Fetch search terms when tab is active
   useEffect(() => {
-    if (activeTab !== "search" || searchTerms.length > 0) return;
+    if (activeTab !== "search") return;
     fetchWithAuth<{ items: SearchTerm[] }>("/analytics/search-terms")
       .then((data) => setSearchTerms(data.items))
       .catch(() => toast.error(t("loadFailed")));
-  }, [activeTab, searchTerms.length, t]);
+  }, [activeTab, t]);
 
   // Fetch recent sales when tab is active
   useEffect(() => {
