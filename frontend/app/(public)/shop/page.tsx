@@ -9,6 +9,7 @@ import {
 import {
   getCampaignId,
   trackCampaignServerEvent,
+  trackServerEvent,
 } from "../campaign-server-tracking";
 import { localizedText } from "@/lib/locale-utils";
 
@@ -44,6 +45,10 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
     getLocale(),
     getTranslations("shop"),
   ]);
+
+  if (search) {
+    void trackServerEvent({ eventType: "search", metadata: { query: search } });
+  }
 
   if (campaignId) {
     await Promise.all([

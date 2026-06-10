@@ -20,6 +20,31 @@ export function campaignHref(path: string, campaignId?: string | null) {
   return `${path}${separator}cc_campaign=${encodeURIComponent(campaignId)}`;
 }
 
+export async function trackServerEvent({
+  eventType,
+  metadata,
+}: {
+  eventType: string;
+  metadata?: Record<string, unknown>;
+}) {
+  const shopId = process.env.NEXT_PUBLIC_SHOP_ID;
+  if (!shopId) return;
+  try {
+    await fetch(`${getApiBaseUrl()}/api/analytics/event`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify({
+        shop_id: shopId,
+        event_type: eventType,
+        metadata: { source: "storefront_server", ...metadata },
+      }),
+    });
+  } catch {
+    // Analytics must never block the storefront render.
+  }
+}
+
 export async function trackCampaignServerEvent({
   campaignId,
   eventType,
