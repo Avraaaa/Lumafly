@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CloudCamp - Finance / Cash Flow</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-secondary-container": "#612d00",
+                      "secondary": "#fc820c",
+                      "surface-container": "#edeef0",
+                      "secondary-fixed": "#ffdcc6",
+                      "on-secondary-fixed": "#301400",
+                      "on-secondary": "#ffffff",
+                      "primary-fixed-dim": "#bdc2ff",
+                      "surface-container-high": "#e7e8ea",
+                      "surface": "#f8f9fb",
+                      "primary": "#000666",
+                      "on-primary-container": "#747cd3",
+                      "tertiary-fixed-dim": "#c6c5d4",
+                      "surface-tint": "#4e56ab",
+                      "on-tertiary-fixed": "#191b25",
+                      "tertiary": "#000000",
+                      "on-secondary-fixed-variant": "#723600",
+                      "tertiary-fixed": "#e2e1f0",
+                      "surface-container-highest": "#e1e2e4",
+                      "on-surface-variant": "#464651",
+                      "surface-dim": "#d9dadc",
+                      "on-tertiary": "#ffffff",
+                      "on-primary-fixed-variant": "#353e91",
+                      "secondary-container": "#ffdcbe",
+                      "surface-container-lowest": "#ffffff",
+                      "error": "#ba1a1a",
+                      "outline-variant": "#c6c5d3",
+                      "inverse-primary": "#bdc2ff",
+                      "primary-container": "#dbe1ff",
+                      "primary-fixed": "#e0e0ff",
+                      "secondary-fixed-dim": "#ffb785",
+                      "inverse-surface": "#2e3132",
+                      "tertiary-container": "#191b25",
+                      "on-primary": "#ffffff",
+                      "surface-container-low": "#f2f4f6",
+                      "error-container": "#ffdad6",
+                      "surface-bright": "#f8f9fb",
+                      "surface-variant": "#e1e2e4",
+                      "background": "#f8f9fb",
+                      "on-error-container": "#93000a",
+                      "on-tertiary-container": "#828390",
+                      "on-surface": "#191c1e",
+                      "on-tertiary-fixed-variant": "#454652",
+                      "outline": "#eceef0",
+                      "inverse-on-surface": "#f0f1f3",
+                      "on-background": "#191c1e",
+                      "on-error": "#ffffff",
+                      "on-primary-fixed": "#010766"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.125rem",
+                      "lg": "0.25rem",
+                      "xl": "0.5rem",
+                      "full": "0.75rem"
+              },
+              "spacing": {
+                      "xl": "64px",
+                      "lg": "40px",
+                      "sm": "12px",
+                      "gutter": "24px",
+                      "container-max": "1280px",
+                      "xs": "4px",
+                      "md": "24px",
+                      "base": "8px",
+                      "sidebar": "280px",
+                      "topbar": "72px"
+              },
+              "fontFamily": {
+                      "headline-md": [
+                              "Playfair Display"
+                      ],
+                      "headline-lg": [
+                              "Playfair Display"
+                      ],
+                      "body-sm": [
+                              "IBM Plex Sans"
+                      ],
+                      "headline-lg-mobile": [
+                              "Playfair Display"
+                      ],
+                      "numeric-data": [
+                              "IBM Plex Sans"
+                      ],
+                      "label-md": [
+                              "IBM Plex Sans"
+                      ],
+                      "display-lg": [
+                              "Playfair Display"
+                      ],
+                      "body-lg": [
+                              "IBM Plex Sans"
+                      ],
+                      "body-md": [
+                              "IBM Plex Sans"
+                      ]
+              },
+              "fontSize": {
+                      "headline-md": [
+                              "24px",
+                              {
+                                      "lineHeight": "1.3",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "headline-lg": [
+                              "32px",
+                              {
+                                      "lineHeight": "1.2",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-sm": [
+                              "14px",
+                              {
+                                      "lineHeight": "1.5",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-lg-mobile": [
+                              "28px",
+                              {
+                                      "lineHeight": "1.2",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "numeric-data": [
+                              "28px",
+                              {
+                                      "fontWeight": "450"
+                              }
+                      ],
+                      "label-md": [
+                              "13px",
+                              {
+                                      "lineHeight": "1.0",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "500"
+                              }
+                      ],
+                      "display-lg": [
+                              "48px",
+                              {
+                                      "lineHeight": "1.1",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "body-lg": [
+                              "18px",
+                              {
+                                      "lineHeight": "1.6",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "body-md": [
+                              "16px",
+                              {
+                                      "lineHeight": "1.5",
+                                      "fontWeight": "400"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        
+        /* Sidebar styling overrides based on prompt strict requirements */
+        .sidebar-bg { background-color: #000666; }
+        .sidebar-active { background-color: rgba(255,255,255,0.1); border-left: 4px solid #fc820c; color: #ffffff; }
+        .sidebar-inactive { color: rgba(255,255,255,0.7); }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body-md h-screen flex overflow-hidden">
+<!-- Sidebar -->
+<aside class="sidebar-bg w-[280px] h-screen flex-shrink-0 flex flex-col fixed left-0 top-0 z-20">
+<div class="h-topbar flex flex-col justify-center px-md">
+<h1 class="font-headline-md text-headline-md text-on-primary">CloudCamp</h1>
+<p class="font-body-sm text-body-sm text-on-primary/70">Retail Intelligence</p>
+</div>
+<nav class="flex-1 py-md overflow-y-auto px-xs space-y-1">
+<a class="sidebar-inactive flex items-center px-sm py-2 mx-2 rounded hover:bg-white/5 transition-colors" href="#">
+<span class="material-symbols-outlined mr-sm">dashboard</span>
+<span class="font-label-md text-label-md">Overview</span>
+</a>
+<a class="sidebar-inactive flex items-center px-sm py-2 mx-2 rounded hover:bg-white/5 transition-colors" href="#">
+<span class="material-symbols-outlined mr-sm">payments</span>
+<span class="font-label-md text-label-md">Sales</span>
+</a>
+<a class="sidebar-inactive flex items-center px-sm py-2 mx-2 rounded hover:bg-white/5 transition-colors" href="#">
+<span class="material-symbols-outlined mr-sm">inventory_2</span>
+<span class="font-label-md text-label-md">Catalog</span>
+</a>
+<a class="sidebar-inactive flex items-center px-sm py-2 mx-2 rounded hover:bg-white/5 transition-colors" href="#">
+<span class="material-symbols-outlined mr-sm">group</span>
+<span class="font-label-md text-label-md">Customers</span>
+</a>
+<a class="sidebar-inactive flex items-center px-sm py-2 mx-2 rounded hover:bg-white/5 transition-colors" href="#">
+<span class="material-symbols-outlined mr-sm">trending_up</span>
+<span class="font-label-md text-label-md">Growth</span>
+</a>
+<a class="sidebar-active flex items-center px-sm py-2 mx-2 rounded" href="#">
+<span class="material-symbols-outlined mr-sm" style="font-variation-settings: 'FILL' 1;">account_balance</span>
+<span class="font-label-md text-label-md font-bold">Finance</span>
+</a>
+<a class="sidebar-inactive flex items-center px-sm py-2 mx-2 rounded hover:bg-white/5 transition-colors" href="#">
+<span class="material-symbols-outlined mr-sm">description</span>
+<span class="font-label-md text-label-md">Reports</span>
+</a>
+<a class="sidebar-inactive flex items-center px-sm py-2 mx-2 rounded hover:bg-white/5 transition-colors mt-lg" href="#">
+<span class="material-symbols-outlined mr-sm">settings</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+</nav>
+<div class="p-md">
+<div class="sidebar-inactive flex items-center space-x-sm">
+<span class="material-symbols-outlined">help</span>
+<span class="font-label-md text-label-md">Help &amp; Support</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Wrapper -->
+<div class="flex-1 flex flex-col ml-[280px] h-screen overflow-hidden">
+<!-- Top Navigation Bar -->
+<header class="h-topbar bg-surface-container-lowest border-b border-outline flex items-center justify-between px-md z-10 flex-shrink-0">
+<div class="flex items-center flex-1">
+<div class="relative w-64">
+<span class="material-symbols-outlined absolute left-sm top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+<input class="w-full pl-lg pr-sm py-2 border border-outline rounded bg-surface-container-low focus:border-primary focus:ring-1 focus:ring-primary text-body-sm font-body-sm transition-colors" placeholder="Search..." type="text"/>
+</div>
+</div>
+<div class="flex items-center space-x-md">
+<div class="flex space-x-sm text-on-surface-variant">
+<button class="p-1 hover:text-primary transition-colors"><span class="material-symbols-outlined">notifications</span></button>
+<button class="p-1 hover:text-primary transition-colors"><span class="material-symbols-outlined">account_circle</span></button>
+</div>
+<button class="bg-[#fc820c] text-on-secondary px-sm py-2 rounded font-label-md text-label-md hover:opacity-90 transition-opacity">
+                    Ask AI
+                </button>
+</div>
+</header>
+<!-- Scrollable Canvas -->
+<main class="flex-1 overflow-y-auto bg-background p-md pb-xl">
+<div class="max-w-container-max mx-auto space-y-md">
+<!-- Page Header -->
+<div class="space-y-sm mb-lg">
+<span class="font-label-md text-label-md text-on-tertiary-fixed-variant uppercase">FINANCE</span>
+<h2 class="font-headline-lg text-headline-lg text-primary">Finance</h2>
+<p class="font-body-md text-body-md text-on-surface-variant">Your overall financial health and operational performance.</p>
+</div>
+<!-- Tabs -->
+<div class="border-b border-outline mb-md">
+<nav class="flex space-x-lg">
+<button class="font-label-md text-label-md text-on-surface-variant pb-xs hover:text-primary transition-colors">Overview</button>
+<button class="font-label-md text-label-md text-on-surface-variant pb-xs hover:text-primary transition-colors">Profitability</button>
+<button class="font-label-md text-label-md text-on-surface-variant pb-xs hover:text-primary transition-colors">Expenses &amp; Obligations</button>
+<button class="font-label-md text-label-md text-primary pb-xs border-b-2 border-[#fc820c]">Cash Flow</button>
+</nav>
+</div>
+<!-- KPI Bento Grid -->
+<div class="grid grid-cols-4 gap-md mb-lg">
+<div class="bg-surface-container-lowest border border-outline rounded p-md flex flex-col justify-between h-32">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Expected In</span>
+<div class="font-numeric-data text-numeric-data text-primary tabular-nums">৳ 4,250,000</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline rounded p-md flex flex-col justify-between h-32">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Expected Out</span>
+<div class="font-numeric-data text-numeric-data text-primary tabular-nums">৳ 1,820,500</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline rounded p-md flex flex-col justify-between h-32">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Net Cash Flow</span>
+<div class="font-numeric-data text-numeric-data text-[#10b981] tabular-nums">৳ 2,429,500</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline rounded p-md flex flex-col justify-between h-32">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Projected Revenue</span>
+<div class="font-numeric-data text-numeric-data text-primary tabular-nums">৳ 5,100,000</div>
+</div>
+</div>
+<!-- Main Section: Cash Flow Timeline -->
+<div class="bg-surface-container-lowest border border-outline rounded overflow-hidden">
+<div class="p-md border-b border-outline">
+<h3 class="font-headline-md text-headline-md text-primary mb-xs">Cash Flow Timeline</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Expected inflows, outflows, and net movement by week.</p>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface border-b border-outline font-label-md text-label-md text-on-surface-variant">
+<th class="p-sm font-medium">Week</th>
+<th class="p-sm font-medium text-right">Expected In</th>
+<th class="p-sm font-medium text-right">Expected Out</th>
+<th class="p-sm font-medium text-right">Net</th>
+<th class="p-sm font-medium text-right">Revenue Paid</th>
+<th class="p-sm font-medium text-right">Projected Revenue</th>
+<th class="p-sm font-medium text-right">Expenses</th>
+</tr>
+</thead>
+<tbody class="font-body-sm text-body-sm tabular-nums">
+<tr class="border-b border-outline hover:bg-surface/50 transition-colors">
+<td class="p-sm">Week 1 (Oct 1 - Oct 7)</td>
+<td class="p-sm text-right">৳ 1,050,000</td>
+<td class="p-sm text-right">৳ 450,000</td>
+<td class="p-sm text-right text-[#10b981]">৳ 600,000</td>
+<td class="p-sm text-right">৳ 980,000</td>
+<td class="p-sm text-right">৳ 1,200,000</td>
+<td class="p-sm text-right">৳ 400,000</td>
+</tr>
+<tr class="border-b border-outline hover:bg-surface/50 transition-colors">
+<td class="p-sm">Week 2 (Oct 8 - Oct 14)</td>
+<td class="p-sm text-right">৳ 1,100,000</td>
+<td class="p-sm text-right">৳ 520,500</td>
+<td class="p-sm text-right text-[#10b981]">৳ 579,500</td>
+<td class="p-sm text-right">৳ 1,050,000</td>
+<td class="p-sm text-right">৳ 1,300,000</td>
+<td class="p-sm text-right">৳ 500,000</td>
+</tr>
+<tr class="border-b border-outline hover:bg-surface/50 transition-colors">
+<td class="p-sm">Week 3 (Oct 15 - Oct 21)</td>
+<td class="p-sm text-right">৳ 950,000</td>
+<td class="p-sm text-right">৳ 350,000</td>
+<td class="p-sm text-right text-[#10b981]">৳ 600,000</td>
+<td class="p-sm text-right">৳ 900,000</td>
+<td class="p-sm text-right">৳ 1,100,000</td>
+<td class="p-sm text-right">৳ 320,000</td>
+</tr>
+<tr class="hover:bg-surface/50 transition-colors">
+<td class="p-sm">Week 4 (Oct 22 - Oct 28)</td>
+<td class="p-sm text-right">৳ 1,150,000</td>
+<td class="p-sm text-right">৳ 500,000</td>
+<td class="p-sm text-right text-[#10b981]">৳ 650,000</td>
+<td class="p-sm text-right">৳ 1,100,000</td>
+<td class="p-sm text-right">৳ 1,500,000</td>
+<td class="p-sm text-right">৳ 480,000</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

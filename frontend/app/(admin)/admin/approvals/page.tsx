@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle,
   ChevronDown,
@@ -11,6 +13,7 @@ import {
   Plus,
 } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
+import { AdminTabs } from "@/components/admin/admin-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -104,7 +107,10 @@ export default function ApprovalsPage() {
   const t = useTranslations("adminApprovals");
   const tCommon = useTranslations("common");
   const tLabels = useTranslations("labels");
+  const tAdmin = useTranslations("admin");
   const locale = useLocale();
+  const pathname = usePathname();
+  const router = useRouter();
   const actionLocale = (locale === "bn" ? "bn" : "en") as ActionLocale;
 
   const [items, setItems] = useState<ApprovalItem[]>([]);
@@ -247,6 +253,15 @@ export default function ApprovalsPage() {
           <Plus className="mr-2 h-4 w-4" /> {t("createItem")}
         </Button>
       </div>
+
+      <AdminTabs
+        active={pathname.startsWith("/admin/approvals") ? "approvals" : "dashboard"}
+        onChange={(val) => router.push(val === "approvals" ? "/admin/approvals" : "/admin/dashboard")}
+        items={[
+          { value: "dashboard", label: tAdmin("nav.dashboard") },
+          { value: "approvals", label: tAdmin("nav.approvals") },
+        ]}
+      />
 
       {/* Create form */}
       {showCreate && (

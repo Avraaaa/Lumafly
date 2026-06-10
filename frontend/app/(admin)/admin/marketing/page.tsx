@@ -20,7 +20,9 @@ import {
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AdminPageHeader } from "@/components/admin/admin-ui";
+import { usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { AdminPageHeader, AdminTabs } from "@/components/admin/admin-ui";
 import {
   Dialog,
   DialogContent,
@@ -490,6 +492,9 @@ export default function MarketingPage() {
   const t = useTranslations("adminMarketing");
   const tLabels = useTranslations("labels");
   const tCommon = useTranslations("common");
+  const tAdmin = useTranslations("admin");
+  const pathname = usePathname();
+  const router = useRouter();
 
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [total, setTotal] = useState(0);
@@ -825,6 +830,15 @@ export default function MarketingPage() {
           </Button>
           </>
         }
+      />
+
+      <AdminTabs
+        active={pathname.startsWith("/admin/pricing") ? "pricing" : "marketing"}
+        onChange={(val) => router.push(val === "pricing" ? "/admin/pricing" : "/admin/marketing")}
+        items={[
+          { value: "marketing", label: tAdmin("nav.marketing") },
+          { value: "pricing", label: tAdmin("nav.pricing") },
+        ]}
       />
 
       {/* KPI Cards */}

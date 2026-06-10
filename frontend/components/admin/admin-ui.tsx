@@ -80,6 +80,7 @@ export function AdminKpiCard({
   sub,
   icon,
   tone = "default",
+  size = "default",
   className,
 }: {
   label: string;
@@ -87,6 +88,7 @@ export function AdminKpiCard({
   sub?: ReactNode;
   icon?: ReactNode;
   tone?: "default" | "accent" | "good" | "warn" | "danger";
+  size?: "default" | "sm";
   className?: string;
 }) {
   const toneClass = {
@@ -97,13 +99,15 @@ export function AdminKpiCard({
     danger: "border-l-destructive",
   }[tone];
 
+  const valueSize = size === "sm" ? "text-xl" : "text-3xl";
+
   return (
     <div className={cn("admin-kpi-card border-l-4", toneClass, className)}>
       <div className="flex items-start justify-between gap-4">
         <span className="admin-label">{label}</span>
         {icon && <span className="text-muted-foreground">{icon}</span>}
       </div>
-      <div className="mt-5 text-3xl font-semibold tabular-nums text-foreground">{value}</div>
+      <div className={cn("mt-5 font-semibold tabular-nums text-foreground", valueSize)}>{value}</div>
       {sub && <div className="mt-3 text-sm leading-6 text-muted-foreground">{sub}</div>}
     </div>
   );

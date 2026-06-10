@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Bot, User, ShieldCheck, Loader2, ChevronLeft, Tag, CheckCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { AdminTabs } from "@/components/admin/admin-ui";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -102,6 +105,9 @@ function roleIcon(role: string) {
 export default function ConversationsPage() {
   const t = useTranslations("adminConversations");
   const tLabels = useTranslations("labels");
+  const tAdmin = useTranslations("admin");
+  const pathname = usePathname();
+  const router = useRouter();
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -343,6 +349,15 @@ export default function ConversationsPage() {
           </Button>
         )}
       </div>
+
+      <AdminTabs
+        active={pathname.startsWith("/admin/conversations") ? "conversations" : "customers"}
+        onChange={(val) => router.push(val === "conversations" ? "/admin/conversations" : "/admin/customers")}
+        items={[
+          { value: "customers", label: tAdmin("nav.customers") },
+          { value: "conversations", label: tAdmin("nav.conversations") },
+        ]}
+      />
 
       <div className="rounded-md border">
         <Table>

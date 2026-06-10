@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Package,
@@ -18,6 +20,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
+import { AdminTabs } from "@/components/admin/admin-ui";
 import { getDashboardSummary, DashboardSummary } from "@/lib/api/client";
 import { localizeActionSummary, localizeActionType, localizePriority, localizeModule } from "@/lib/actionLocalize";
 import type { ActionLocale } from "@/lib/actionLocalize";
@@ -194,6 +197,8 @@ export default function DashboardPage() {
   const t = useTranslations("dashboard");
   const tAdmin = useTranslations("admin");
   const locale = useLocale();
+  const pathname = usePathname();
+  const router = useRouter();
   const actionLocale = (locale === "bn" ? "bn" : "en") as ActionLocale;
 
   const [stats, setStats] = useState<DashboardSummary | null>(null);
@@ -255,6 +260,15 @@ export default function DashboardPage() {
           </div>
         )}
       </div>
+
+      <AdminTabs
+        active={pathname.startsWith("/admin/approvals") ? "approvals" : "dashboard"}
+        onChange={(val) => router.push(val === "approvals" ? "/admin/approvals" : "/admin/dashboard")}
+        items={[
+          { value: "dashboard", label: tAdmin("nav.dashboard") },
+          { value: "approvals", label: tAdmin("nav.approvals") },
+        ]}
+      />
 
       {/* ── KPI row ──────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">

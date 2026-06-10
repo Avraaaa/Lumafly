@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Package,
   AlertTriangle,
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { AdminPageHeader } from "@/components/admin/admin-ui";
+import { AdminPageHeader, AdminTabs } from "@/components/admin/admin-ui";
 import {
   nextSort,
   sortItems,
@@ -127,6 +128,9 @@ function SectionHeader({ title, count }: { title: string; count?: number }) {
 export default function InventoryPage() {
   const t = useTranslations("adminInventory");
   const tLabels = useTranslations("labels");
+  const tAdmin = useTranslations("admin");
+  const pathname = usePathname();
+  const router = useRouter();
 
   const [status, setStatus] = useState<InventoryStatus | null>(null);
   const [lowStock, setLowStock] = useState<LowStockProduct[]>([]);
@@ -247,6 +251,19 @@ export default function InventoryPage() {
           </Button>
           </>
         }
+      />
+
+      <AdminTabs
+        active={
+          pathname.startsWith("/admin/categories") ? "categories" :
+          pathname.startsWith("/admin/inventory") ? "inventory" : "products"
+        }
+        onChange={(val) => router.push(`/admin/${val}`)}
+        items={[
+          { value: "products",   label: tAdmin("nav.products") },
+          { value: "categories", label: tAdmin("nav.categories") },
+          { value: "inventory",  label: tAdmin("nav.inventory") },
+        ]}
       />
 
       {genMsg && (

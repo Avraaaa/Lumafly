@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
-import { AdminPageHeader } from "@/components/admin/admin-ui";
+import { AdminPageHeader, AdminTabs } from "@/components/admin/admin-ui";
 import { fetchWithAuth } from "@/lib/api/client";
 import { toast } from "sonner";
 
@@ -77,30 +77,6 @@ function pct(rate: number | null | undefined): string {
 // ---------------------------------------------------------------------------
 type Tab = "behavior" | "sales" | "search" | "chat" | "funnels";
 
-function TabButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-        active
-          ? "bg-primary text-primary-foreground"
-          : "text-muted-foreground hover:text-foreground hover:bg-muted"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Inner page (uses useSearchParams)
 // ---------------------------------------------------------------------------
@@ -168,24 +144,17 @@ function AnalyticsPageContent() {
         description={t("daysLabel", { days: 30 })}
       />
 
-      {/* Tabs */}
-      <div className="flex gap-2 flex-wrap">
-        <TabButton active={activeTab === "behavior"} onClick={() => setTab("behavior")}>
-          {t("tabBehavior")}
-        </TabButton>
-        <TabButton active={activeTab === "sales"} onClick={() => setTab("sales")}>
-          {t("tabSales")}
-        </TabButton>
-        <TabButton active={activeTab === "search"} onClick={() => setTab("search")}>
-          {t("tabSearchTerms")}
-        </TabButton>
-        <TabButton active={activeTab === "chat"} onClick={() => setTab("chat")}>
-          {t("tabChatFeatures")}
-        </TabButton>
-        <TabButton active={activeTab === "funnels"} onClick={() => setTab("funnels")}>
-          {t("tabFunnels")}
-        </TabButton>
-      </div>
+      <AdminTabs
+        active={activeTab}
+        onChange={(val) => setTab(val as Tab)}
+        items={[
+          { value: "behavior", label: t("tabBehavior") },
+          { value: "sales",    label: t("tabSales") },
+          { value: "search",   label: t("tabSearchTerms") },
+          { value: "chat",     label: t("tabChatFeatures") },
+          { value: "funnels",  label: t("tabFunnels") },
+        ]}
+      />
 
       {/* Behavior tab */}
       {activeTab === "behavior" && (

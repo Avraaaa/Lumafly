@@ -6,7 +6,9 @@ import { Eye } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
-import { AdminPageHeader, AdminTableShell } from "@/components/admin/admin-ui";
+import { usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { AdminPageHeader, AdminTableShell, AdminTabs } from "@/components/admin/admin-ui";
 import {
   Table,
   TableBody,
@@ -71,6 +73,9 @@ function getCustomerSortValue(customer: Customer, key: CustomerSortKey): SortVal
 export default function AdminCustomersPage() {
   const t = useTranslations("adminCustomers");
   const tLabels = useTranslations("labels");
+  const tAdmin = useTranslations("admin");
+  const pathname = usePathname();
+  const router = useRouter();
 
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [segments, setSegments] = useState<CustomerSegmentSummary[]>([]);
@@ -136,6 +141,15 @@ export default function AdminCustomersPage() {
         eyebrow="Customers"
         title={t("title")}
         description={t("subtitle")}
+      />
+
+      <AdminTabs
+        active={pathname.startsWith("/admin/conversations") ? "conversations" : "customers"}
+        onChange={(val) => router.push(val === "conversations" ? "/admin/conversations" : "/admin/customers")}
+        items={[
+          { value: "customers", label: tAdmin("nav.customers") },
+          { value: "conversations", label: tAdmin("nav.conversations") },
+        ]}
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">

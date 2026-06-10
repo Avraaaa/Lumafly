@@ -1,53 +1,53 @@
 ---
 name: CloudCamp Retail Intelligence
 colors:
-  surface: '#f9f9f9'
-  surface-dim: '#dadada'
-  surface-bright: '#f9f9f9'
+  surface: '#f8f9fb'
+  surface-dim: '#d9dadc'
+  surface-bright: '#f8f9fb'
   surface-container-lowest: '#ffffff'
-  surface-container-low: '#f4f3f3'
-  surface-container: '#eeeeee'
-  surface-container-high: '#e8e8e8'
-  surface-container-highest: '#e2e2e2'
-  on-surface: '#1a1c1c'
-  on-surface-variant: '#444748'
-  inverse-surface: '#2f3131'
-  inverse-on-surface: '#f1f1f1'
-  outline: '#747878'
-  outline-variant: '#c4c7c7'
-  surface-tint: '#5f5e5e'
-  primary: '#171818'
+  surface-container-low: '#f2f4f6'
+  surface-container: '#eceeef'
+  surface-container-high: '#e7e8ea'
+  surface-container-highest: '#e1e2e4'
+  on-surface: '#191c1e'
+  on-surface-variant: '#454652'
+  inverse-surface: '#2e3132'
+  inverse-on-surface: '#f0f1f3'
+  outline: '#eceef0'
+  outline-variant: '#c6c5d3'
+  surface-tint: '#4e56ab'
+  primary: '#000000'
   on-primary: '#ffffff'
-  primary-container: '#2c2c2c'
-  on-primary-container: '#949393'
-  inverse-primary: '#c8c6c5'
-  secondary: '#3d6930'
+  primary-container: '#dbe1ff'
+  on-primary-container: '#747cd3'
+  inverse-primary: '#bdc2ff'
+  secondary: '#954a00'
   on-secondary: '#ffffff'
-  secondary-container: '#bdf1a8'
-  on-secondary-container: '#426f35'
-  tertiary: '#181816'
+  secondary-container: '#ffdcbe'
+  on-secondary-container: '#612d00'
+  tertiary: '#000000'
   on-tertiary: '#ffffff'
-  tertiary-container: '#2d2c2a'
-  on-tertiary-container: '#969390'
+  tertiary-container: '#191b25'
+  on-tertiary-container: '#828390'
   error: '#ba1a1a'
   on-error: '#ffffff'
   error-container: '#ffdad6'
   on-error-container: '#93000a'
-  primary-fixed: '#e4e2e1'
-  primary-fixed-dim: '#c8c6c5'
-  on-primary-fixed: '#1b1c1c'
-  on-primary-fixed-variant: '#474747'
-  secondary-fixed: '#bdf1a8'
-  secondary-fixed-dim: '#a2d48f'
-  on-secondary-fixed: '#022100'
-  on-secondary-fixed-variant: '#25501a'
-  tertiary-fixed: '#e6e2de'
-  tertiary-fixed-dim: '#c9c6c3'
-  on-tertiary-fixed: '#1c1b1a'
-  on-tertiary-fixed-variant: '#484644'
-  background: '#f9f9f9'
-  on-background: '#1a1c1c'
-  surface-variant: '#e2e2e2'
+  primary-fixed: '#e0e0ff'
+  primary-fixed-dim: '#bdc2ff'
+  on-primary-fixed: '#010766'
+  on-primary-fixed-variant: '#353e91'
+  secondary-fixed: '#ffdcc6'
+  secondary-fixed-dim: '#ffb785'
+  on-secondary-fixed: '#301400'
+  on-secondary-fixed-variant: '#723600'
+  tertiary-fixed: '#e2e1f0'
+  tertiary-fixed-dim: '#c6c5d4'
+  on-tertiary-fixed: '#191b25'
+  on-tertiary-fixed-variant: '#454652'
+  background: '#f8f9fb'
+  on-background: '#191c1e'
+  surface-variant: '#e1e2e4'
 typography:
   display-lg:
     fontFamily: Playfair Display
@@ -89,11 +89,11 @@ typography:
     fontFamily: IBM Plex Sans
     fontSize: 13px
     fontWeight: '500'
-    lineHeight: '1'
+    lineHeight: '1.0'
     letterSpacing: 0.05em
   numeric-data:
     fontFamily: IBM Plex Sans
-    fontSize: 16px
+    fontSize: 28px
     fontWeight: '450'
 rounded:
   sm: 0.125rem
@@ -103,61 +103,57 @@ rounded:
   xl: 0.75rem
   full: 9999px
 spacing:
-  base: 8px
   xs: 4px
+  base: 8px
   sm: 12px
   md: 24px
   lg: 40px
   xl: 64px
-  container-max: 1280px
   gutter: 24px
+  container-max: 1280px
 ---
 
 ## Brand & Style
-The design system is built on the philosophy of **Editorial Utility**. It bridges the gap between high-end commerce publications and functional accounting software. The brand personality is calm, authoritative, and helpful, designed to reduce the cognitive load for SME owners managing complex retail data.
+The brand personality is **Corporate Modern with an Editorial Edge**. It balances the systematic reliability of enterprise software with the sophisticated, high-end feel of a luxury publication. This "Elite Intelligence" aesthetic targets executive decision-makers who require data-heavy environments that remain legible, calm, and authoritative.
 
-The style is rooted in **Minimalism** with an **Editorial** lens. It prioritizes white space (specifically "warm space") and high-quality typography over decorative elements. The interface should feel like a well-laid-out broadsheet newspaper or a premium inventory ledger: structured, legible, and timeless. There are no shadows, no gradients, and no unnecessary layers. Depth is achieved through purposeful color shifts and thin, disciplined borders.
+The design utilizes a **Minimalist-Modular** approach, often referred to as "Bento-style" layouts, where information is contained in crisp, outlined modules. It avoids heavy shadows in favor of structural clarity, using high-contrast typography and a restrained color palette to define hierarchy.
 
 ## Colors
-The palette is anchored by a warm off-white surface (`#FDFCFB`) to eliminate the harsh glare of pure white screens, creating a "paper-like" reading experience. 
+The palette is anchored by a deep **Midnight Navy** (Primary), evoking stability and institutional trust. An **Energetic Orange** (Secondary) is used sparingly for "Ask AI" features and urgent calls-to-action, providing a vibrant counterpoint to the sober primary tone.
 
-- **Primary Canvas:** The primary text color is a soft charcoal (`#2C2C2C`), providing high contrast without the vibration of pure black.
-- **Functional Accents:** Status colors are intentionally muted to ensure they don't break the editorial flow. Green is used for growth and stability, Amber for items requiring attention, and Red for critical stock or financial alerts.
-- **Infrastructure:** Dividers and borders utilize a soft gray (`#E5E5E5`), acting as subtle guides rather than rigid barriers.
+Backgrounds utilize a cool-toned off-white (#f8f9fb) to reduce eye strain, while containers use pure white (#ffffff) to create a subtle layered effect against the background. State-driven colors, like the soft orange container for warnings, help draw immediate visual attention without overwhelming the user.
 
 ## Typography
-This design system employs a sophisticated dual-font strategy. 
+The system uses a high-contrast pairings: **Playfair Display** for headlines provides an editorial, authoritative feel, while **IBM Plex Sans** provides a technical, systematic clarity for data and UI controls.
 
-- **Display & Headlines:** Use **Playfair Display**. It provides a confident, editorial character for page titles and high-level summaries. It should be used sparingly to maintain its impact.
-- **Interface & UI:** Use **IBM Plex Sans**. It is a technical, neutral typeface that excels in data-heavy environments. 
-- **Tabular Data:** All metrics, prices, and IDs must use **Tabular Lining** figures (`tnum`, `lnum`) to ensure numbers align vertically in tables, facilitating quick scanning and comparison.
+- **Headlines:** Use Playfair Display with tight tracking for a premium "dashboard-as-a-report" aesthetic.
+- **Body & Data:** Use IBM Plex Sans. For financial or metric data, always use `tabular-nums` to ensure vertical alignment in tables and KPI grids.
+- **Labels:** Small caps or increased letter spacing (0.05em) should be applied to `label-md` when used for section headers or KPI titles to distinguish them from interactive text.
 
 ## Layout & Spacing
-The layout follows a **Fixed-Fluid Hybrid** model. The main content container is capped at 1280px to ensure line lengths remain readable for editorial content, while sidebars and navigation panels occupy fixed widths.
+The layout follows a **Fixed-Width Adaptive Grid**. The main content area is capped at `1280px` and centered on desktop to maintain readability. 
 
-- **Grid:** Use a 12-column grid for desktop with 24px gutters.
-- **Rhythm:** Spacing should be generous. Use 64px (`xl`) for section separation and 24px (`md`) for internal card/component padding. 
-- **Mobile:** On mobile devices, margins shrink to 16px, and multi-column tables should collapse into "card-list" views or utilize horizontal scrolling with frozen ID columns.
+- **Sidebar:** A fixed `256px` (64 units) sidebar houses primary navigation.
+- **Bento Grid:** KPIs and "Needs Attention" items are organized in a responsive grid. On mobile, these stack or move to a 2-column layout; on desktop, they expand to a 5-column or 3-column split.
+- **Rhythm:** An 8px base unit drives all spacing. Standard component padding is `24px` (md), while smaller utility elements use `12px` (sm).
 
 ## Elevation & Depth
-In line with the editorial aesthetic, this design system avoids shadows entirely. Depth is communicated through **Tonal Layering** and **Line Work**:
-
-- **Surface Levels:** The base canvas is `#FDFCFB`. Secondary surfaces (like sidebars or drawers) can use a very subtle shift to `#F5F3F1`.
-- **Outlines:** Instead of shadows, use 1px borders in `#E5E5E5` to define boundaries. 
-- **Modals & Drawers:** When an element is "elevated" (like a side-drawer for product details), use a solid 1px border and a semi-transparent overlay on the background content rather than a drop shadow. This maintains the flat, printed-matter feel.
+This system relies on **Low-Contrast Outlines** and **Tonal Layering** rather than traditional shadows. Depth is achieved through:
+- **Surface Tiers:** The background is `surface`, while cards and active modules are `surface-container-lowest` (pure white).
+- **Borders:** All cards and containers use a 1px solid border in `#eceef0`. This creates a crisp, architectural feel.
+- **Overlays:** Navigation headers use a `sticky` position with a bottom border to define the scroll plane, maintaining a flat but structured hierarchy.
+- **AI Highlight:** Use secondary-colored containers or subtle tinted backgrounds to elevate AI-generated content above standard manual data.
 
 ## Shapes
-Shapes are disciplined and mostly "Soft" (`roundedness: 1`). 
-
-- **Buttons & Inputs:** Use a 0.25rem (4px) corner radius. This is enough to feel approachable while remaining professional and structured.
-- **Large Containers:** Cards and major containers may use up to 0.5rem (8px), but never more. 
-- **Status Badges:** Use a pill shape (fully rounded) to differentiate them from interactive buttons or input fields.
+The shape language is **Conservative & Professional**. 
+- **Standard Corners:** Most UI components (buttons, cards, inputs) use a `4px` (0.25rem) radius. This sharp-but-not-harsh look maintains the serious, enterprise-focused tone.
+- **Pill Tags:** Use `full` rounding only for status chips or badges to make them visually distinct from buttons and cards.
+- **Data Visuals:** Progress bars and dividers should use slightly rounded ends (4px) to remain consistent with the container language.
 
 ## Components
-- **Buttons:** Primary buttons are solid charcoal (`#2C2C2C`) with white text. Secondary buttons are outlined with 1px `#E5E5E5`. No gradients.
-- **'Ask AI' Button:** A floating or anchored component using a distinct but muted accent (e.g., a very light tint of the primary color) with a subtle "sparkle" icon, styled as a refined assistant tool rather than a flashy toy.
-- **Tables:** The core of the platform. Use generous vertical padding (16px+). Headers should be `label-md` (uppercase, tracked out). No vertical lines; only horizontal dividers in `#E5E5E5`.
-- **Status Badges:** Muted background tints with dark text of the same hue (e.g., light green background with `#4A773C` text).
-- **Drawers:** Prefer right-aligned drawers for "Retailer Intelligence" deep-dives (e.g., clicking a product row) to maintain context of the main list.
-- **Tabs:** Use simple horizontal text tabs with a 2px bottom border on the active state. Avoid "boxed" or "pill" background tabs.
-- **Inputs:** Clean, 1px bordered boxes. Labels should always be visible above the field, never as placeholder text only.
+- **Buttons:** Primary buttons are solid blocks of color. The "Ask AI" button uses the Secondary color (#fc820c). Ghost buttons or outlined buttons use the `outline` color for borders.
+- **KPI Cards:** Minimalist blocks with a top-aligned label (uppercase) and a large, primary-colored numeric value.
+- **Action Items:** Use a horizontal layout with a priority badge, a descriptive sentence, and a trailing action button.
+- **Side Navigation:** Vertical list with high-contrast active states (white background for the active link against the navy sidebar). Icons are `Material Symbols Outlined`.
+- **Data Tables:** Bordered, no-frills design. Headers have a subtle background tint (#f8f9fb) and use the `label-md` type style.
+- **Input/Select:** Traditional boxed appearance with sharp corners (4px) and 1px borders. Use the Primary color for focus states.

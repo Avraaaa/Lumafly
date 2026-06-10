@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Plus, Trash2, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import { listCategories, deleteCategory } from "@/lib/api/client";
 import { Category } from "@/lib/types";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { AdminTabs } from "@/components/admin/admin-ui";
 
 type CategorySortKey = "name" | "slug" | "sortOrder";
 
@@ -38,6 +40,9 @@ function getCategorySortValue(category: Category, key: CategorySortKey): SortVal
 
 export default function CategoriesPage() {
   const t = useTranslations("adminCategories");
+  const tAdmin = useTranslations("admin");
+  const pathname = usePathname();
+  const router = useRouter();
   const tCommon = useTranslations("common");
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -102,6 +107,19 @@ export default function CategoriesPage() {
           <Plus className="mr-2 h-4 w-4" /> {t("addCategory")}
         </Button>
       </div>
+
+      <AdminTabs
+        active={
+          pathname.startsWith("/admin/categories") ? "categories" :
+          pathname.startsWith("/admin/inventory") ? "inventory" : "products"
+        }
+        onChange={(val) => router.push(`/admin/${val}`)}
+        items={[
+          { value: "products",   label: tAdmin("nav.products") },
+          { value: "categories", label: tAdmin("nav.categories") },
+          { value: "inventory",  label: tAdmin("nav.inventory") },
+        ]}
+      />
 
       <div className="flex items-center py-4">
         <Input

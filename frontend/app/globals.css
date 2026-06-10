@@ -304,11 +304,11 @@
   .admin-theme [data-slot="table"] {
     background: var(--card);
     font-size: 0.875rem;
+    table-layout: fixed;
   }
 
   .admin-theme [data-slot="table-header"] tr,
   .admin-theme table thead tr {
-    background: var(--background);
     border-bottom: 1px solid #c6c5d4;
   }
 
@@ -336,6 +336,18 @@
   .admin-theme table td {
     color: var(--foreground);
     vertical-align: middle;
+  }
+}
+
+@layer utilities {
+  /* Higher specificity than bg-muted/20 — wins within the utilities layer */
+  .admin-theme [data-slot="table-header"] [data-slot="table-row"] {
+    background-color: #d8dbe0;
+  }
+  /* Override whitespace-nowrap so columns can shrink to fit the page width */
+  .admin-theme [data-slot="table-head"],
+  .admin-theme [data-slot="table-cell"] {
+    white-space: normal;
   }
 }
 

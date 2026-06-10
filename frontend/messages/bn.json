@@ -290,7 +290,11 @@
     "validationFileSizeLimit": "ফাইলের আকার < ৫ এমবি হতে হবে",
     "saveProduct": "পণ্য সংরক্ষণ করুন",
     "saving": "সংরক্ষণ হচ্ছে...",
-    "productUpdatedVisible": "পণ্য আপডেট হয়েছে — স্টোরে সক্রিয় ও দৃশ্যমান"
+    "productUpdatedVisible": "পণ্য আপডেট হয়েছে — স্টোরে সক্রিয় ও দৃশ্যমান",
+    "pagePrev": "আগের পাতা",
+    "pageNext": "পরের পাতা",
+    "pageOf": "{total} এর মধ্যে {page} পাতা",
+    "pageShowing": "{total} টির মধ্যে {from}–{to} দেখানো হচ্ছে"
   },
   "adminCategories": {
     "title": "বিভাগসমূহ",
@@ -774,7 +778,20 @@
     "expenseCategoryMarketing": "বিপণন",
     "expenseCategorySupplies": "সরবরাহ",
     "expenseCategoryTransport": "পরিবহন",
-    "expenseCategoryOther": "অন্যান্য"
+    "expenseCategoryOther": "অন্যান্য",
+    "tabProfitability": "পণ্য মুনাফা",
+    "tabCashFlow": "নগদ প্রবাহ",
+    "tabExpenses": "ব্যয় ও দায়বদ্ধতা",
+    "obligationsTitle": "আসন্ন দায়বদ্ধতা",
+    "btnAddObligation": "দায়বদ্ধতা যোগ করুন",
+    "cashflowTitle": "নগদ প্রবাহের সময়রেখা",
+    "kpiExpectedIn": "প্রত্যাশিত আয়",
+    "kpiExpectedOut": "প্রত্যাশিত ব্যয়",
+    "kpiNetCashFlow": "নিট নগদ প্রবাহ",
+    "campaignProfitTitle": "ক্যাম্পেইন মুনাফা",
+    "noObligations": "কোনো আসন্ন দায়বদ্ধতা নেই।",
+    "noCashflow": "কোনো নগদ প্রবাহ ডেটা নেই।",
+    "noCampaigns": "কোনো ক্যাম্পেইন ডেটা নেই।"
   },
   "adminMarketing": {
     "title": "বিপণন",

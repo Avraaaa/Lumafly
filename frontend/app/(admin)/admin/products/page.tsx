@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Archive, Pencil } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -26,8 +26,10 @@ import { Product } from "@/lib/types";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { ImportDialog } from "@/components/admin/products/ImportDialog";
-import { AdminPageHeader, AdminTableShell } from "@/components/admin/admin-ui";
+import { AdminPageHeader, AdminTableShell, AdminTabs } from "@/components/admin/admin-ui";
 import { formatCurrency, formatNumber, localizedProductName } from "@/lib/locale-utils";
+
+const PAGE_SIZE = 10;
 
 type ProductSortKey = "name" | "sku" | "price" | "stock" | "status";
 
@@ -45,6 +47,9 @@ function getProductSortValue(product: Product, key: ProductSortKey): SortValue {
 function ProductsPageContent() {
   const t = useTranslations("adminProducts");
   const tCommon = useTranslations("common");
+  const tAdmin = useTranslations("admin");
+  const pathname = usePathname();
+  const router = useRouter();
   const locale = useLocale();
   const searchParams = useSearchParams();
   const highlightId = searchParams.get("highlight");
@@ -53,6 +58,7 @@ function ProductsPageContent() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [revision, setRevision] = useState(0);
+  const [page, setPage] = useState(1);
   const [activeHighlight, setActiveHighlight] = useState<string | null>(highlightId);
   const [sort, setSort] = useState<SortState<ProductSortKey>>({
     key: "name",
@@ -65,12 +71,30 @@ function ProductsPageContent() {
     [products, sort],
   );
 
+  const totalPages = Math.max(1, Math.ceil(sortedProducts.length / PAGE_SIZE));
+
+  const pagedProducts = useMemo(
+    () => sortedProducts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [sortedProducts, page],
+  );
+
   useEffect(() => {
     async function run() {
       setLoading(true);
       try {
-        const data = await listProducts({ search });
-        setProducts(data.items);
+        const BATCH = 100;
+        const first = await listProducts({ search, limit: BATCH, offset: 0 });
+        let allItems = first.items;
+        if (first.total > BATCH) {
+          const extraPages = Math.ceil((first.total - BATCH) / BATCH);
+          const rest = await Promise.all(
+            Array.from({ length: extraPages }, (_, i) =>
+              listProducts({ search, limit: BATCH, offset: (i + 1) * BATCH }),
+            ),
+          );
+          allItems = [...allItems, ...rest.flatMap((r) => r.items)];
+        }
+        setProducts(allItems);
       } catch {
         toast.error(t("loadFailed"));
       } finally {
@@ -89,6 +113,13 @@ function ProductsPageContent() {
     }
     return () => clearTimeout(timer);
   }, [activeHighlight, loading]);
+
+  // Jump to the page containing the highlighted product
+  useEffect(() => {
+    if (!activeHighlight || loading || sortedProducts.length === 0) return;
+    const idx = sortedProducts.findIndex((p) => p.id === activeHighlight);
+    if (idx !== -1) setPage(Math.floor(idx / PAGE_SIZE) + 1);
+  }, [activeHighlight, loading, sortedProducts]);
 
   async function handleArchive(id: string) {
     if (!confirm(t("archiveConfirm"))) return;
@@ -118,48 +149,69 @@ function ProductsPageContent() {
         }
       />
 
+      <AdminTabs
+        active={
+          pathname.startsWith("/admin/categories") ? "categories" :
+          pathname.startsWith("/admin/inventory") ? "inventory" : "products"
+        }
+        onChange={(val) => router.push(`/admin/${val}`)}
+        items={[
+          { value: "products",   label: tAdmin("nav.products") },
+          { value: "categories", label: tAdmin("nav.categories") },
+          { value: "inventory",  label: tAdmin("nav.inventory") },
+        ]}
+      />
+
       <div className="flex items-center">
         <Input
           placeholder={t("filterPlaceholder")}
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           className="max-w-sm"
         />
       </div>
 
       <AdminTableShell>
         <Table>
+          <colgroup>
+            <col style={{ width: "30%" }} />
+            <col style={{ width: "17%" }} />
+            <col style={{ width: "13%" }} />
+            <col style={{ width: "10%" }} />
+            <col style={{ width: "16%" }} />
+            <col style={{ width: "14%" }} />
+          </colgroup>
           <TableHeader>
             <TableRow>
               <SortableTableHead
                 label={t("colName")}
                 sortKey="name"
                 sort={sort}
-                onSort={(key) => setSort((current) => nextSort(current, key))}
+                onSort={(key) => { setSort((current) => nextSort(current, key)); setPage(1); }}
               />
               <SortableTableHead
                 label={t("colSku")}
                 sortKey="sku"
                 sort={sort}
-                onSort={(key) => setSort((current) => nextSort(current, key))}
+                onSort={(key) => { setSort((current) => nextSort(current, key)); setPage(1); }}
               />
               <SortableTableHead
                 label={t("colPrice")}
                 sortKey="price"
                 sort={sort}
-                onSort={(key) => setSort((current) => nextSort(current, key))}
+                onSort={(key) => { setSort((current) => nextSort(current, key)); setPage(1); }}
               />
               <SortableTableHead
                 label={t("colStock")}
                 sortKey="stock"
                 sort={sort}
-                onSort={(key) => setSort((current) => nextSort(current, key))}
+                onSort={(key) => { setSort((current) => nextSort(current, key)); setPage(1); }}
               />
               <SortableTableHead
                 label={t("colStatus")}
                 sortKey="status"
                 sort={sort}
-                onSort={(key) => setSort((current) => nextSort(current, key))}
+                onSort={(key) => { setSort((current) => nextSort(current, key)); setPage(1); }}
               />
               <TableHead className="text-right">{t("colActions")}</TableHead>
             </TableRow>
@@ -174,7 +226,7 @@ function ProductsPageContent() {
                 <TableCell colSpan={6} className="h-24 text-center">{t("noProducts")}</TableCell>
               </TableRow>
             ) : (
-              sortedProducts.map((product) => {
+              pagedProducts.map((product) => {
                 const isHighlighted = activeHighlight === product.id;
                 const displayName = localizedProductName(product, locale) || product.name;
                 return (
@@ -216,6 +268,39 @@ function ProductsPageContent() {
             )}
           </TableBody>
         </Table>
+
+        {!loading && sortedProducts.length > PAGE_SIZE && (
+          <div className="flex items-center justify-between border-t border-border px-5 py-3">
+            <p className="text-sm text-muted-foreground">
+              {t("pageShowing", {
+                from: (page - 1) * PAGE_SIZE + 1,
+                to: Math.min(page * PAGE_SIZE, sortedProducts.length),
+                total: sortedProducts.length,
+              })}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage((p) => p - 1)}
+                disabled={page === 1}
+              >
+                {t("pagePrev")}
+              </Button>
+              <span className="text-sm text-muted-foreground">
+                {t("pageOf", { page, total: totalPages })}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage((p) => p + 1)}
+                disabled={page === totalPages}
+              >
+                {t("pageNext")}
+              </Button>
+            </div>
+          </div>
+        )}
       </AdminTableShell>
     </div>
   );

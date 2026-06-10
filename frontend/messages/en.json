@@ -290,7 +290,11 @@
     "validationFileSizeLimit": "File size must be < 5MB",
     "saveProduct": "Save Product",
     "saving": "Saving...",
-    "productUpdatedVisible": "Product updated — active and visible in store"
+    "productUpdatedVisible": "Product updated — active and visible in store",
+    "pagePrev": "Previous",
+    "pageNext": "Next",
+    "pageOf": "Page {page} of {total}",
+    "pageShowing": "Showing {from}–{to} of {total}"
   },
   "adminCategories": {
     "title": "Categories",
@@ -774,7 +778,20 @@
     "expenseCategoryMarketing": "Marketing",
     "expenseCategorySupplies": "Supplies",
     "expenseCategoryTransport": "Transport",
-    "expenseCategoryOther": "Other"
+    "expenseCategoryOther": "Other",
+    "tabProfitability": "Profitability",
+    "tabCashFlow": "Cash Flow",
+    "tabExpenses": "Expenses & Obligations",
+    "obligationsTitle": "Upcoming Obligations",
+    "btnAddObligation": "Add Obligation",
+    "cashflowTitle": "Cash Flow Timeline",
+    "kpiExpectedIn": "Expected In",
+    "kpiExpectedOut": "Expected Out",
+    "kpiNetCashFlow": "Net Cash Flow",
+    "campaignProfitTitle": "Campaign Profitability",
+    "noObligations": "No upcoming obligations. Add one to track VAT, rent, payroll, etc.",
+    "noCashflow": "No cash flow data available.",
+    "noCampaigns": "No campaign data available."
   },
   "adminMarketing": {
     "title": "Marketing",

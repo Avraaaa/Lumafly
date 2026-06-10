@@ -31,7 +31,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AdminPageHeader } from "@/components/admin/admin-ui";
+import { usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { AdminPageHeader, AdminTabs } from "@/components/admin/admin-ui";
 import { translatePricingTier, translatePriority } from "@/lib/i18n-labels";
 import {
   nextSort,
@@ -269,6 +271,9 @@ function getVerdictLabel(verdict: PricingVerdictCategory, t: ReturnType<typeof u
 export default function PricingPage() {
   const t = useTranslations("adminPricing");
   const tLabels = useTranslations("labels");
+  const tAdmin = useTranslations("admin");
+  const pathname = usePathname();
+  const router = useRouter();
   const [summary, setSummary] = useState<PricingAnalysisSummary | null>(null);
   const [items, setItems] = useState<PricingAnalysisItem[]>([]);
   const [competitors, setCompetitors] = useState<CompetitorPriceItem[]>([]);
@@ -609,6 +614,15 @@ export default function PricingPage() {
           )}
           </>
         }
+      />
+
+      <AdminTabs
+        active={pathname.startsWith("/admin/pricing") ? "pricing" : "marketing"}
+        onChange={(val) => router.push(val === "pricing" ? "/admin/pricing" : "/admin/marketing")}
+        items={[
+          { value: "marketing", label: tAdmin("nav.marketing") },
+          { value: "pricing", label: tAdmin("nav.pricing") },
+        ]}
       />
 
       <Dialog open={scrapeDialogOpen} onOpenChange={setScrapeDialogOpen}>
