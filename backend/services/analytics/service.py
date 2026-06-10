@@ -214,6 +214,10 @@ async def get_chat_feature_topics_by_sku(
     rows = await db.execute(
         text(f"""
             SELECT
+                COALESCE(
+                    m.metadata->'context'->>'context_sku',
+                    m.metadata->'context'->>'primary_sku'
+                ) AS sku,
                 topic,
                 COUNT(*)::int AS count
             FROM chat_conversations c
@@ -225,13 +229,13 @@ async def get_chat_feature_topics_by_sku(
               AND m.role = 'customer'
               AND m.created_at >= :since
               {sku_filter}
-            GROUP BY topic
-            ORDER BY count DESC
+            GROUP BY sku, topic
+            ORDER BY count DESC, sku NULLS LAST
             LIMIT :limit
         """),
         params,
     )
-    return [{"topic": row["topic"], "count": row["count"]} for row in rows.mappings().all()]
+    return [{"sku": row["sku"], "topic": row["topic"], "count": row["count"]} for row in rows.mappings().all()]
 
 
 async def get_add_to_cart_conversion(

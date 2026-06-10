@@ -37,6 +37,7 @@ interface SearchTerm {
 interface ChatFeatureTopic {
   topic: string;
   count: number;
+  sku: string | null;
 }
 
 interface FrequentlyBought {
@@ -331,15 +332,17 @@ function AnalyticsPageContent() {
             <table className="w-full text-sm">
               <thead className="bg-muted/50">
                 <tr>
+                  <th className="text-left px-4 py-2 font-medium">{t("colSku")}</th>
                   <th className="text-left px-4 py-2 font-medium">{t("colTopic")}</th>
                   <th className="text-right px-4 py-2 font-medium">{t("colCount")}</th>
                 </tr>
               </thead>
               <tbody>
                 {chatFeatures.length === 0 ? (
-                  <tr><td colSpan={2} className="text-center py-6 text-muted-foreground">{t("noData")}</td></tr>
+                  <tr><td colSpan={3} className="text-center py-6 text-muted-foreground">{t("noData")}</td></tr>
                 ) : chatFeatures.map((row, i) => (
                   <tr key={i} className="border-t hover:bg-muted/20">
+                    <td className="px-4 py-2 font-mono text-xs">{row.sku ?? "—"}</td>
                     <td className="px-4 py-2 capitalize">{row.topic.replace(/_/g, " ")}</td>
                     <td className="px-4 py-2 text-right font-semibold">{row.count}</td>
                   </tr>
