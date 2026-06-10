@@ -7,11 +7,11 @@ ENV PYTHONUNBUFFERED=1
 
 # Install system dependencies
 
-RUN apt-get update && apt-get install -y --no-install-recommends 
-build-essential 
-libpq-dev 
-curl 
-&& rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libpq-dev \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
 
 # Copy only production requirements first for Docker cache
 
@@ -19,8 +19,10 @@ COPY backend/requirements-prod.txt ./requirements-prod.txt
 
 # Install Python dependencies
 
-RUN python -m pip install --upgrade pip 
-&& pip install --no-cache-dir -r requirements-prod.txt
+RUN python -m pip install --upgrade pip \
+    && pip install --no-cache-dir \
+        --extra-index-url https://download.pytorch.org/whl/cpu \
+        -r requirements-prod.txt
 
 # Verify important runtime dependency is installed
 
