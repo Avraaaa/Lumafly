@@ -499,33 +499,8 @@ export default function FinancePage() {
       {/* ── Page Header ──────────────────────────────────────────────────── */}
       <AdminPageHeader
         title="Finance"
-        heroColor="#7A5A2E"
+        heroColor="#263238"
         description={t("subtitle")}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {([30, 60, 90] as const).map((d) => (
-              <Button
-                key={d}
-                size="sm"
-                variant={periodDays === d ? "default" : "outline"}
-                onClick={() => setPeriodDays(d)}
-                className="h-8 px-3 text-xs"
-              >
-                {t(`period${d}d` as "period30d" | "period60d" | "period90d")}
-              </Button>
-            ))}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleExportCSV}
-              disabled={isPending}
-              className="h-8 gap-1.5"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export CSV
-            </Button>
-          </div>
-        }
       />
 
       {loadError && (
@@ -548,6 +523,30 @@ export default function FinancePage() {
           { value: "calendar",      label: t("tabCalendar") },
         ]}
       />
+
+      <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-border bg-white p-4 shadow-sm">
+        {([30, 60, 90] as const).map((d) => (
+          <Button
+            key={d}
+            size="sm"
+            variant={periodDays === d ? "default" : "outline"}
+            onClick={() => setPeriodDays(d)}
+            className="h-8 px-3 text-xs"
+          >
+            {t(`period${d}d` as "period30d" | "period60d" | "period90d")}
+          </Button>
+        ))}
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={handleExportCSV}
+          disabled={isPending}
+          className="h-8 gap-1.5"
+        >
+          <Download className="h-3.5 w-3.5" />
+          Export CSV
+        </Button>
+      </div>
 
       {/* ── OVERVIEW TAB ─────────────────────────────────────────────────── */}
       {activeTab === "overview" && (

@@ -268,7 +268,7 @@ export default function ApprovalsPage() {
     <div className="space-y-7 pb-12">
       <AdminPageHeader
         title="Overview"
-        heroColor="#1E3A48"
+        heroColor="#1a237e"
         description={t("subtitle")}
         actions={
           <div className="rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-white backdrop-blur-sm">

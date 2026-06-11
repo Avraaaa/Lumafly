@@ -12,13 +12,13 @@ import { adminNavItems, isAdminNavItemActive } from "@/components/admin/admin-na
 import { cn } from "@/lib/utils";
 
 const ADMIN_MAIN_MENU_COLORS: Record<string, string> = {
-  overview: "#1E3A48",
-  sales: "#8A4D3A",
-  catalog: "#5A5070",
-  customers: "#2A5A7A",
-  growth: "#3F7A5B",
-  finance: "#A46F2A",
-  reports: "#9F3F58",
+  overview: "#1a237e",
+  sales: "#e67300",
+  catalog: "#4c56af",
+  customers: "#1a237e",
+  growth: "#e67300",
+  finance: "#263238",
+  reports: "#4c56af",
 };
 
 export function AdminShell({
@@ -105,10 +105,10 @@ function AdminSidebar({
     <aside className={cn("fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-border bg-white text-foreground lg:z-40", className)}>
       <div className="px-7 pb-8 pt-8">
         <Link href="/admin/dashboard" onClick={onNavigate} className="block">
-          <div className="font-heading text-3xl font-semibold leading-none text-[#172033]">
+          <div className="font-heading text-3xl font-semibold leading-none text-[#191c1e]">
             Lumafly
           </div>
-          <div className="mt-2 text-sm font-semibold tracking-[0.12em] text-[#68727A]">
+          <div className="mt-2 text-sm font-semibold tracking-[0.12em] text-[#767683]">
             Retail Intelligence
           </div>
         </Link>
@@ -125,9 +125,9 @@ function AdminSidebar({
                 href={item.href}
                 onClick={onNavigate}
                 className={cn(
-                  "group relative flex min-h-12 items-center gap-4 rounded-lg px-4 py-3 text-sm font-semibold tracking-[0.02em] text-[#4F5B66] transition-colors",
-                  active && "bg-[#2A5A7A] text-white shadow-sm",
-                  !active && "hover:bg-[#F5F7F2] hover:text-[#172033]",
+                  "group relative flex min-h-12 items-center gap-4 rounded-lg px-4 py-3 text-sm font-semibold tracking-[0.02em] text-[#767683] transition-colors",
+                  active && "bg-[#1a237e] text-white shadow-sm",
+                  !active && "hover:bg-[#f2f4f6] hover:text-[#191c1e]",
                 )}
               >
                 <span className="shrink-0" style={{ color: active ? "#FFFFFF" : itemColor }}>
@@ -136,30 +136,6 @@ function AdminSidebar({
                 <span>{t(`nav.${item.labelKey}` as Parameters<typeof t>[0])}</span>
               </Link>
 
-              {active && item.children && item.children.length > 0 && (
-                <div className="ml-9 mt-1 space-y-0.5 border-l border-[#D8DED5] pl-3">
-                  {item.children.map((child) => {
-                    const ChildIcon = child.icon;
-                    const childActive =
-                      pathname === child.href || pathname.startsWith(`${child.href}/`);
-                    return (
-                      <Link
-                        key={`${item.labelKey}-${child.href}`}
-                        href={child.href}
-                        onClick={onNavigate}
-                        className={cn(
-                          "flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-[#68727A] transition-colors",
-                          childActive && "bg-[#E3EDF3] text-[#2A5A7A]",
-                          !childActive && "hover:bg-[#F5F7F2] hover:text-[#172033]",
-                        )}
-                      >
-                        <ChildIcon className="h-3.5 w-3.5" />
-                        <span>{t(`nav.${child.labelKey}` as Parameters<typeof t>[0])}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
             </div>
           );
         })}
@@ -169,12 +145,12 @@ function AdminSidebar({
         <Link
           href="/admin/assistant"
           onClick={onNavigate}
-          className="mb-4 flex h-12 items-center justify-center gap-2 rounded-lg bg-[#172033] text-sm font-semibold text-white transition-colors hover:bg-[#243352]"
+          className="mb-4 flex h-12 items-center justify-center gap-2 rounded-lg bg-[#1a237e] text-sm font-semibold text-white transition-colors hover:bg-[#283593]"
         >
           <Sparkles className="h-4 w-4" />
           {t("nav.askAI")}
         </Link>
-        <div className="truncate text-xs text-[#68727A]">{userEmail}</div>
+        <div className="truncate text-xs text-[#767683]">{userEmail}</div>
       </div>
     </aside>
   );

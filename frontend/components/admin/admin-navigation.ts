@@ -129,6 +129,8 @@ export const adminNavItems: AdminNavItem[] = [
 ];
 
 export function isAdminNavItemActive(item: AdminNavItem, pathname: string) {
-  if (item.match.includes("/admin") && pathname === "/admin") return true;
-  return item.match.some((match) => pathname === match || pathname.startsWith(`${match}/`));
+  return item.match.some((match) => {
+    if (match === "/admin") return pathname === "/admin";
+    return pathname === match || pathname.startsWith(`${match}/`);
+  });
 }

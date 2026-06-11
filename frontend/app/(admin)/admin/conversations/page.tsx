@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { Bot, User, ShieldCheck, Loader2, ChevronLeft, Tag, CheckCircle, Eye } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { AdminTabs } from "@/components/admin/admin-ui";
+import { AdminPageHeader, AdminTableShell, AdminTabs } from "@/components/admin/admin-ui";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -323,11 +323,26 @@ export default function ConversationsPage() {
   ).length;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-4">
+    <div className="space-y-8 pb-12">
+      <AdminPageHeader
+        title="Customers"
+        heroColor="#1a237e"
+        description={t("subtitle")}
+      />
+
+      <AdminTabs
+        active={pathname.startsWith("/admin/conversations") ? "conversations" : "customers"}
+        onChange={(val) => router.push(val === "conversations" ? "/admin/conversations" : "/admin/customers")}
+        items={[
+          { value: "customers", label: tAdmin("nav.customers") },
+          { value: "conversations", label: tAdmin("nav.conversations") },
+        ]}
+      />
+
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
-          <p className="text-sm text-muted-foreground mt-1">{t("subtitle")}</p>
+          <h2 className="text-xl font-semibold tracking-tight">{t("title")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         {resolvableCount > 0 && (
           <Button
@@ -350,16 +365,7 @@ export default function ConversationsPage() {
         )}
       </div>
 
-      <AdminTabs
-        active={pathname.startsWith("/admin/conversations") ? "conversations" : "customers"}
-        onChange={(val) => router.push(val === "conversations" ? "/admin/conversations" : "/admin/customers")}
-        items={[
-          { value: "customers", label: tAdmin("nav.customers") },
-          { value: "conversations", label: tAdmin("nav.conversations") },
-        ]}
-      />
-
-      <div className="rounded-md border">
+      <AdminTableShell>
         <Table style={{ tableLayout: "fixed" }}>
           <colgroup>
             <col style={{ width: "30%" }} />
@@ -448,7 +454,7 @@ export default function ConversationsPage() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </AdminTableShell>
     </div>
   );
 }

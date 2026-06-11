@@ -139,16 +139,8 @@ function ProductsPageContent() {
     <div className="space-y-8 pb-12">
       <AdminPageHeader
         title="Catalog"
-        heroColor="#5A5070"
+        heroColor="#263238"
         description="Manage your product listings, pricing, stock, and storefront visibility."
-        actions={
-          <>
-          <ImportDialog onSuccess={() => setRevision((v) => v + 1)} />
-          <Link href="/admin/products/new" className={buttonVariants()}>
-            <Plus className="mr-2 h-4 w-4" /> {t("addProduct")}
-          </Link>
-          </>
-        }
       />
 
       <AdminTabs
@@ -164,13 +156,19 @@ function ProductsPageContent() {
         ]}
       />
 
-      <div className="flex items-center">
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <Input
           placeholder={t("filterPlaceholder")}
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           className="max-w-sm"
         />
+        <div className="flex flex-wrap gap-2">
+          <ImportDialog onSuccess={() => setRevision((v) => v + 1)} />
+          <Link href="/admin/products/new" className={buttonVariants()}>
+            <Plus className="mr-2 h-4 w-4" /> {t("addProduct")}
+          </Link>
+        </div>
       </div>
 
       <AdminTableShell>

@@ -153,8 +153,9 @@ export default function AssistantPage() {
         eyebrow="Ask AI"
         title="Business Assistant"
         description="Ask business questions about your catalog, orders, inventory, pricing, customers, and campaigns."
-        actions={
-          <>
+      />
+
+      <div className="flex flex-wrap justify-end gap-2 rounded-xl border border-border bg-white p-4 shadow-sm">
           {messages.length > 1 && (
             <Button
               variant="outline"
@@ -193,9 +194,7 @@ export default function AssistantPage() {
             )}
             Index Knowledge
           </Button>
-          </>
-        }
-      />
+      </div>
 
       {/* Message thread */}
       <div className="flex-1 overflow-y-auto rounded-lg border border-border bg-muted/20 p-4 space-y-4">

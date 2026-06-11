@@ -176,36 +176,8 @@ export default function InventoryPage() {
     <div className="space-y-8 pb-12">
       <AdminPageHeader
         title="Catalog"
-        heroColor="#3F7A5B"
+        heroColor="#4c56af"
         description={t("subtitle")}
-        actions={
-          <>
-          <Button variant="outline" size="sm" onClick={load} disabled={loading}>
-            <RefreshCw className="h-4 w-4 mr-1" />
-            {t("btnRefresh")}
-          </Button>
-          {suggestions.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleClear}
-              disabled={isPending || loading}
-              className="text-destructive hover:text-destructive hover:bg-destructive/10"
-            >
-              <Trash2 className="h-4 w-4 mr-1" />
-              {t("btnClearSuggestions")}
-            </Button>
-          )}
-          <Button size="sm" onClick={handleGenerate} disabled={isPending || loading}>
-            {isPending ? (
-              <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4 mr-1" />
-            )}
-            {t("btnGenerateSuggestions")}
-          </Button>
-          </>
-        }
       />
 
       <AdminTabs
@@ -220,6 +192,33 @@ export default function InventoryPage() {
           { value: "inventory",  label: tAdmin("nav.inventory") },
         ]}
       />
+
+      <div className="flex flex-wrap justify-end gap-2 rounded-xl border border-border bg-white p-4 shadow-sm">
+        <Button variant="outline" size="sm" onClick={load} disabled={loading}>
+          <RefreshCw className="h-4 w-4 mr-1" />
+          {t("btnRefresh")}
+        </Button>
+        {suggestions.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleClear}
+            disabled={isPending || loading}
+            className="text-destructive hover:text-destructive hover:bg-destructive/10"
+          >
+            <Trash2 className="h-4 w-4 mr-1" />
+            {t("btnClearSuggestions")}
+          </Button>
+        )}
+        <Button size="sm" onClick={handleGenerate} disabled={isPending || loading}>
+          {isPending ? (
+            <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+          ) : (
+            <RefreshCw className="h-4 w-4 mr-1" />
+          )}
+          {t("btnGenerateSuggestions")}
+        </Button>
+      </div>
 
       {genMsg && (
         <div className="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 flex items-center gap-2">

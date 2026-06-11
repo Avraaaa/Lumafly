@@ -776,40 +776,8 @@ export default function MarketingPage() {
       {/* Header */}
       <AdminPageHeader
         title="Growth"
-        heroColor="#4F6F52"
+        heroColor="#964900"
         description="Optimize campaigns, pricing, copy, and market reach."
-        actions={
-          <>
-          {suggestions.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleClearSuggestions}
-              disabled={isPending}
-              className="text-destructive hover:text-destructive hover:bg-destructive/10"
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              {t("btnClearSuggestions")}
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleGenerateSuggestions}
-            disabled={isPending}
-          >
-            {isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="mr-2 h-4 w-4" />
-            )}
-            {t("btnGenerateSuggestions")}
-          </Button>
-          <Button size="sm" onClick={() => { resetForm(); setShowCreate(true); loadProducts(); }}>
-            <Plus className="mr-2 h-4 w-4" /> {t("btnNewCampaign")}
-          </Button>
-          </>
-        }
       />
 
       <AdminTabs
@@ -820,6 +788,37 @@ export default function MarketingPage() {
           { value: "pricing", label: tAdmin("nav.pricing") },
         ]}
       />
+
+      <div className="flex flex-wrap justify-end gap-2 rounded-xl border border-border bg-white p-4 shadow-sm">
+        {suggestions.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleClearSuggestions}
+            disabled={isPending}
+            className="text-destructive hover:text-destructive hover:bg-destructive/10"
+          >
+            <Trash2 className="mr-2 h-4 w-4" />
+            {t("btnClearSuggestions")}
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleGenerateSuggestions}
+          disabled={isPending}
+        >
+          {isPending ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <Sparkles className="mr-2 h-4 w-4" />
+          )}
+          {t("btnGenerateSuggestions")}
+        </Button>
+        <Button size="sm" onClick={() => { resetForm(); setShowCreate(true); loadProducts(); }}>
+          <Plus className="mr-2 h-4 w-4" /> {t("btnNewCampaign")}
+        </Button>
+      </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

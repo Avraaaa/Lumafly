@@ -109,7 +109,7 @@ export default function AdminOrdersPage() {
     <div className="space-y-8 pb-12">
       <AdminPageHeader
         title="Sales"
-        heroColor="#8A4D3A"
+        heroColor="#fc820c"
         description={t("subtitle")}
       />
 

@@ -429,16 +429,6 @@ export default function AdminDocsPage() {
         title="Docs & Pitch Deck"
         heroColor="#243352"
         description="Control public documentation visibility and edit all pitch deck content."
-        actions={
-          <Link
-            href="/docs"
-            target="_blank"
-            className="flex items-center gap-2 rounded-lg border border-white/30 bg-white/15 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/25"
-          >
-            <ExternalLink className="h-4 w-4" />
-            View /docs
-          </Link>
-        }
       />
 
       <AdminTabs
@@ -451,6 +441,17 @@ export default function AdminDocsPage() {
           { value: "tech", label: "Tech & Roadmap" },
         ]}
       />
+
+      <div className="flex justify-end rounded-xl border border-border bg-white p-4 shadow-sm">
+        <Link
+          href="/docs"
+          target="_blank"
+          className="flex items-center gap-2 rounded-lg border border-border bg-white px-4 py-2 text-sm font-medium text-[#172033] transition-colors hover:bg-[#F5F7F2]"
+        >
+          <ExternalLink className="h-4 w-4" />
+          View /docs
+        </Link>
+      </div>
 
       <div className="pt-2">
         {tab === "access" && <AccessTab />}

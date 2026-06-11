@@ -36,11 +36,11 @@ const JOB_STATUS_LABEL: Record<string, string> = {
 };
 
 const JOB_STATUS_COLOR: Record<string, string> = {
-  pending: "bg-[#ECEEF0] text-[#5F6670]",
-  running: "bg-[#E3EDF3] text-[#2A5A7A]",
-  completed: "bg-[#E6EEE7] text-[#2F6B4F]",
-  failed: "bg-[#F1DDE2] text-[#8A2F45]",
-  blocked: "bg-[#F2E7D2] text-[#8A5A1F]",
+  pending: "bg-[#eceef0] text-[#454652]",
+  running: "bg-[#e0e0ff] text-[#343d96]",
+  completed: "bg-[#e8f5e9] text-[#1b5e20]",
+  failed: "bg-[#ffdad6] text-[#93000a]",
+  blocked: "bg-[#ffdcc6] text-[#723600]",
 };
 
 const MATCH_TIER_LABEL: Record<string, string> = {

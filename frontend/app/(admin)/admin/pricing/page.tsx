@@ -565,11 +565,21 @@ export default function PricingPage() {
       <div className="flex flex-col gap-4">
         <AdminPageHeader
           title="Growth"
-          heroColor="#A46F2A"
+          heroColor="#fc820c"
           description={t("subtitle")}
         />
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+      <AdminTabs
+        active={pathname.startsWith("/admin/pricing") ? "pricing" : "marketing"}
+        onChange={(val) => router.push(val === "pricing" ? "/admin/pricing" : "/admin/marketing")}
+        items={[
+          { value: "marketing", label: tAdmin("nav.marketing") },
+          { value: "pricing", label: tAdmin("nav.pricing") },
+        ]}
+      />
+
+      <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-border bg-white p-4 shadow-sm">
         <Button variant="outline" size="sm" onClick={load} disabled={loading || isPending}>
           <RefreshCw className="mr-1 h-4 w-4" />
           {t("btnRefresh")}
@@ -610,17 +620,7 @@ export default function PricingPage() {
             </Button>
           </>
         )}
-        </div>
       </div>
-
-      <AdminTabs
-        active={pathname.startsWith("/admin/pricing") ? "pricing" : "marketing"}
-        onChange={(val) => router.push(val === "pricing" ? "/admin/pricing" : "/admin/marketing")}
-        items={[
-          { value: "marketing", label: tAdmin("nav.marketing") },
-          { value: "pricing", label: tAdmin("nav.pricing") },
-        ]}
-      />
 
       <Dialog open={scrapeDialogOpen} onOpenChange={setScrapeDialogOpen}>
         <DialogContent className="w-full max-w-[calc(100vw-2rem)] box-border sm:max-w-lg">

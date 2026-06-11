@@ -82,8 +82,8 @@ export function SortButton<Key extends string>({
 }) {
   const active = sort.key === sortKey;
   const Icon = active ? (sort.direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
-  const labelColor = "#172033";
-  const iconColor = "#D5A24B";
+  const labelColor = "#191c1e";
+  const iconColor = "#fc820c";
 
   return (
     <button
