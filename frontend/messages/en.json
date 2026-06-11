@@ -81,7 +81,8 @@
       "search": "Search",
       "searchPlaceholder": "Search orders, customers, or products...",
       "openMenu": "Open admin menu",
-      "closeMenu": "Close admin menu"
+      "closeMenu": "Close admin menu",
+      "logout": "Log out"
     },
     "nav": {
       "overview": "Overview",
@@ -994,7 +995,7 @@
     "emailNotConfigured": "Email delivery is not configured. Set RESEND_API_KEY in backend/.env to enable email notifications."
   },
   "adminAnalytics": {
-    "title": "Customer Behavior Analytics",
+    "title": "Analytics",
     "tabBehavior": "Product Signals",
     "tabSearchTerms": "Search Terms",
     "tabChatFeatures": "Chat Insights",

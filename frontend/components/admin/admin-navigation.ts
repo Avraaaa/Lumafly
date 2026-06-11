@@ -96,8 +96,8 @@ export const adminNavItems: AdminNavItem[] = [
     match: ["/admin/finance"],
   },
   {
-    labelKey: "reports",
-    label: "Reports",
+    labelKey: "analytics",
+    label: "Analytics",
     href: "/admin/analytics",
     icon: BarChart3,
     match: ["/admin/analytics"],

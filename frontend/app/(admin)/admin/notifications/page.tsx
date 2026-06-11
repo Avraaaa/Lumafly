@@ -2,22 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { BellRing, Check, Mail, Monitor, Plus, Send, Trash2 } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { Check, Mail, Monitor, Plus, Send, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import {
   createNotificationContact,
   deleteNotificationContact,
   getEmailStatus,
   listNotificationContacts,
-  listNotificationDeliveries,
   listNotificationPreferences,
   type NotificationChannel,
   type NotificationContact,
-  type NotificationDelivery,
   type NotificationEventType,
   type NotificationPreference,
   sendDailyBusinessSummary,
-  sendTestNotification,
   upsertNotificationPreference,
 } from "@/lib/api/client";
 import { Badge } from "@/components/ui/badge";
@@ -25,11 +22,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  translateDeliveryStatus,
   translateNotificationChannel,
   translateNotificationEvent,
 } from "@/lib/i18n-labels";
-import { formatDateTime } from "@/lib/locale-utils";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
 
 const EVENTS: NotificationEventType[] = [
   "low_stock",
@@ -52,10 +48,8 @@ const CHANNELS: Array<{ key: NotificationChannel; icon: ReactNode }> = [
 export default function NotificationsSettingsPage() {
   const t = useTranslations("adminNotifications");
   const tLabels = useTranslations("labels");
-  const locale = useLocale();
   const [contacts, setContacts] = useState<NotificationContact[]>([]);
   const [preferences, setPreferences] = useState<NotificationPreference[]>([]);
-  const [deliveries, setDeliveries] = useState<NotificationDelivery[]>([]);
   const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -71,23 +65,16 @@ export default function NotificationsSettingsPage() {
     return map;
   }, [preferences]);
 
-  const visibleDeliveries = useMemo(
-    () => deliveries.filter((delivery) => delivery.channel !== "whatsapp_manual"),
-    [deliveries],
-  );
-
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [contactsData, preferencesData, deliveriesData, emailStatusData] = await Promise.all([
+      const [contactsData, preferencesData, emailStatusData] = await Promise.all([
         listNotificationContacts(),
         listNotificationPreferences(),
-        listNotificationDeliveries(),
         getEmailStatus(),
       ]);
       setContacts(contactsData.items);
       setPreferences(preferencesData.items);
-      setDeliveries(deliveriesData.items);
       setEmailConfigured(emailStatusData.configured);
     } finally {
       setLoading(false);
@@ -145,7 +132,7 @@ export default function NotificationsSettingsPage() {
         enabled: nextEnabled,
         quiet_hours_start: current?.quiet_hours_start ?? null,
         quiet_hours_end: current?.quiet_hours_end ?? null,
-        locale: current?.locale ?? locale,
+        locale: current?.locale ?? "en",
       });
       setPreferences((items) => {
         const filtered = items.filter((item) => item.id !== saved.id && `${item.event_type}:${item.channel}` !== key);
@@ -159,24 +146,10 @@ export default function NotificationsSettingsPage() {
     }
   }
 
-  async function triggerTest() {
-    setBusy("test");
-    try {
-      await sendTestNotification();
-      const data = await listNotificationDeliveries();
-      setDeliveries(data.items);
-      setMessage(t("testQueued"));
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function triggerDailySummary() {
     setBusy("daily");
     try {
       await sendDailyBusinessSummary();
-      const data = await listNotificationDeliveries();
-      setDeliveries(data.items);
       setMessage(t("dailyQueued"));
     } finally {
       setBusy(null);
@@ -185,23 +158,17 @@ export default function NotificationsSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-normal">{t("title")}</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            {t("subtitle")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={triggerDailySummary} disabled={busy === "daily"}>
-            <Send className="h-4 w-4" />
-            {t("dailySummary")}
-          </Button>
-          <Button type="button" onClick={triggerTest} disabled={busy === "test"}>
-            <BellRing className="h-4 w-4" />
-            {t("test")}
-          </Button>
-        </div>
+      <AdminPageHeader
+        title={t("title")}
+        heroColor="#1a237e"
+        description={t("subtitle")}
+      />
+
+      <div className="flex flex-wrap justify-end gap-2 rounded-xl border border-border bg-white p-4 shadow-sm">
+        <Button type="button" variant="outline" onClick={triggerDailySummary} disabled={busy === "daily"}>
+          <Send className="h-4 w-4" />
+          {t("dailySummary")}
+        </Button>
       </div>
 
       {emailConfigured === false && (
@@ -313,49 +280,7 @@ export default function NotificationsSettingsPage() {
         </div>
       </section>
 
-      <section className="rounded-md border border-border bg-background p-4">
-        <h2 className="text-base font-semibold">{t("recentDeliveries")}</h2>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[900px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-muted-foreground">
-                <th className="py-2 pr-4 font-medium">{t("time")}</th>
-                <th className="px-2 py-2 font-medium">{t("channel")}</th>
-                <th className="px-2 py-2 font-medium">{t("status")}</th>
-                <th className="px-2 py-2 font-medium">{t("contact")}</th>
-                <th className="px-2 py-2 font-medium">{t("reason")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleDeliveries.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-6 text-center text-muted-foreground">
-                    {loading ? t("loadingDeliveries") : t("noDeliveries")}
-                  </td>
-                </tr>
-              ) : visibleDeliveries.map((delivery) => (
-                <tr key={delivery.id} className="border-b border-border last:border-0">
-                  <td className="py-2 pr-4 text-muted-foreground">{formatDateTime(delivery.created_at, locale)}</td>
-                  <td className="px-2 py-2">{translateNotificationChannel(tLabels, delivery.channel)}</td>
-                  <td className="px-2 py-2"><DeliveryBadge status={delivery.status} /></td>
-                  <td className="max-w-[220px] truncate px-2 py-2">{delivery.contact_value || t("dashboardUser")}</td>
-                  <td className="max-w-[320px] truncate px-2 py-2 text-muted-foreground">{delivery.failure_reason || t("done")}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
     </div>
   );
-}
-
-function DeliveryBadge({ status }: { status: NotificationDelivery["status"] }) {
-  const tLabels = useTranslations("labels");
-  const label = translateDeliveryStatus(tLabels, status);
-  if (status === "sent") return <Badge>{label}</Badge>;
-  if (status === "manual_action_required") return <Badge variant="secondary">{label}</Badge>;
-  if (status === "failed") return <Badge variant="destructive">{label}</Badge>;
-  return <Badge variant="outline">{label}</Badge>;
 }
 

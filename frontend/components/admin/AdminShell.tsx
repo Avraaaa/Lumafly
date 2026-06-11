@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Menu, Sparkles, UserCircle, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { LogOut, Menu, Sparkles, UserCircle, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -10,6 +10,7 @@ import { NotificationBell } from "@/components/admin/NotificationBell";
 import { AdminChathead } from "@/components/admin/AdminChathead";
 import { adminNavItems, isAdminNavItemActive } from "@/components/admin/admin-navigation";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
 
 const ADMIN_MAIN_MENU_COLORS: Record<string, string> = {
   overview: "#1a237e",
@@ -18,7 +19,7 @@ const ADMIN_MAIN_MENU_COLORS: Record<string, string> = {
   customers: "#1a237e",
   growth: "#e67300",
   finance: "#263238",
-  reports: "#4c56af",
+  analytics: "#4c56af",
 };
 
 export function AdminShell({
@@ -29,8 +30,15 @@ export function AdminShell({
   userEmail?: string | null;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const t = useTranslations("admin");
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  async function handleLogout() {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push("/admin/login");
+  }
 
   return (
     <div className="admin-theme flex min-h-screen bg-background text-foreground">
@@ -74,6 +82,15 @@ export function AdminShell({
               <span className="max-w-44 truncate text-xs font-medium text-muted-foreground">
                 {userEmail}
               </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-red-500 transition-colors hover:bg-red-50 hover:text-red-600"
+                title={t("shell.logout")}
+                aria-label={t("shell.logout")}
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
             </div>
           </div>
         </header>

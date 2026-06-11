@@ -81,7 +81,8 @@
       "search": "অনুসন্ধান",
       "searchPlaceholder": "অর্ডার, গ্রাহক বা পণ্য খুঁজুন...",
       "openMenu": "অ্যাডমিন মেনু খুলুন",
-      "closeMenu": "অ্যাডমিন মেনু বন্ধ করুন"
+      "closeMenu": "অ্যাডমিন মেনু বন্ধ করুন",
+      "logout": "লগ আউট"
     },
     "nav": {
       "overview": "ওভারভিউ",
@@ -994,7 +995,7 @@
     "emailNotConfigured": "ইমেইল ডেলিভারি কনফিগার করা নেই। ইমেইল নোটিফিকেশন চালু করতে backend/.env-এ RESEND_API_KEY সেট করুন।"
   },
   "adminAnalytics": {
-    "title": "গ্রাহক আচরণ বিশ্লেষণ",
+    "title": "বিশ্লেষণ",
     "tabBehavior": "পণ্য সংকেত",
     "tabSearchTerms": "অনুসন্ধান পদ",
     "tabChatFeatures": "চ্যাট অন্তর্দৃষ্টি",

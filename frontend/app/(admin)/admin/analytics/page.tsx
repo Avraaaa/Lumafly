@@ -141,7 +141,7 @@ function AnalyticsPageContent() {
   return (
     <div className="space-y-8 pb-12">
       <AdminPageHeader
-        title="Reports"
+        title={t("title")}
         heroColor="#4c56af"
         description={t("daysLabel", { days: 30 })}
       />
