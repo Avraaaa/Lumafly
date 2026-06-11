@@ -86,7 +86,7 @@ function AnalyticsPageContent() {
   const t = useTranslations("adminAnalytics");
   const router = useRouter();
   const searchParams = useSearchParams();
-  const activeTab = (searchParams.get("tab") as Tab) ?? "behavior";
+  const activeTab = (searchParams.get("tab") as Tab) ?? "sales";
 
   const [behaviorData, setBehaviorData] = useState<BehaviorData | null>(null);
   const [searchTerms, setSearchTerms] = useState<SearchTerm[]>([]);
@@ -150,11 +150,9 @@ function AnalyticsPageContent() {
         active={activeTab}
         onChange={(val) => setTab(val as Tab)}
         items={[
-          { value: "behavior", label: t("tabBehavior") },
           { value: "sales",    label: t("tabSales") },
           { value: "search",   label: t("tabSearchTerms") },
           { value: "chat",     label: t("tabChatFeatures") },
-          { value: "funnels",  label: t("tabFunnels") },
         ]}
       />
 

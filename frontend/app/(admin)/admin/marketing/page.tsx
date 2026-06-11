@@ -776,7 +776,7 @@ export default function MarketingPage() {
       {/* Header */}
       <AdminPageHeader
         eyebrow="Growth"
-        title="Growth Engine"
+        title="Marketing Engine"
         description="Optimize campaigns, pricing, copy, and market reach."
         actions={
           <>
