@@ -9,13 +9,54 @@ export function AdminPageHeader({
   description,
   actions,
   className,
+  heroColor,
+  heroDarkColor,
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
   actions?: ReactNode;
   className?: string;
+  heroColor?: string;
+  heroDarkColor?: string;
 }) {
+  if (heroColor) {
+    const gradientEnd = heroDarkColor ?? `color-mix(in srgb, ${heroColor} 72%, #000)`;
+    return (
+      <div
+        className={cn(
+          "admin-page-header -mt-8 mb-7 w-screen -ml-4 sm:-ml-8 lg:-ml-[320px] flex flex-col gap-5 px-4 pb-8 pt-10 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:pl-[320px] lg:pr-10",
+          className,
+        )}
+        style={{
+          background: `linear-gradient(135deg, ${heroColor} 0%, ${gradientEnd} 100%)`,
+        }}
+      >
+        <div className="min-w-0">
+          <h1
+            className="admin-page-title text-4xl font-semibold leading-tight text-white"
+            style={{ textShadow: "0 1px 4px rgba(0,0,0,0.25)" }}
+          >
+            {title}
+          </h1>
+          {description && (
+            <p
+              className="mt-2 max-w-3xl text-base leading-7 text-white/80"
+              style={{ textShadow: "0 1px 3px rgba(0,0,0,0.18)" }}
+            >
+              {description}
+            </p>
+          )}
+        </div>
+        {actions && (
+          <div className="flex shrink-0 flex-wrap items-center gap-3 [&_button]:border-white/30 [&_button]:bg-white/20 [&_button]:text-white hover:[&_button]:bg-white/30">
+            {actions}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(

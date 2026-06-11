@@ -498,8 +498,8 @@ export default function FinancePage() {
 
       {/* ── Page Header ──────────────────────────────────────────────────── */}
       <AdminPageHeader
-        eyebrow="Finance"
-        title={t("title")}
+        title="Finance"
+        heroColor="#B45309"
         description={t("subtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-2">

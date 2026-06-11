@@ -775,8 +775,8 @@ export default function MarketingPage() {
     <div className="space-y-8 pb-12">
       {/* Header */}
       <AdminPageHeader
-        eyebrow="Growth"
-        title="Marketing Engine"
+        title="Growth"
+        heroColor="#166534"
         description="Optimize campaigns, pricing, copy, and market reach."
         actions={
           <>

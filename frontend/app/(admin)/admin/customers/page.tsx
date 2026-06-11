@@ -138,8 +138,8 @@ export default function AdminCustomersPage() {
   return (
     <div className="space-y-8 pb-12">
       <AdminPageHeader
-        eyebrow="Customers"
-        title={t("title")}
+        title="Customers"
+        heroColor="#1D4ED8"
         description={t("subtitle")}
       />
 

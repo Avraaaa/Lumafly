@@ -564,8 +564,8 @@ export default function PricingPage() {
     <div className="w-full max-w-full min-w-0 space-y-8 overflow-x-hidden pb-12">
       <div className="flex flex-col gap-4">
         <AdminPageHeader
-          eyebrow="Growth"
-          title={t("title")}
+          title="Growth"
+          heroColor="#166534"
           description={t("subtitle")}
         />
 

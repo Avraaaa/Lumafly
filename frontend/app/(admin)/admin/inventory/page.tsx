@@ -175,8 +175,8 @@ export default function InventoryPage() {
   return (
     <div className="space-y-8 pb-12">
       <AdminPageHeader
-        eyebrow="Catalog"
-        title={t("title")}
+        title="Catalog"
+        heroColor="#6D28D9"
         description={t("subtitle")}
         actions={
           <>

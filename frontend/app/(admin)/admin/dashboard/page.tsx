@@ -20,7 +20,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
-import { AdminTabs, AdminKpiCardRich } from "@/components/admin/admin-ui";
+import { AdminPageHeader, AdminTabs, AdminKpiCardRich } from "@/components/admin/admin-ui";
 import { getDashboardSummary, DashboardSummary } from "@/lib/api/client";
 import { localizeActionSummary, localizeActionType, localizePriority, localizeModule } from "@/lib/actionLocalize";
 import type { ActionLocale } from "@/lib/actionLocalize";
@@ -224,32 +224,26 @@ export default function DashboardPage() {
     <div className="space-y-7 pb-12">
 
       {/* ── Header ───────────────────────────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-border pb-5">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            {t("smeCommandCenter")}
-          </h2>
-          <p className="text-sm text-muted-foreground mt-0.5">{t("subtitle")}</p>
-        </div>
-
-        {/* AI pulse banner */}
-        {!loading && aiSummary && (
-          <div
-            className={`flex items-start gap-2.5 rounded-md border px-3.5 py-2.5 text-sm font-medium max-w-sm ${
-              aiSummary.isAlert
-                ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
-                : "border-green-300 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-300"
-            }`}
-          >
-            {aiSummary.isAlert ? (
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-            ) : (
-              <CheckCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            )}
-            <span className="leading-snug">{aiSummary.text}</span>
-          </div>
-        )}
-      </div>
+      <AdminPageHeader
+        title="Overview"
+        heroColor="#0F766E"
+        description={t("subtitle")}
+        actions={
+          !loading && aiSummary ? (
+            <div
+              className="flex items-start gap-2.5 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-medium max-w-sm text-white backdrop-blur-sm"
+              style={{ boxShadow: "0 2px 12px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.12)" }}
+            >
+              {aiSummary.isAlert ? (
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              ) : (
+                <CheckCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              )}
+              <span className="leading-snug">{aiSummary.text}</span>
+            </div>
+          ) : undefined
+        }
+      />
 
       <AdminTabs
         active={pathname.startsWith("/admin/approvals") ? "approvals" : "dashboard"}
