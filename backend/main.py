@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,11 +21,16 @@ from backend.services.approvals.routes import router as approvals_router
 from backend.services.scraper.routes import router as scraper_router
 from backend.services.notifications.routes import router as notifications_router
 from backend.services.matching.routes import router as matching_router
+from backend.services.scheduler import scheduler_loop
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    task = asyncio.create_task(scheduler_loop())
     yield
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
 
 
 settings = get_settings()

@@ -17,7 +17,6 @@ from backend.models.notification import (
     NotificationTemplate,
 )
 from backend.models.shop import Shop, User
-from backend.services.notifications.providers.browser_push import BrowserPushProvider
 from backend.services.notifications.providers.resend_email import ResendEmailProvider
 # FreeSmtpEmailProvider is no longer the active provider; kept on disk for reference.
 from backend.services.notifications.providers.whatsapp_manual import WhatsAppManualLinkProvider
@@ -34,6 +33,15 @@ from backend.services.notifications.templates import render_default_template
 
 DEFAULT_CHANNELS: tuple[str, ...] = NOTIFICATION_CHANNELS
 
+# Events where email is off by default — dashboard-only until owner opts in
+_EMAIL_DEFAULT_DISABLED: frozenset[str] = frozenset({
+    "low_stock",
+    "pricing_suggestion_ready",
+    "inventory_suggestion_ready",
+    "campaign_underperforming",
+    "order_paid",
+})
+
 logger = logging.getLogger(__name__)
 
 
@@ -41,7 +49,6 @@ class NotificationService:
     def __init__(self) -> None:
         self.providers = {
             "websocket": WebSocketProvider(),
-            "browser_push": BrowserPushProvider(),
             "email": ResendEmailProvider(),
             "whatsapp_manual": WhatsAppManualLinkProvider(),
         }
@@ -199,12 +206,13 @@ class NotificationService:
             )
         )
         if preference is None:
+            default_enabled = not (channel == "email" and event_type in _EMAIL_DEFAULT_DISABLED)
             preference = NotificationPreference(
                 shop_id=shop_id,
                 user_id=user_id,
                 event_type=event_type,
                 channel=channel,
-                enabled=True,
+                enabled=default_enabled,
                 locale="en",
             )
             db.add(preference)

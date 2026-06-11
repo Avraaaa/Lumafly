@@ -10,10 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.deps import get_db, require_role
 from backend.models.shop import User
+from backend.services.notifications.service import NotificationService
 from backend.services.marketing.service import (
     VALID_STATUSES,
     VALID_TYPES,
     campaign_to_response,
+    classify_campaign_performance,
     compute_campaign_financials,
     compute_campaign_lift,
     create_campaign,
@@ -31,6 +33,7 @@ from backend.services.marketing.service import (
 )
 
 router = APIRouter(tags=["marketing"])
+notification_service = NotificationService()
 
 
 # ── Schemas ──────────────────────────────────────────────────────────────────
@@ -218,6 +221,21 @@ async def suggest_campaigns(
     """Run AI analysis and push campaign suggestions to the approval queue."""
     shop_id = _require_shop(user)
     result = await generate_suggestions(db, shop_id, user.id)
+    performance = await get_campaign_performance(db, shop_id)
+    underperforming = [
+        (cid, classify_campaign_performance(m).get("performance_tier", "healthy"))
+        for cid, m in performance.items()
+        if classify_campaign_performance(m).get("performance_tier") in ("critical", "weak")
+    ]
+    if underperforming:
+        worst_id, worst_tier = underperforming[0]
+        await notification_service.create_event(
+            db,
+            shop_id=shop_id,
+            event_type="campaign_underperforming",
+            payload={"campaign_id": worst_id, "performance_tier": worst_tier, "count": len(underperforming)},
+            source="marketing.suggest",
+        )
     return result
 
 

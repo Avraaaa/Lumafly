@@ -454,6 +454,11 @@ def _classify_campaign_performance(metrics: dict[str, Any]) -> dict[str, str]:
     return {"performance_tier": "healthy", "corrective_action": _CORRECTIVE_ACTIONS["healthy"]}
 
 
+def classify_campaign_performance(metrics: dict[str, Any]) -> dict[str, str]:
+    """Public wrapper around _classify_campaign_performance."""
+    return _classify_campaign_performance(metrics)
+
+
 def _calculate_conversion_rate(views: int, clicks: int, conversions: int) -> float:
     denominator = clicks or views
     if denominator <= 0:

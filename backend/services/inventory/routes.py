@@ -12,6 +12,7 @@ from backend.models.shop import User
 from backend.services.inventory.service import (
     LOW_STOCK_THRESHOLD,
     EXPIRY_WARNING_DAYS,
+    ExpiryStatus,
     adjust_stock,
     clear_inventory_suggestions,
     generate_reorder_suggestions,
@@ -133,6 +134,22 @@ async def trigger_generate_suggestions(
                 "low_stock_count": len(low_stock_items),
             },
             source="inventory.low_stock",
+        )
+    expiring_items = await get_expiring_products(db, user.shop_id)
+    urgent = [
+        p for p in expiring_items
+        if p.get("expiry_status") in (ExpiryStatus.CRITICAL_EXPIRY.value, ExpiryStatus.EXPIRED.value)
+    ]
+    if urgent:
+        await notification_service.create_event(
+            db,
+            shop_id=user.shop_id,
+            event_type="expiry_alert",
+            payload={
+                "count": len(urgent),
+                "products": [p["name"] for p in urgent[:5]],
+            },
+            source="inventory.generate_suggestions",
         )
     return result
 

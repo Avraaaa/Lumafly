@@ -2,14 +2,13 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.config import get_settings
 from backend.deps import async_session, get_db, get_current_user, get_supabase_auth_config
 from backend.models.notification import (
-    BrowserPushSubscription,
     NotificationContact,
     NotificationDelivery,
     NotificationEvent,
@@ -19,8 +18,6 @@ from backend.models.recommendation import Notification
 from backend.models.shop import User
 from backend.services.notifications.manager import manager
 from backend.services.notifications.schemas import (
-    BrowserPushSubscribeRequest,
-    BrowserPushUnsubscribeRequest,
     NotificationContactIn,
     NotificationContactOut,
     NotificationDeliveryOut,
@@ -70,13 +67,6 @@ async def list_notifications(
         "items": [_serialize(n) for n in notifications],
         "unread_count": unread_count,
     }
-
-
-@router.get("/vapid-public-key")
-async def get_vapid_public_key(user: User = Depends(get_current_user)):
-    """Return the public browser-push VAPID key, if free Web Push is configured."""
-    settings = get_settings()
-    return {"public_key": settings.web_push_vapid_public_key or None}
 
 
 @router.get("/email-status")
@@ -255,54 +245,6 @@ async def list_deliveries(
         .limit(limit)
     )
     return {"items": list(result.scalars().all())}
-
-
-@router.post("/push/subscribe", status_code=status.HTTP_204_NO_CONTENT)
-async def subscribe_push(
-    body: BrowserPushSubscribeRequest,
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    if not user.shop_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not linked to a shop")
-    subscription = await db.scalar(
-        select(BrowserPushSubscription).where(
-            BrowserPushSubscription.user_id == user.id,
-            BrowserPushSubscription.endpoint == body.endpoint,
-        )
-    )
-    if subscription is None:
-        subscription = BrowserPushSubscription(
-            shop_id=user.shop_id,
-            user_id=user.id,
-            endpoint=body.endpoint,
-            p256dh=body.keys.p256dh,
-            auth=body.keys.auth,
-            user_agent=body.user_agent or request.headers.get("user-agent"),
-        )
-        db.add(subscription)
-    else:
-        subscription.p256dh = body.keys.p256dh
-        subscription.auth = body.keys.auth
-        subscription.user_agent = body.user_agent or request.headers.get("user-agent")
-        subscription.is_active = True
-
-
-@router.post("/push/unsubscribe", status_code=status.HTTP_204_NO_CONTENT)
-async def unsubscribe_push(
-    body: BrowserPushUnsubscribeRequest,
-    db: AsyncSession = Depends(get_db),
-    user: User = Depends(get_current_user),
-):
-    subscription = await db.scalar(
-        select(BrowserPushSubscription).where(
-            BrowserPushSubscription.user_id == user.id,
-            BrowserPushSubscription.endpoint == body.endpoint,
-        )
-    )
-    if subscription is not None:
-        subscription.is_active = False
 
 
 @router.post("/test", response_model=NotificationEventOut, status_code=status.HTTP_201_CREATED)

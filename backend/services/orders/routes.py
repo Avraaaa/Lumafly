@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.deps import get_current_customer, get_db, require_role
+from backend.services.notifications.service import NotificationService
 from backend.models.customer import Customer
 from backend.models.order import Order
 from backend.models.shop import User
@@ -23,6 +24,7 @@ from backend.services.orders.service import (
 )
 
 router = APIRouter(tags=["orders"])
+notification_service = NotificationService()
 
 
 def require_shop_context(current_user: User) -> UUID:
@@ -141,6 +143,15 @@ async def update_payment_status(
     if order is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
 
+    prev_payment_status = order.payment_status
     order.payment_status = data.payment_status
     await db.flush()
+    if prev_payment_status != "paid" and data.payment_status == "paid":
+        await notification_service.create_event(
+            db,
+            shop_id=shop_id,
+            event_type="order_paid",
+            payload={"order_id": str(order.id), "total": float(order.total or 0)},
+            source="orders.update_payment_status",
+        )
     return await get_order_response(db, order_id, shop_id)

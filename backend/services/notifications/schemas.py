@@ -18,7 +18,7 @@ NotificationEventType = Literal[
     "daily_business_summary",
 ]
 
-NotificationChannel = Literal["websocket", "browser_push", "email", "whatsapp_manual"]
+NotificationChannel = Literal["websocket", "email", "whatsapp_manual"]
 
 
 class RenderedNotification(BaseModel):

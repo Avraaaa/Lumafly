@@ -22,7 +22,7 @@ NOTIFICATION_EVENT_TYPES = (
     "daily_business_summary",
 )
 
-NOTIFICATION_CHANNELS = ("websocket", "browser_push", "email", "whatsapp_manual")
+NOTIFICATION_CHANNELS = ("websocket", "email", "whatsapp_manual")
 
 
 class NotificationContact(Base, UUIDPrimaryKey, FullTimestampMixin):

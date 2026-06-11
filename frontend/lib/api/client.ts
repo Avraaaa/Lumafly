@@ -122,7 +122,7 @@ export type NotificationEventType =
   | "customer_escalation"
   | "daily_business_summary";
 
-export type NotificationChannel = "websocket" | "browser_push" | "email" | "whatsapp_manual";
+export type NotificationChannel = "websocket" | "email" | "whatsapp_manual";
 
 export type NotificationContact = {
   id: string;
@@ -507,10 +507,6 @@ export function getWsUrl(token: string) {
   return `${base}/notifications/ws?token=${encodeURIComponent(token)}`;
 }
 
-export async function getVapidPublicKey() {
-  return fetchWithAuth<{ public_key: string | null }>("/notifications/vapid-public-key");
-}
-
 export async function listNotificationContacts() {
   return fetchWithAuth<{ items: NotificationContact[] }>("/notifications/contacts");
 }
@@ -569,20 +565,6 @@ export async function upsertNotificationPreference(data: {
 
 export async function listNotificationDeliveries() {
   return fetchWithAuth<{ items: NotificationDelivery[] }>("/notifications/deliveries");
-}
-
-export async function subscribeBrowserPush(subscription: PushSubscription) {
-  return fetchWithAuth<null>("/notifications/push/subscribe", {
-    method: "POST",
-    body: JSON.stringify(subscription.toJSON()),
-  });
-}
-
-export async function unsubscribeBrowserPush(endpoint: string) {
-  return fetchWithAuth<null>("/notifications/push/unsubscribe", {
-    method: "POST",
-    body: JSON.stringify({ endpoint }),
-  });
 }
 
 export async function sendTestNotification(channels?: NotificationChannel[]) {

@@ -2,13 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { BellRing, Check, Mail, Monitor, Plus, Send, Smartphone, Trash2 } from "lucide-react";
+import { BellRing, Check, Mail, Monitor, Plus, Send, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   createNotificationContact,
   deleteNotificationContact,
   getEmailStatus,
-  getVapidPublicKey,
   listNotificationContacts,
   listNotificationDeliveries,
   listNotificationPreferences,
@@ -19,7 +18,6 @@ import {
   type NotificationPreference,
   sendDailyBusinessSummary,
   sendTestNotification,
-  subscribeBrowserPush,
   upsertNotificationPreference,
 } from "@/lib/api/client";
 import { Badge } from "@/components/ui/badge";
@@ -48,7 +46,6 @@ const EVENTS: NotificationEventType[] = [
 
 const CHANNELS: Array<{ key: NotificationChannel; icon: ReactNode }> = [
   { key: "websocket", icon: <Monitor className="h-4 w-4" /> },
-  { key: "browser_push", icon: <BellRing className="h-4 w-4" /> },
   { key: "email", icon: <Mail className="h-4 w-4" /> },
 ];
 
@@ -59,7 +56,6 @@ export default function NotificationsSettingsPage() {
   const [contacts, setContacts] = useState<NotificationContact[]>([]);
   const [preferences, setPreferences] = useState<NotificationPreference[]>([]);
   const [deliveries, setDeliveries] = useState<NotificationDelivery[]>([]);
-  const [vapidKey, setVapidKey] = useState<string | null>(null);
   const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -83,17 +79,15 @@ export default function NotificationsSettingsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [contactsData, preferencesData, deliveriesData, vapidData, emailStatusData] = await Promise.all([
+      const [contactsData, preferencesData, deliveriesData, emailStatusData] = await Promise.all([
         listNotificationContacts(),
         listNotificationPreferences(),
         listNotificationDeliveries(),
-        getVapidPublicKey(),
         getEmailStatus(),
       ]);
       setContacts(contactsData.items);
       setPreferences(preferencesData.items);
       setDeliveries(deliveriesData.items);
-      setVapidKey(vapidData.public_key);
       setEmailConfigured(emailStatusData.configured);
     } finally {
       setLoading(false);
@@ -165,34 +159,6 @@ export default function NotificationsSettingsPage() {
     }
   }
 
-  async function enablePush() {
-    setBusy("push");
-    try {
-      if (!vapidKey) {
-        setMessage(t("vapidMissing"));
-        return;
-      }
-      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-        setMessage(t("pushUnsupported"));
-        return;
-      }
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        setMessage(t("pushPermissionDenied"));
-        return;
-      }
-      const registration = await navigator.serviceWorker.register("/cloudcamp-push-sw.js");
-      const subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidKey),
-      });
-      await subscribeBrowserPush(subscription);
-      setMessage(t("pushEnabled"));
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function triggerTest() {
     setBusy("test");
     try {
@@ -227,10 +193,6 @@ export default function NotificationsSettingsPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={enablePush} disabled={busy === "push"}>
-            <Smartphone className="h-4 w-4" />
-            {t("enablePush")}
-          </Button>
           <Button type="button" variant="outline" onClick={triggerDailySummary} disabled={busy === "daily"}>
             <Send className="h-4 w-4" />
             {t("dailySummary")}
@@ -397,13 +359,3 @@ function DeliveryBadge({ status }: { status: NotificationDelivery["status"] }) {
   return <Badge variant="outline">{label}</Badge>;
 }
 
-function urlBase64ToUint8Array(base64String: string) {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = window.atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; i += 1) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}

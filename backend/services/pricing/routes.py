@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.deps import get_db, require_role
 from backend.models.shop import User
+from backend.services.notifications.service import NotificationService
 from backend.services.pricing.service import (
     clear_pricing_suggestions,
     generate_pricing_suggestions,
@@ -18,6 +19,7 @@ from backend.services.pricing.service import (
 )
 
 router = APIRouter(tags=["pricing"])
+notification_service = NotificationService()
 
 
 class PriceSimulationRequest(BaseModel):
@@ -80,7 +82,18 @@ async def generate_price_suggestions(
     user: User = Depends(require_role("owner", "staff")),
 ):
     """Generate rule-based pricing suggestions from competitor variance."""
-    return await generate_pricing_suggestions(db, require_shop_context(user))
+    shop_id = require_shop_context(user)
+    result = await generate_pricing_suggestions(db, shop_id)
+    created = result.get("created", 0) if isinstance(result, dict) else 0
+    if created > 0:
+        await notification_service.create_event(
+            db,
+            shop_id=shop_id,
+            event_type="pricing_suggestion_ready",
+            payload={"created": created},
+            source="pricing.generate_suggestions",
+        )
+    return result
 
 
 @router.delete("/suggestions", status_code=status.HTTP_204_NO_CONTENT)
