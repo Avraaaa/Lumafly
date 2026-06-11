@@ -96,7 +96,7 @@ function AdminSidebar({
       <div className="px-7 pb-10 pt-8">
         <Link href="/admin/dashboard" onClick={onNavigate} className="block">
           <div className="font-heading text-3xl font-semibold leading-none text-white">
-            CloudCamp
+            Lumafly
           </div>
           <div className="mt-2 text-sm font-semibold tracking-[0.12em] text-white/70">
             Retail Intelligence
