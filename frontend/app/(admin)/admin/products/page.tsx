@@ -139,7 +139,7 @@ function ProductsPageContent() {
     <div className="space-y-8 pb-12">
       <AdminPageHeader
         title="Catalog"
-        heroColor="#6D28D9"
+        heroColor="#5A5070"
         description="Manage your product listings, pricing, stock, and storefront visibility."
         actions={
           <>
@@ -262,7 +262,7 @@ function ProductsPageContent() {
                     </TableCell>
                     <TableCell className="text-right">
                       <Link href={`/admin/products/${product.id}/edit`} className={buttonVariants({ variant: "ghost", size: "icon" })}>
-                        <Pencil className="h-4 w-4 text-[#954a00]" />
+                        <Pencil className="h-4 w-4 text-[#A46F2A]" />
                       </Link>
                       <Button variant="ghost" size="icon" onClick={() => handleArchive(product.id)} disabled={!product.is_active}>
                         <Archive className="h-4 w-4 text-orange-500" />

@@ -200,12 +200,12 @@ function buildCalendarDays(month: Date) {
 }
 
 const CAMPAIGN_TYPE_COLORS: Record<string, string> = {
-  discount: "bg-orange-50 text-[#954a00] ring-orange-600/20",
-  bundle: "bg-blue-50 text-blue-700 ring-blue-600/20",
-  seasonal: "bg-purple-50 text-purple-700 ring-purple-600/20",
-  loyalty: "bg-green-50 text-green-700 ring-green-600/20",
-  flash_sale: "bg-red-50 text-red-700 ring-red-600/20",
-  general: "bg-gray-50 text-gray-700 ring-gray-500/10",
+  discount: "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
+  bundle: "bg-[#E3EDF3] text-[#2A5A7A] ring-[#2A5A7A]/20",
+  seasonal: "bg-[#E8E3EF] text-[#5A5070] ring-[#5A5070]/20",
+  loyalty: "bg-[#E6EEE7] text-[#2F6B4F] ring-[#2F6B4F]/20",
+  flash_sale: "bg-[#F1DDE2] text-[#8A2F45] ring-[#8A2F45]/20",
+  general: "bg-[#ECEEF0] text-[#5F6670] ring-[#5F6670]/20",
 };
 
 function CampaignTypeBadge({ type }: { type: string }) {
@@ -499,7 +499,7 @@ export default function FinancePage() {
       {/* ── Page Header ──────────────────────────────────────────────────── */}
       <AdminPageHeader
         title="Finance"
-        heroColor="#B45309"
+        heroColor="#7A5A2E"
         description={t("subtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -886,7 +886,7 @@ export default function FinancePage() {
                         <TableCell className="text-right">
                           <div className="flex gap-1 justify-end">
                             <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => openEditDialog(exp)}>
-                              <Pencil className="h-3.5 w-3.5 text-[#954a00]" />
+                              <Pencil className="h-3.5 w-3.5 text-[#A46F2A]" />
                             </Button>
                             <Button
                               size="icon"

@@ -44,7 +44,7 @@ function InlineBadge({ label, colorClass }: { label: string; colorClass?: string
   return (
     <span
       className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-        colorClass ?? "bg-gray-50 text-gray-600 ring-gray-500/10"
+        colorClass ?? "bg-[#ECEEF0] text-[#5F6670] ring-[#5F6670]/20"
       }`}
     >
       {label}
@@ -112,23 +112,23 @@ function MetricCard({
 // ── Color maps ────────────────────────────────────────────────────────────────
 
 const PLATFORM_COLORS: Record<string, string> = {
-  whatsapp:     "bg-green-50 text-green-700 ring-green-600/20",
-  facebook:     "bg-blue-50 text-blue-700 ring-blue-600/20",
-  facebook_ads: "bg-blue-50 text-blue-700 ring-blue-600/20",
-  google_ads:   "bg-amber-50 text-amber-700 ring-amber-600/20",
-  sms:          "bg-orange-50 text-orange-700 ring-orange-600/20",
-  email:        "bg-purple-50 text-purple-700 ring-purple-600/20",
-  in_store:     "bg-gray-50 text-gray-700 ring-gray-500/10",
-  website:      "bg-sky-50 text-sky-700 ring-sky-600/20",
+  whatsapp:     "bg-[#E6EEE7] text-[#2F6B4F] ring-[#2F6B4F]/20",
+  facebook:     "bg-[#E3EDF3] text-[#2A5A7A] ring-[#2A5A7A]/20",
+  facebook_ads: "bg-[#E3EDF3] text-[#2A5A7A] ring-[#2A5A7A]/20",
+  google_ads:   "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
+  sms:          "bg-[#ECEEF0] text-[#5F6670] ring-[#5F6670]/20",
+  email:        "bg-[#E8E3EF] text-[#5A5070] ring-[#5A5070]/20",
+  in_store:     "bg-[#E8E3EF] text-[#5A5070] ring-[#5A5070]/20",
+  website:      "bg-[#E3EDF3] text-[#2A5A7A] ring-[#2A5A7A]/20",
 };
 
 const TIER_COLORS: Record<string, string> = {
-  overpriced:           "bg-red-50 text-red-700 ring-red-600/20",
-  critical_overpriced:  "bg-red-100 text-red-800 ring-red-700/30",
-  underpriced:          "bg-green-50 text-green-700 ring-green-600/20",
-  critical_underpriced: "bg-green-100 text-green-800 ring-green-700/30",
-  safe:                 "bg-blue-50 text-blue-700 ring-blue-600/20",
-  monitor:              "bg-amber-50 text-amber-700 ring-amber-600/20",
+  overpriced:           "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
+  critical_overpriced:  "bg-[#F1DDE2] text-[#8A2F45] ring-[#8A2F45]/20",
+  underpriced:          "bg-[#E3EDF3] text-[#2A5A7A] ring-[#2A5A7A]/20",
+  critical_underpriced: "bg-[#E8E3EF] text-[#5A5070] ring-[#5A5070]/20",
+  safe:                 "bg-[#E6EEE7] text-[#2F6B4F] ring-[#2F6B4F]/20",
+  monitor:              "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
 };
 
 // ── Marketing Panel ───────────────────────────────────────────────────────────

@@ -32,11 +32,11 @@ const MODULE_PALETTE: Record<string, {
   badgeText: string;
   badgeBorder: string;
 }> = {
-  pricing:       { rail: "#6B5E7A", badgeBg: "rgba(43,34,51,0.10)",   badgeText: "#3E2E52", badgeBorder: "rgba(107,94,122,0.30)" },
-  marketing:     { rail: "#355C63", badgeBg: "rgba(53,92,99,0.10)",   badgeText: "#234850", badgeBorder: "rgba(53,92,99,0.30)" },
-  inventory:     { rail: "#A8683A", badgeBg: "rgba(168,104,58,0.10)", badgeText: "#6A3E18", badgeBorder: "rgba(168,104,58,0.30)" },
-  finance:       { rail: "#66725F", badgeBg: "rgba(102,114,95,0.10)", badgeText: "#3A4635", badgeBorder: "rgba(102,114,95,0.30)" },
-  conversations: { rail: "#4A7A8A", badgeBg: "#E8EEF3",              badgeText: "#1E3A48", badgeBorder: "rgba(74,122,138,0.30)" },
+  pricing:       { rail: "#A46F2A", badgeBg: "#F2E7D2", badgeText: "#8A5A1F", badgeBorder: "rgba(164,111,42,0.30)" },
+  marketing:     { rail: "#4F6F52", badgeBg: "#E6EEE7", badgeText: "#3F7A5B", badgeBorder: "rgba(79,111,82,0.30)" },
+  inventory:     { rail: "#3F7A5B", badgeBg: "#E6EEE7", badgeText: "#2F6B4F", badgeBorder: "rgba(63,122,91,0.30)" },
+  finance:       { rail: "#7A5A2E", badgeBg: "#F2E7D2", badgeText: "#8A5A1F", badgeBorder: "rgba(122,90,46,0.30)" },
+  conversations: { rail: "#2A5A7A", badgeBg: "#E3EDF3", badgeText: "#2A5A7A", badgeBorder: "rgba(42,90,122,0.30)" },
 };
 function getModulePalette(module: string) {
   return MODULE_PALETTE[module.toLowerCase()] ?? MODULE_PALETTE.finance;
@@ -44,10 +44,10 @@ function getModulePalette(module: string) {
 
 // ─── Priority palette ────────────────────────────────────────────────────────
 const PRIORITY_PALETTE: Record<string, { bg: string; text: string }> = {
-  critical: { bg: "rgba(163,84,68,0.12)",   text: "#7A2C1A" },
-  high:     { bg: "rgba(168,104,58,0.12)",  text: "#6A3E18" },
-  normal:   { bg: "rgba(232,238,243,0.90)", text: "#1E3A48" },
-  low:      { bg: "rgba(231,225,216,0.60)", text: "#524A3E" },
+  critical: { bg: "#F1DDE2", text: "#8A2F45" },
+  high:     { bg: "#F2E7D2", text: "#8A5A1F" },
+  normal:   { bg: "#E3EDF3", text: "#2A5A7A" },
+  low:      { bg: "#ECEEF0", text: "#5F6670" },
 };
 function getPriorityPalette(priority: string) {
   return PRIORITY_PALETTE[priority] ?? PRIORITY_PALETTE.normal;
@@ -56,40 +56,40 @@ function getPriorityPalette(priority: string) {
 // ─── Operations palette ───────────────────────────────────────────────────────
 const OPS_PALETTE = {
   inventory: {
-    rail: "#66725F",
-    cardBg: "rgba(102,114,95,0.06)",
-    iconBg: "rgba(102,114,95,0.12)",
-    iconColor: "#3E4A38",
-    valueColor: "#3A4635",
-    healthyBadge: { bg: "rgba(102,114,95,0.14)", text: "#3A4635" },
-    alertBadge:   { bg: "rgba(168,104,58,0.12)", text: "#6A3E18" },
+    rail: "#3F7A5B",
+    cardBg: "#E6EEE7",
+    iconBg: "rgba(63,122,91,0.14)",
+    iconColor: "#2F6B4F",
+    valueColor: "#172033",
+    healthyBadge: { bg: "rgba(63,122,91,0.14)", text: "#2F6B4F" },
+    alertBadge:   { bg: "#F2E7D2", text: "#8A5A1F" },
   },
   pricing: {
-    rail: "#6B5E7A",
-    cardBg: "rgba(43,34,51,0.05)",
-    iconBg: "rgba(43,34,51,0.10)",
-    iconColor: "#3E2E52",
-    valueColor: "#3E2E52",
-    activeBadge: { bg: "rgba(43,34,51,0.10)",    text: "#3E2E52" },
-    clearBadge:  { bg: "rgba(231,225,216,0.50)",  text: "#524A3E" },
+    rail: "#A46F2A",
+    cardBg: "#F2E7D2",
+    iconBg: "rgba(164,111,42,0.14)",
+    iconColor: "#8A5A1F",
+    valueColor: "#172033",
+    activeBadge: { bg: "rgba(164,111,42,0.14)", text: "#8A5A1F" },
+    clearBadge:  { bg: "#ECEEF0", text: "#5F6670" },
   },
   demand: {
-    rail: "#355C63",
-    cardBg: "rgba(53,92,99,0.05)",
-    iconBg: "rgba(53,92,99,0.10)",
-    iconColor: "#234850",
-    valueColor: "#234850",
-    activeBadge: { bg: "rgba(53,92,99,0.12)",    text: "#234850" },
-    clearBadge:  { bg: "rgba(231,225,216,0.50)",  text: "#524A3E" },
+    rail: "#4F6F52",
+    cardBg: "#E6EEE7",
+    iconBg: "rgba(79,111,82,0.14)",
+    iconColor: "#3F7A5B",
+    valueColor: "#172033",
+    activeBadge: { bg: "rgba(79,111,82,0.14)", text: "#3F7A5B" },
+    clearBadge:  { bg: "#ECEEF0", text: "#5F6670" },
   },
   approvals: {
-    rail: "#A8683A",
-    cardBg: "rgba(168,104,58,0.05)",
-    iconBg: "rgba(168,104,58,0.10)",
-    iconColor: "#6A3E18",
-    valueColor: "#6A3E18",
-    activeBadge: { bg: "rgba(168,104,58,0.12)",  text: "#6A3E18" },
-    clearBadge:  { bg: "rgba(231,225,216,0.50)",  text: "#524A3E" },
+    rail: "#D5A24B",
+    cardBg: "#F2E7D2",
+    iconBg: "rgba(213,162,75,0.18)",
+    iconColor: "#8A5A1F",
+    valueColor: "#172033",
+    activeBadge: { bg: "rgba(213,162,75,0.18)", text: "#8A5A1F" },
+    clearBadge:  { bg: "#ECEEF0", text: "#5F6670" },
   },
 } as const;
 type OpsPaletteEntry = (typeof OPS_PALETTE)[keyof typeof OPS_PALETTE];
@@ -111,12 +111,12 @@ function OpsWidget({ label, value, sub, icon, loading, href, palette, statusBadg
   const inner = (
     <div
       style={{
-        background: palette.cardBg,
-        border: "1px solid #E0D8CC",
+        background: "#FFFFFF",
+        border: "1px solid #D8DED5",
         borderLeft: `3px solid ${palette.rail}`,
-        borderRadius: "4px",
+        borderRadius: "12px",
       }}
-      className="px-4 py-4 flex items-center justify-between gap-3 transition-colors hover:brightness-[0.98] group"
+      className="px-4 py-4 flex items-center justify-between gap-3 shadow-sm transition-colors hover:border-[#C8D0C5] group"
     >
       <div className="flex items-center gap-3.5 min-w-0 flex-1">
         <span
@@ -129,7 +129,7 @@ function OpsWidget({ label, value, sub, icon, loading, href, palette, statusBadg
           <div className="flex items-center gap-2 flex-wrap">
             <span
               className="text-xs font-semibold uppercase tracking-wider"
-              style={{ color: "#7A7060" }}
+              style={{ color: "#68727A" }}
             >
               {label}
             </span>
@@ -148,7 +148,7 @@ function OpsWidget({ label, value, sub, icon, loading, href, palette, statusBadg
                 <span
                   key={c}
                   className="text-[11px] px-1.5 py-0.5 rounded-[3px]"
-                  style={{ background: "rgba(231,225,216,0.60)", color: "#524A3E" }}
+                  style={{ background: "#ECEEF0", color: "#5F6670" }}
                 >
                   {c}
                 </span>
@@ -156,13 +156,13 @@ function OpsWidget({ label, value, sub, icon, loading, href, palette, statusBadg
             </div>
           )}
           {!loading && sub && !chips?.length && (
-            <span className="text-sm" style={{ color: "#9A9080" }}>{sub}</span>
+            <span className="text-sm" style={{ color: "#68727A" }}>{sub}</span>
           )}
         </div>
       </div>
       <div className="shrink-0 flex items-center gap-2">
         {loading ? (
-          <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#9A9080" }} />
+          <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#68727A" }} />
         ) : (
           <span className="text-2xl font-bold tabular-nums" style={{ color: palette.valueColor }}>
             {value}
@@ -226,7 +226,7 @@ export default function DashboardPage() {
       {/* ── Header ───────────────────────────────────────────────────────── */}
       <AdminPageHeader
         title="Overview"
-        heroColor="#0F766E"
+        heroColor="#1E3A48"
         description={t("subtitle")}
         actions={
           !loading && aiSummary ? (
@@ -303,20 +303,20 @@ export default function DashboardPage() {
           <div
             className="overflow-hidden"
             style={{
-              background: "#FAF7F2",
-              border: "1px solid #DDD5C8",
-              borderRadius: "4px",
+              background: "#FFFFFF",
+              border: "1px solid #D8DED5",
+              borderRadius: "12px",
             }}
           >
             {/* Card header */}
             <div
               className="flex items-center justify-between px-5 py-4"
-              style={{ borderBottom: "1px solid #DDD5C8" }}
+              style={{ borderBottom: "1px solid #D8DED5" }}
             >
               <div className="flex items-center gap-3">
                 <span
                   className="flex items-center justify-center w-7 h-7 rounded-[3px]"
-                  style={{ background: "rgba(168,104,58,0.12)", color: "#A8683A" }}
+                  style={{ background: "#F2E7D2", color: "#A46F2A" }}
                 >
                   <Zap className="h-3.5 w-3.5" />
                 </span>
@@ -329,7 +329,7 @@ export default function DashboardPage() {
                 {!loading && stats?.pending_approvals ? (
                   <span
                     className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                    style={{ background: "rgba(168,104,58,0.14)", color: "#6A3E18" }}
+                    style={{ background: "#F2E7D2", color: "#8A5A1F" }}
                   >
                     {stats.pending_approvals} {t("pendingBadge")}
                   </span>
@@ -338,7 +338,7 @@ export default function DashboardPage() {
               <Link
                 href="/admin/approvals"
                 className="text-[11px] flex items-center gap-1 transition-opacity hover:opacity-80"
-                style={{ color: "#9A9080" }}
+                style={{ color: "#68727A" }}
               >
                 {t("viewAll")} <ArrowRight className="h-3 w-3" />
               </Link>
@@ -347,7 +347,7 @@ export default function DashboardPage() {
             {/* Rows */}
             {loading ? (
               <div className="p-10 flex justify-center">
-                <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#9A9080" }} />
+                <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#68727A" }} />
               </div>
             ) : stats?.action_items && stats.action_items.length > 0 ? (
               <div>
@@ -367,7 +367,7 @@ export default function DashboardPage() {
                       className="flex items-start justify-between gap-3 px-5 py-3.5 hover:bg-black/[0.015] transition-colors"
                       style={{
                         borderLeft: `3px solid ${mp.rail}`,
-                        borderBottom: "1px solid #EDE7DE",
+                        borderBottom: "1px solid #D8DED5",
                       }}
                     >
                       <div className="flex-1 min-w-0">
@@ -388,13 +388,13 @@ export default function DashboardPage() {
                           >
                             {localizePriority(action.priority, actionLocale)}
                           </span>
-                          <span className="text-[10px]" style={{ color: "#9A9080" }}>
+                          <span className="text-[10px]" style={{ color: "#68727A" }}>
                             {localizeActionType(action.action_type, actionLocale)}
                           </span>
                         </div>
                         <p
                           className="text-sm leading-snug line-clamp-2"
-                          style={{ color: "#2A2218" }}
+                          style={{ color: "#172033" }}
                         >
                           {localizedSummary}
                         </p>
@@ -403,8 +403,8 @@ export default function DashboardPage() {
                         <span
                           className="text-[11px] font-medium px-2.5 py-1 rounded-[3px] transition-colors hover:bg-stone-50 whitespace-nowrap"
                           style={{
-                            border: "1px solid #C8BEAE",
-                            color: "#524A3E",
+                            border: "1px solid #C8D0C5",
+                            color: "#5F6670",
                             background: "rgba(255,255,255,0.7)",
                           }}
                         >
@@ -416,7 +416,7 @@ export default function DashboardPage() {
                 })}
               </div>
             ) : (
-              <div className="py-10 flex flex-col items-center gap-2" style={{ color: "#9A9080" }}>
+              <div className="py-10 flex flex-col items-center gap-2" style={{ color: "#68727A" }}>
                 <CheckCircle className="h-7 w-7" style={{ color: "rgba(102,114,95,0.5)" }} />
                 <p className="text-sm">{t("noRecommendations")}</p>
               </div>

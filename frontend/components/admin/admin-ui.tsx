@@ -25,34 +25,37 @@ export function AdminPageHeader({
     return (
       <div
         className={cn(
-          "admin-page-header -mt-8 mb-7 w-screen -ml-4 sm:-ml-8 lg:-ml-[320px] flex flex-col gap-5 px-4 pb-8 pt-10 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:pl-[320px] lg:pr-10",
+          "admin-page-header rounded-xl border border-border bg-white p-2 shadow-sm",
           className,
         )}
-        style={{
-          background: `linear-gradient(135deg, ${heroColor} 0%, ${gradientEnd} 100%)`,
-        }}
       >
-        <div className="min-w-0">
-          <h1
-            className="admin-page-title text-4xl font-semibold leading-tight text-white"
-            style={{ textShadow: "0 1px 4px rgba(0,0,0,0.25)" }}
-          >
-            {title}
-          </h1>
-          {description && (
-            <p
-              className="mt-2 max-w-3xl text-base leading-7 text-white/80"
-              style={{ textShadow: "0 1px 3px rgba(0,0,0,0.18)" }}
-            >
-              {description}
-            </p>
+        <div
+          className="flex flex-col gap-5 rounded-lg p-6 sm:p-7 lg:flex-row lg:items-end lg:justify-between"
+          style={{
+            background: `linear-gradient(135deg, ${heroColor} 0%, ${gradientEnd} 100%)`,
+          }}
+        >
+          <div className="min-w-0">
+            {eyebrow && (
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-white/65">
+                {eyebrow}
+              </p>
+            )}
+            <h1 className="admin-page-title text-4xl font-semibold leading-tight text-white">
+              {title}
+            </h1>
+            {description && (
+              <p className="mt-2 max-w-3xl text-base leading-7 text-white/80">
+                {description}
+              </p>
+            )}
+          </div>
+          {actions && (
+            <div className="flex shrink-0 flex-wrap items-center gap-3 [&_button]:border-white/30 [&_button]:bg-white/20 [&_button]:text-white hover:[&_button]:bg-white/30">
+              {actions}
+            </div>
           )}
         </div>
-        {actions && (
-          <div className="flex shrink-0 flex-wrap items-center gap-3 [&_button]:border-white/30 [&_button]:bg-white/20 [&_button]:text-white hover:[&_button]:bg-white/30">
-            {actions}
-          </div>
-        )}
       </div>
     );
   }
@@ -96,7 +99,8 @@ export function AdminTabs({
   className?: string;
 }) {
   return (
-    <div className={cn("admin-tabs flex flex-wrap gap-8 border-b border-border", className)}>
+    <div className={cn("admin-tabs rounded-xl border border-border bg-white p-1.5 shadow-sm", className)}>
+      <div className="flex flex-wrap gap-1.5">
       {items.map((item) => (
         <button
           key={item.value}
@@ -104,15 +108,16 @@ export function AdminTabs({
           disabled={item.disabled}
           onClick={() => onChange(item.value)}
           className={cn(
-            "pb-3 text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground transition-colors",
-            active === item.value && "border-b-2 border-accent text-primary",
-            !item.disabled && active !== item.value && "hover:text-foreground",
+            "rounded-lg px-4 py-2.5 text-sm font-semibold text-muted-foreground transition-colors",
+            active === item.value && "bg-[#2A5A7A] text-white shadow-sm",
+            !item.disabled && active !== item.value && "hover:bg-[#F5F7F2] hover:text-foreground",
             item.disabled && "cursor-not-allowed opacity-50",
           )}
         >
           {item.label}
         </button>
       ))}
+      </div>
     </div>
   );
 }
@@ -137,8 +142,8 @@ export function AdminKpiCard({
   const toneClass = {
     default: "border-l-border",
     accent: "border-l-accent",
-    good: "border-l-[#3d6930]",
-    warn: "border-l-[#fc820c]",
+    good: "border-l-[#3F7A5B]",
+    warn: "border-l-[#A46F2A]",
     danger: "border-l-destructive",
   }[tone];
 
@@ -194,7 +199,7 @@ export function AdminTableShell({
 }) {
   return (
     <div
-      className={cn("rounded-[4px] overflow-hidden border border-[#D8DEE6] bg-white", className)}
+      className={cn("rounded-[4px] overflow-hidden border border-[#D8DED5] bg-white", className)}
     >
       {children}
     </div>
@@ -205,7 +210,7 @@ export function AdminTableShell({
 
 export const ADMIN_KPI_PALETTE = {
   hero: {
-    bg: "#172033",
+    bg: "#1E3A48",
     border: "#243352",
     rail: null as string | null,
     label: "rgba(247,243,234,0.5)",
@@ -214,85 +219,121 @@ export const ADMIN_KPI_PALETTE = {
     footerBorder: "rgba(247,243,234,0.1)",
     footerLabel: "rgba(247,243,234,0.42)",
     footerValue: "rgba(247,243,234,0.82)",
-    footerAccent: "#D97B6E",
-    badgeBg: "rgba(196,122,44,0.22)",
-    badgeText: "#E8A770",
-    badgeRing: "rgba(196,122,44,0.35)",
-    deltaUp: "#6EBD96",
-    deltaDown: "#D97B6E",
+    footerAccent: "#D5A24B",
+    badgeBg: "rgba(213,162,75,0.22)",
+    badgeText: "#F2E7D2",
+    badgeRing: "rgba(213,162,75,0.35)",
+    deltaUp: "#2F6B4F",
+    deltaDown: "#8A2F45",
     loader: "rgba(247,243,234,0.45)",
   },
   confidence: {
-    bg: "#ECE8F3",
-    border: "#C0B4D8",
-    rail: "#7C6FAB",
+    bg: "#E8E3EF",
+    border: "#CFC6DA",
+    rail: "#5A5070",
     label: "#5A5070",
-    value: "#1E1A2E",
-    subtitle: "#7A6E90",
-    footerBorder: "#C0B4D8",
-    footerLabel: "#7A6E90",
-    footerValue: "#1E1A2E",
-    footerAccent: "#7C6FAB",
-    badgeBg: "#DDD7EE",
-    badgeText: "#4A3882",
-    badgeRing: "#C0B4D8",
-    deltaUp: "#3F7A5B",
-    deltaDown: "#A0443E",
-    loader: "#7C6FAB",
+    value: "#172033",
+    subtitle: "#5A5070",
+    footerBorder: "#CFC6DA",
+    footerLabel: "#5A5070",
+    footerValue: "#172033",
+    footerAccent: "#5A5070",
+    badgeBg: "#DAD3E4",
+    badgeText: "#5A5070",
+    badgeRing: "#CFC6DA",
+    deltaUp: "#2F6B4F",
+    deltaDown: "#8A2F45",
+    loader: "#5A5070",
   },
   revenue: {
     bg: "#E6EEE7",
-    border: "#AFC8B4",
+    border: "#C6D7C9",
     rail: "#3F7A5B",
-    label: "#3A5040",
-    value: "#1A3028",
-    subtitle: "#5E7862",
-    footerBorder: "#AFC8B4",
-    footerLabel: "#5E7862",
-    footerValue: "#1A3028",
+    label: "#3F7A5B",
+    value: "#172033",
+    subtitle: "#3F7A5B",
+    footerBorder: "#C6D7C9",
+    footerLabel: "#3F7A5B",
+    footerValue: "#172033",
     footerAccent: "#3F7A5B",
-    badgeBg: "#CDE0D2",
-    badgeText: "#1E5038",
-    badgeRing: "#AFC8B4",
-    deltaUp: "#3F7A5B",
-    deltaDown: "#A0443E",
+    badgeBg: "#D7E6DA",
+    badgeText: "#3F7A5B",
+    badgeRing: "#C6D7C9",
+    deltaUp: "#2F6B4F",
+    deltaDown: "#8A2F45",
     loader: "#3F7A5B",
   },
   review: {
-    bg: "#EFE4D2",
-    border: "#CCAA7E",
-    rail: "#B86A2B",
-    label: "#5C3A18",
-    value: "#3A2010",
-    subtitle: "#7E5830",
-    footerBorder: "#CCAA7E",
-    footerLabel: "#7E5830",
-    footerValue: "#3A2010",
-    footerAccent: "#B86A2B",
-    badgeBg: "#E0C8A0",
-    badgeText: "#7A3A10",
-    badgeRing: "#CCAA7E",
-    deltaUp: "#3F7A5B",
-    deltaDown: "#A0443E",
-    loader: "#B86A2B",
+    bg: "#F2E7D2",
+    border: "#DEC99E",
+    rail: "#A46F2A",
+    label: "#8A5A1F",
+    value: "#172033",
+    subtitle: "#8A5A1F",
+    footerBorder: "#DEC99E",
+    footerLabel: "#8A5A1F",
+    footerValue: "#172033",
+    footerAccent: "#A46F2A",
+    badgeBg: "#E9D8B7",
+    badgeText: "#8A5A1F",
+    badgeRing: "#DEC99E",
+    deltaUp: "#2F6B4F",
+    deltaDown: "#8A2F45",
+    loader: "#A46F2A",
   },
   approved: {
-    bg: "#E8EEF6",
-    border: "#A8C0D8",
+    bg: "#E3EDF3",
+    border: "#B8CBD8",
     rail: "#2A5A7A",
-    label: "#2A3E52",
-    value: "#1A2A3A",
-    subtitle: "#4A6278",
-    footerBorder: "#A8C0D8",
-    footerLabel: "#4A6278",
-    footerValue: "#1A2A3A",
+    label: "#2A5A7A",
+    value: "#172033",
+    subtitle: "#2A5A7A",
+    footerBorder: "#B8CBD8",
+    footerLabel: "#2A5A7A",
+    footerValue: "#172033",
     footerAccent: "#2A5A7A",
-    badgeBg: "#CCD8EE",
-    badgeText: "#1A3860",
-    badgeRing: "#A8C0D8",
-    deltaUp: "#3F7A5B",
-    deltaDown: "#A0443E",
+    badgeBg: "#D1E1EA",
+    badgeText: "#2A5A7A",
+    badgeRing: "#B8CBD8",
+    deltaUp: "#2F6B4F",
+    deltaDown: "#8A2F45",
     loader: "#2A5A7A",
+  },
+  critical: {
+    bg: "#F1DDE2",
+    border: "#D9B8C1",
+    rail: "#9F3F58",
+    label: "#8A2F45",
+    value: "#172033",
+    subtitle: "#8A2F45",
+    footerBorder: "#D9B8C1",
+    footerLabel: "#8A2F45",
+    footerValue: "#172033",
+    footerAccent: "#9F3F58",
+    badgeBg: "#E7CAD2",
+    badgeText: "#8A2F45",
+    badgeRing: "#D9B8C1",
+    deltaUp: "#2F6B4F",
+    deltaDown: "#8A2F45",
+    loader: "#9F3F58",
+  },
+  neutral: {
+    bg: "#ECEEF0",
+    border: "#D8DED5",
+    rail: "#5F6670",
+    label: "#5F6670",
+    value: "#172033",
+    subtitle: "#5F6670",
+    footerBorder: "#D8DED5",
+    footerLabel: "#5F6670",
+    footerValue: "#172033",
+    footerAccent: "#5F6670",
+    badgeBg: "#DDE1E5",
+    badgeText: "#5F6670",
+    badgeRing: "#D8DED5",
+    deltaUp: "#2F6B4F",
+    deltaDown: "#8A2F45",
+    loader: "#5F6670",
   },
 };
 
@@ -321,24 +362,23 @@ export function AdminKpiCardRich({
 
   const inner = (
     <div
-      className="relative flex flex-col gap-0 rounded-[3px] p-5 h-full"
+      className="relative flex h-full flex-col gap-0 rounded-xl bg-white p-5 shadow-sm transition-colors hover:border-[#C8D0C5]"
       style={{
-        background: p.bg,
-        border: `1px solid ${p.border}`,
-        borderLeft: p.rail ? `3px solid ${p.rail}` : `1px solid ${p.border}`,
+        border: `1px solid #D8DED5`,
+        borderLeft: `4px solid ${p.rail ?? p.border}`,
       }}
     >
       <div className="flex min-w-0 items-start justify-between gap-2">
         <span
           className="min-w-0 text-[11px] font-semibold uppercase leading-snug tracking-[0.1em]"
-          style={{ color: p.label }}
+          style={{ color: "#68727A" }}
         >
           {label}
         </span>
         {badge && (
           <span
             className="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]"
-            style={{ background: p.badgeBg, color: p.badgeText, boxShadow: `inset 0 0 0 1px ${p.badgeRing}` }}
+            style={{ background: p.bg, color: p.rail ?? p.badgeText, boxShadow: `inset 0 0 0 1px ${p.badgeRing}` }}
           >
             {badge}
           </span>
@@ -351,7 +391,7 @@ export function AdminKpiCardRich({
           <div className="mt-3 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
             <span
               className={`min-w-0 max-w-full break-words font-semibold tabular-nums leading-none ${compact ? "text-[clamp(0.7rem,0.9vw,0.875rem)]" : "text-[clamp(1.125rem,2vw,1.75rem)]"}`}
-              style={{ color: p.value }}
+              style={{ color: "#172033" }}
             >
               {value}
             </span>
@@ -362,10 +402,10 @@ export function AdminKpiCardRich({
             )}
           </div>
           {subtitle && (
-            <p className="mt-1.5 min-w-0 text-xs leading-snug" style={{ color: p.subtitle }}>{subtitle}</p>
+            <p className="mt-1.5 min-w-0 text-xs leading-snug" style={{ color: "#68727A" }}>{subtitle}</p>
           )}
           {footer && (
-            <div className="mt-4 pt-3" style={{ borderTop: `1px solid ${p.footerBorder}` }}>
+            <div className="mt-4 rounded-lg p-3" style={{ background: p.bg, border: `1px solid ${p.footerBorder}` }}>
               {footer}
             </div>
           )}
@@ -374,7 +414,7 @@ export function AdminKpiCardRich({
       {href && (
         <ArrowRight
           className="absolute bottom-3.5 right-3.5 h-3.5 w-3.5 opacity-30 group-hover:opacity-60 transition-opacity"
-          style={{ color: p.value }}
+          style={{ color: p.rail ?? p.border }}
         />
       )}
     </div>
@@ -400,11 +440,11 @@ export function AdminStatusBadge({
   className?: string;
 }) {
   const toneClass = {
-    neutral: "bg-surface-container text-content-secondary",
-    accent: "bg-orange-50 text-[#954a00] ring-orange-200",
-    good: "bg-green-50 text-[#3d6930] ring-green-200",
-    warn: "bg-orange-50 text-[#954a00] ring-orange-200",
-    danger: "bg-red-50 text-destructive ring-red-200",
+    neutral: "bg-[#ECEEF0] text-[#5F6670] ring-[#5F6670]/20",
+    accent: "bg-[#E3EDF3] text-[#2A5A7A] ring-[#2A5A7A]/20",
+    good: "bg-[#E6EEE7] text-[#2F6B4F] ring-[#2F6B4F]/20",
+    warn: "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
+    danger: "bg-[#F1DDE2] text-[#8A2F45] ring-[#8A2F45]/20",
   }[tone];
 
   return (

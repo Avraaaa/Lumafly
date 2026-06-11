@@ -36,11 +36,11 @@ const JOB_STATUS_LABEL: Record<string, string> = {
 };
 
 const JOB_STATUS_COLOR: Record<string, string> = {
-  pending: "bg-gray-100 text-gray-700",
-  running: "bg-blue-100 text-blue-700",
-  completed: "bg-green-100 text-green-700",
-  failed: "bg-red-100 text-red-700",
-  blocked: "bg-orange-100 text-orange-700",
+  pending: "bg-[#ECEEF0] text-[#5F6670]",
+  running: "bg-[#E3EDF3] text-[#2A5A7A]",
+  completed: "bg-[#E6EEE7] text-[#2F6B4F]",
+  failed: "bg-[#F1DDE2] text-[#8A2F45]",
+  blocked: "bg-[#F2E7D2] text-[#8A5A1F]",
 };
 
 const MATCH_TIER_LABEL: Record<string, string> = {
@@ -50,9 +50,9 @@ const MATCH_TIER_LABEL: Record<string, string> = {
 };
 
 const MATCH_TIER_COLOR: Record<string, string> = {
-  high_confidence: "bg-green-100 text-green-700",
-  needs_review: "bg-yellow-100 text-yellow-800",
-  rejected: "bg-red-100 text-red-700",
+  high_confidence: "bg-[#E6EEE7] text-[#2F6B4F]",
+  needs_review: "bg-[#F2E7D2] text-[#8A5A1F]",
+  rejected: "bg-[#F1DDE2] text-[#8A2F45]",
 };
 
 function JobStatusBadge({ status }: { status: string }) {

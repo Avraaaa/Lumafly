@@ -47,15 +47,15 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --color-surface: #f8f9fb;
-  --color-surface-low: #f2f4f6;
+  --color-surface: #f5f7f2;
+  --color-surface-low: #edf2eb;
   --color-surface-container: #eceef0;
-  --color-surface-high: #e6e8ea;
-  --color-content: #191c1e;
+  --color-surface-high: #d8ded5;
+  --color-content: #172033;
   --color-content-secondary: #454652;
-  --color-content-muted: #767683;
-  --color-border-strong: #c6c5d4;
-  --color-accent-hover: #e67300;
+  --color-content-muted: #68727a;
+  --color-border-strong: #c8d0c5;
+  --color-accent-hover: #a46f2a;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -158,34 +158,35 @@
 
   .admin-theme {
     /* Executive Retail Intelligence */
-    --primary: #000666;
+    --primary: #2a5a7a;
     --primary-foreground: #ffffff;
-    --accent: #fc820c;
-    --accent-foreground: #ffffff;
-    --accent-hover: #e67300;
-    --ring: #000666;
-    --border: #eceef0;
+    --primary-hover: #1e3a48;
+    --accent: #d5a24b;
+    --accent-foreground: #172033;
+    --accent-hover: #a46f2a;
+    --ring: #2a5a7a;
+    --border: #d8ded5;
 
-    --background: #f8f9fb;
-    --foreground: #191c1e;
+    --background: #f5f7f2;
+    --foreground: #172033;
     --card: #ffffff;
-    --card-foreground: #191c1e;
-    --muted: #eceef0;
-    --muted-foreground: #767683;
-    --input: #c6c5d4;
+    --card-foreground: #172033;
+    --muted: #edf2eb;
+    --muted-foreground: #68727a;
+    --input: #c8d0c5;
     --popover: #ffffff;
-    --popover-foreground: #191c1e;
-    --secondary: #f2f4f6;
-    --secondary-foreground: #191c1e;
+    --popover-foreground: #172033;
+    --secondary: #edf2eb;
+    --secondary-foreground: #172033;
 
-    --sidebar: #000666;
+    --sidebar: #0b1d2a;
     --sidebar-foreground: #ffffff;
     --sidebar-primary: #ffffff;
-    --sidebar-primary-foreground: #000666;
-    --sidebar-accent: #fc820c;
-    --sidebar-accent-foreground: #ffffff;
+    --sidebar-primary-foreground: #0b1d2a;
+    --sidebar-accent: #d5a24b;
+    --sidebar-accent-foreground: #172033;
     --sidebar-border: rgba(255, 255, 255, 0.1);
-    --sidebar-ring: #fc820c;
+    --sidebar-ring: #d5a24b;
   }
 
   .max-w-container {
@@ -310,7 +311,7 @@
 
   .admin-theme [data-slot="table-header"] tr,
   .admin-theme table thead tr {
-    border-bottom: 1px solid #c6c5d4;
+    border-bottom: 1px solid #c8d0c5;
   }
 
   .admin-theme [data-slot="table-head"],
@@ -344,7 +345,7 @@
 @layer utilities {
   /* Higher specificity than bg-muted/20 — wins within the utilities layer */
   .admin-theme [data-slot="table-header"] [data-slot="table-row"] {
-    background-color: #d8dbe0;
+    background-color: #edf2eb;
   }
   /* Override whitespace-nowrap so columns can shrink to fit the page width */
   .admin-theme [data-slot="table-head"],

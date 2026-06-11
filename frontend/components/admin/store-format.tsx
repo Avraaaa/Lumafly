@@ -26,27 +26,27 @@ const moneyFormatter = makeMoneyFormatter("en-BD");
 const dateFormatter = makeDateFormatter("en-BD");
 
 const orderStatusClasses: Record<OrderStatus, string> = {
-  pending: "bg-amber-50 text-amber-700 ring-amber-600/20",
-  confirmed: "bg-blue-50 text-blue-700 ring-blue-600/20",
-  shipped: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
-  delivered: "bg-green-50 text-green-700 ring-green-600/20",
-  cancelled: "bg-red-50 text-red-700 ring-red-600/20",
-  returned: "bg-slate-50 text-slate-700 ring-slate-600/20",
+  pending: "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
+  confirmed: "bg-[#E3EDF3] text-[#2A5A7A] ring-[#2A5A7A]/20",
+  shipped: "bg-[#E8E3EF] text-[#5A5070] ring-[#5A5070]/20",
+  delivered: "bg-[#E6EEE7] text-[#2F6B4F] ring-[#2F6B4F]/20",
+  cancelled: "bg-[#F1DDE2] text-[#8A2F45] ring-[#8A2F45]/20",
+  returned: "bg-[#ECEEF0] text-[#5F6670] ring-[#5F6670]/20",
 };
 
 const paymentStatusClasses: Record<PaymentStatus, string> = {
-  unpaid: "bg-amber-50 text-amber-700 ring-amber-600/20",
-  paid: "bg-green-50 text-green-700 ring-green-600/20",
-  refunded: "bg-purple-50 text-purple-700 ring-purple-600/20",
-  partial: "bg-blue-50 text-blue-700 ring-blue-600/20",
+  unpaid: "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
+  paid: "bg-[#E6EEE7] text-[#2F6B4F] ring-[#2F6B4F]/20",
+  refunded: "bg-[#E8E3EF] text-[#5A5070] ring-[#5A5070]/20",
+  partial: "bg-[#E3EDF3] text-[#2A5A7A] ring-[#2A5A7A]/20",
 };
 
 const segmentClasses: Record<CustomerSegment, string> = {
-  new: "bg-blue-50 text-blue-700 ring-blue-600/20",
-  repeat: "bg-green-50 text-green-700 ring-green-600/20",
-  high_value: "bg-purple-50 text-purple-700 ring-purple-600/20",
-  at_risk: "bg-amber-50 text-amber-700 ring-amber-600/20",
-  churned: "bg-slate-50 text-slate-700 ring-slate-600/20",
+  new: "bg-[#E3EDF3] text-[#2A5A7A] ring-[#2A5A7A]/20",
+  repeat: "bg-[#E6EEE7] text-[#2F6B4F] ring-[#2F6B4F]/20",
+  high_value: "bg-[#E8E3EF] text-[#5A5070] ring-[#5A5070]/20",
+  at_risk: "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
+  churned: "bg-[#ECEEF0] text-[#5F6670] ring-[#5F6670]/20",
 };
 
 function titleize(value: string) {

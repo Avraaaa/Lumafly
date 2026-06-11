@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Bell,
+  BookOpen,
   Boxes,
   ChartNoAxesCombined,
   ClipboardCheck,
@@ -110,6 +111,13 @@ export const adminNavItems: AdminNavItem[] = [
     children: [
       { labelKey: "notifications", label: "Notifications", href: "/admin/notifications", icon: Bell },
     ],
+  },
+  {
+    labelKey: "docs",
+    label: "Docs",
+    href: "/admin/docs",
+    icon: BookOpen,
+    match: ["/admin/docs"],
   },
   {
     labelKey: "askAI",

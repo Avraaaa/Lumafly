@@ -64,13 +64,13 @@ import { triggerScrapeJob } from "@/lib/api/scraping";
 import type { Category } from "@/lib/types";
 
 const TIER_STYLES: Record<PricingTier, string> = {
-  safe: "bg-green-50 text-green-700 ring-green-600/20",
-  overpriced: "bg-orange-50 text-orange-700 ring-orange-600/20",
-  critical_overpriced: "bg-red-50 text-red-700 ring-red-600/20",
-  underpriced: "bg-blue-50 text-blue-700 ring-blue-600/20",
-  critical_underpriced: "bg-purple-50 text-purple-700 ring-purple-600/20",
-  low_confidence: "bg-slate-50 text-slate-500 ring-slate-400/20",
-  weak_match: "bg-yellow-50 text-yellow-700 ring-yellow-600/20",
+  safe: "bg-[#E6EEE7] text-[#2F6B4F] ring-[#2F6B4F]/20",
+  overpriced: "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
+  critical_overpriced: "bg-[#F1DDE2] text-[#8A2F45] ring-[#8A2F45]/20",
+  underpriced: "bg-[#E3EDF3] text-[#2A5A7A] ring-[#2A5A7A]/20",
+  critical_underpriced: "bg-[#E8E3EF] text-[#5A5070] ring-[#5A5070]/20",
+  low_confidence: "bg-[#ECEEF0] text-[#5F6670] ring-[#5F6670]/20",
+  weak_match: "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
 };
 
 function getTierLabel(tier: PricingTier, tLabels: ReturnType<typeof useTranslations>): string {
@@ -87,10 +87,10 @@ const ACTION_LABELS: Record<string, string> = {
 };
 
 const PRIORITY_CARD_STYLES: Record<string, string> = {
-  critical: "border-red-300 bg-red-100 text-red-950",
-  high: "border-orange-300 bg-orange-100 text-orange-950",
-  normal: "border-blue-300 bg-blue-100 text-blue-950",
-  low: "border-slate-300 bg-slate-100 text-slate-950",
+  critical: "border-[#D9B8C1] bg-[#F1DDE2] text-[#8A2F45]",
+  high: "border-[#DEC99E] bg-[#F2E7D2] text-[#8A5A1F]",
+  normal: "border-[#B8CBD8] bg-[#E3EDF3] text-[#2A5A7A]",
+  low: "border-[#D8DED5] bg-[#ECEEF0] text-[#5F6670]",
 };
 
 type VarianceSortKey = "product" | "ourPrice" | "marketAvg" | "gap" | "tier";
@@ -154,14 +154,14 @@ function getPricingErrorMessage(error: unknown) {
 
 
 const VERDICT_BANNER: Record<PricingVerdictCategory, string> = {
-  good_for_profit:               "border-green-200 bg-green-50 text-green-800",
-  good_for_clearance:            "border-blue-200 bg-blue-50 text-blue-800",
-  profit_positive_volume_risky:  "border-amber-200 bg-amber-50 text-amber-800",
-  revenue_positive_margin_risky: "border-orange-200 bg-orange-50 text-orange-800",
-  unsafe_low_margin:             "border-red-200 bg-red-50 text-red-800",
-  bad_for_overstock:             "border-orange-200 bg-orange-50 text-orange-800",
-  bad_for_overstock_expiry:      "border-red-200 bg-red-50 text-red-800",
-  neutral_tradeoff:              "border-slate-200 bg-slate-50 text-slate-700",
+  good_for_profit:               "border-[#C6D7C9] bg-[#E6EEE7] text-[#2F6B4F]",
+  good_for_clearance:            "border-[#B8CBD8] bg-[#E3EDF3] text-[#2A5A7A]",
+  profit_positive_volume_risky:  "border-[#DEC99E] bg-[#F2E7D2] text-[#8A5A1F]",
+  revenue_positive_margin_risky: "border-[#DEC99E] bg-[#F2E7D2] text-[#8A5A1F]",
+  unsafe_low_margin:             "border-[#D9B8C1] bg-[#F1DDE2] text-[#8A2F45]",
+  bad_for_overstock:             "border-[#DEC99E] bg-[#F2E7D2] text-[#8A5A1F]",
+  bad_for_overstock_expiry:      "border-[#D9B8C1] bg-[#F1DDE2] text-[#8A2F45]",
+  neutral_tradeoff:              "border-[#D8DED5] bg-[#ECEEF0] text-[#5F6670]",
 };
 
 function TierBadge({ tier, label }: { tier: PricingTier; label: string }) {
@@ -565,7 +565,7 @@ export default function PricingPage() {
       <div className="flex flex-col gap-4">
         <AdminPageHeader
           title="Growth"
-          heroColor="#166534"
+          heroColor="#A46F2A"
           description={t("subtitle")}
         />
 

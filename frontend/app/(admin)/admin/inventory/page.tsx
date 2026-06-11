@@ -36,10 +36,10 @@ import {
 } from "@/lib/api/client";
 
 const PRIORITY_COLORS: Record<string, string> = {
-  critical: "text-red-600 bg-red-50 border-red-200",
-  high: "text-orange-600 bg-orange-50 border-orange-200",
-  normal: "text-blue-600 bg-blue-50 border-blue-200",
-  low: "text-gray-500 bg-gray-50 border-gray-200",
+  critical: "text-[#8A2F45] bg-[#F1DDE2] border-[#D9B8C1]",
+  high: "text-[#8A5A1F] bg-[#F2E7D2] border-[#DEC99E]",
+  normal: "text-[#2A5A7A] bg-[#E3EDF3] border-[#B8CBD8]",
+  low: "text-[#5F6670] bg-[#ECEEF0] border-[#D8DED5]",
 };
 
 type LowStockSortKey = "product" | "sku" | "stock" | "sales" | "price" | "views";
@@ -176,7 +176,7 @@ export default function InventoryPage() {
     <div className="space-y-8 pb-12">
       <AdminPageHeader
         title="Catalog"
-        heroColor="#6D28D9"
+        heroColor="#3F7A5B"
         description={t("subtitle")}
         actions={
           <>

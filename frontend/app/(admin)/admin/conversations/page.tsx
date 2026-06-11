@@ -70,18 +70,18 @@ function getConversationSortValue(
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  active: "bg-green-50 text-green-700 ring-green-600/20",
-  resolved: "bg-gray-50 text-gray-600 ring-gray-500/10",
-  escalated: "bg-orange-50 text-orange-700 ring-orange-600/20",
-  stale: "bg-yellow-50 text-yellow-700 ring-yellow-600/20",
+  active: "bg-[#E6EEE7] text-[#2F6B4F] ring-[#2F6B4F]/20",
+  resolved: "bg-[#ECEEF0] text-[#5F6670] ring-[#5F6670]/20",
+  escalated: "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
+  stale: "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
 };
 
 const CATEGORY_STYLES: Record<string, string> = {
-  product_inquiry: "bg-blue-50 text-blue-700",
-  price_inquiry: "bg-purple-50 text-purple-700",
+  product_inquiry: "bg-[#E3EDF3] text-[#2A5A7A]",
+  price_inquiry: "bg-[#E8E3EF] text-[#5A5070]",
   stock_availability: "bg-teal-50 text-teal-700",
-  order_support: "bg-indigo-50 text-indigo-700",
-  complaint: "bg-red-50 text-red-700",
+  order_support: "bg-[#E3EDF3] text-[#2A5A7A]",
+  complaint: "bg-[#F1DDE2] text-[#8A2F45]",
   recommendation_request: "bg-pink-50 text-pink-700",
   general_question: "bg-gray-50 text-gray-600",
 };

@@ -13,7 +13,7 @@ import {
   Plus,
 } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
-import { AdminTabs } from "@/components/admin/admin-ui";
+import { AdminPageHeader, AdminTabs } from "@/components/admin/admin-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -65,20 +65,20 @@ interface ApprovalItem {
 }
 
 const PRIORITY_COLORS: Record<string, string> = {
-  critical: "bg-red-50 text-red-700 ring-red-600/20",
-  high: "bg-orange-50 text-orange-700 ring-orange-600/20",
-  normal: "bg-blue-50 text-blue-700 ring-blue-600/20",
-  low: "bg-gray-50 text-gray-600 ring-gray-500/10",
+  critical: "bg-[#F1DDE2] text-[#8A2F45] ring-[#8A2F45]/20",
+  high: "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
+  normal: "bg-[#E3EDF3] text-[#2A5A7A] ring-[#2A5A7A]/20",
+  low: "bg-[#ECEEF0] text-[#5F6670] ring-[#5F6670]/20",
 };
 
 const MODULE_COLORS: Record<string, string> = {
-  pricing: "bg-orange-50 text-[#954a00] ring-orange-600/20",
-  marketing: "bg-purple-50 text-purple-700 ring-purple-600/20",
-  inventory: "bg-blue-50 text-blue-700 ring-blue-600/20",
-  finance: "bg-green-50 text-green-700 ring-green-600/20",
-  orders: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
-  customers: "bg-slate-50 text-slate-700 ring-slate-600/20",
-  general: "bg-gray-50 text-gray-700 ring-gray-500/10",
+  pricing: "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
+  marketing: "bg-[#E6EEE7] text-[#2F6B4F] ring-[#2F6B4F]/20",
+  inventory: "bg-[#E6EEE7] text-[#2F6B4F] ring-[#2F6B4F]/20",
+  finance: "bg-[#F2E7D2] text-[#8A5A1F] ring-[#8A5A1F]/20",
+  orders: "bg-[#F1DDE2] text-[#8A2F45] ring-[#8A2F45]/20",
+  customers: "bg-[#E3EDF3] text-[#2A5A7A] ring-[#2A5A7A]/20",
+  general: "bg-[#ECEEF0] text-[#5F6670] ring-[#5F6670]/20",
 };
 
 const PRIORITY_RANK: Record<string, number> = {
@@ -265,16 +265,22 @@ export default function ApprovalsPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">{t("title")}</h2>
-          <p className="text-sm text-muted-foreground mt-1">{t("subtitle")}</p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => setShowCreate((s) => !s)}>
-          <Plus className="mr-2 h-4 w-4" /> {t("createItem")}
-        </Button>
-      </div>
+    <div className="space-y-7 pb-12">
+      <AdminPageHeader
+        title="Overview"
+        heroColor="#1E3A48"
+        description={t("subtitle")}
+        actions={
+          <div className="rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-white backdrop-blur-sm">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/65">
+              {t("title")}
+            </p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">
+              {loading ? "..." : items.length}
+            </p>
+          </div>
+        }
+      />
 
       <AdminTabs
         active={pathname.startsWith("/admin/approvals") ? "approvals" : "dashboard"}
@@ -284,6 +290,16 @@ export default function ApprovalsPage() {
           { value: "approvals", label: tAdmin("nav.approvals") },
         ]}
       />
+
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight">{t("title")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setShowCreate((s) => !s)}>
+          <Plus className="mr-2 h-4 w-4" /> {t("createItem")}
+        </Button>
+      </div>
 
       {/* Create form */}
       {showCreate && (

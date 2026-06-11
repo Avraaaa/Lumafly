@@ -139,7 +139,7 @@ export default function AdminCustomersPage() {
     <div className="space-y-8 pb-12">
       <AdminPageHeader
         title="Customers"
-        heroColor="#1D4ED8"
+        heroColor="#2A5A7A"
         description={t("subtitle")}
       />
 
