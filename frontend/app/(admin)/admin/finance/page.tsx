@@ -118,7 +118,7 @@ const CALENDAR_EVENT_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-type Tab = "overview" | "profitability" | "cashflow" | "calendar" | "expenses";
+type Tab = "overview" | "profitability" | "cashflow" | "calendar";
 type CalendarFilter = "all" | typeof CALENDAR_EVENT_TYPES[number];
 type ProfitSortKey = "product" | "sku" | "units" | "revenue" | "cost" | "profit" | "margin";
 
@@ -546,7 +546,6 @@ export default function FinancePage() {
           { value: "profitability", label: t("tabProfitability") },
           { value: "cashflow",      label: t("tabCashFlow") },
           { value: "calendar",      label: t("tabCalendar") },
-          { value: "expenses",      label: t("tabExpenses") },
         ]}
       />
 
@@ -837,6 +836,76 @@ export default function FinancePage() {
             />
           </div>
 
+          {/* Manual Expenses */}
+          <AdminDataPanel
+            title={t("expensesTitle")}
+            actions={
+              <Button size="sm" onClick={openCreateDialog} className="gap-1.5">
+                <Plus className="h-3.5 w-3.5" />
+                {t("btnAddExpense")}
+              </Button>
+            }
+          >
+            <AdminTableShell>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("colDescription")}</TableHead>
+                    <TableHead>{t("colCategory")}</TableHead>
+                    <TableHead>{t("colDate")}</TableHead>
+                    <TableHead className="text-right">{t("colAmount")}</TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loading ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
+                        <Loader2 className="h-5 w-5 animate-spin inline-block" />
+                      </TableCell>
+                    </TableRow>
+                  ) : expenses.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="py-10 text-center text-muted-foreground text-sm">
+                        {t("noExpenses")}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    expenses.map((exp) => (
+                      <TableRow key={exp.id}>
+                        <TableCell className="text-sm">{exp.description ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                        <TableCell className="text-sm">
+                          {exp.category
+                            ? (EXPENSE_CATEGORY_T_KEY[exp.category as ExpenseCategory]
+                                ? t(EXPENSE_CATEGORY_T_KEY[exp.category as ExpenseCategory] as Parameters<typeof t>[0])
+                                : titleize(exp.category))
+                            : <span className="text-muted-foreground">—</span>}
+                        </TableCell>
+                        <TableCell className="text-sm tabular-nums">{exp.recorded_date}</TableCell>
+                        <TableCell className="text-right tabular-nums text-sm font-medium">{formatMoney(exp.amount)}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex gap-1 justify-end">
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => openEditDialog(exp)}>
+                              <Pencil className="h-3.5 w-3.5 text-[#954a00]" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-destructive hover:text-destructive"
+                              onClick={() => setDeleteTarget(exp)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </AdminTableShell>
+          </AdminDataPanel>
+
           {/* Timeline Table */}
           <AdminDataPanel
             title={t("cashflowTitle")}
@@ -862,25 +931,26 @@ export default function FinancePage() {
                     <TableHead className="text-right">{t("colNetExpected")}</TableHead>
                     <TableHead className="text-right">{t("colPaidRevenue")}</TableHead>
                     <TableHead className="text-right">{t("colProjectedRevenue")}</TableHead>
-                    <TableHead className="text-right">{t("colObligations")}</TableHead>
+                    <TableHead className="text-right">Expenses</TableHead>
+                    <TableHead className="text-right">Calendar</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
+                      <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
                         <Loader2 className="h-5 w-5 animate-spin inline-block" />
                       </TableCell>
                     </TableRow>
                   ) : displayedCashflow.length === 0 && cashflow.length > 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="py-10 text-center text-muted-foreground text-sm">
+                      <TableCell colSpan={8} className="py-10 text-center text-muted-foreground text-sm">
                         No upcoming cash movement yet. Add expenses or obligations to build a forecast.
                       </TableCell>
                     </TableRow>
                   ) : displayedCashflow.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="py-10 text-center text-muted-foreground text-sm">
+                      <TableCell colSpan={8} className="py-10 text-center text-muted-foreground text-sm">
                         {t("noCashflow")}
                       </TableCell>
                     </TableRow>
@@ -906,7 +976,10 @@ export default function FinancePage() {
                           {formatMoney(week.sources.revenue_projected)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums text-sm">
-                          {formatMoney(week.sources.expenses_recorded + week.sources.calendar_obligations)}
+                          {formatMoney(week.sources.expenses_recorded)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-sm text-muted-foreground">
+                          {formatMoney(week.sources.calendar_obligations)}
                         </TableCell>
                       </TableRow>
                     ))
@@ -1171,80 +1244,6 @@ export default function FinancePage() {
         </div>
       )}
 
-      {activeTab === "expenses" && (
-        <div className="space-y-7">
-
-          {/* Manual Expenses */}
-          <AdminDataPanel
-            title={t("expensesTitle")}
-            actions={
-              <Button size="sm" onClick={openCreateDialog} className="gap-1.5">
-                <Plus className="h-3.5 w-3.5" />
-                {t("btnAddExpense")}
-              </Button>
-            }
-          >
-            <AdminTableShell>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("colDescription")}</TableHead>
-                    <TableHead>{t("colCategory")}</TableHead>
-                    <TableHead>{t("colDate")}</TableHead>
-                    <TableHead className="text-right">{t("colAmount")}</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loading ? (
-                    <TableRow>
-                      <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
-                        <Loader2 className="h-5 w-5 animate-spin inline-block" />
-                      </TableCell>
-                    </TableRow>
-                  ) : expenses.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={5} className="py-10 text-center text-muted-foreground text-sm">
-                        {t("noExpenses")}
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    expenses.map((exp) => (
-                      <TableRow key={exp.id}>
-                        <TableCell className="text-sm">{exp.description ?? <span className="text-muted-foreground">—</span>}</TableCell>
-                        <TableCell className="text-sm">
-                          {exp.category
-                            ? (EXPENSE_CATEGORY_T_KEY[exp.category as ExpenseCategory]
-                                ? t(EXPENSE_CATEGORY_T_KEY[exp.category as ExpenseCategory] as Parameters<typeof t>[0])
-                                : titleize(exp.category))
-                            : <span className="text-muted-foreground">—</span>}
-                        </TableCell>
-                        <TableCell className="text-sm tabular-nums">{exp.recorded_date}</TableCell>
-                        <TableCell className="text-right tabular-nums text-sm font-medium">{formatMoney(exp.amount)}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex gap-1 justify-end">
-                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => openEditDialog(exp)}>
-                              <Pencil className="h-3.5 w-3.5 text-[#954a00]" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7 text-destructive hover:text-destructive"
-                              onClick={() => setDeleteTarget(exp)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </AdminTableShell>
-          </AdminDataPanel>
-        </div>
-      )}
 
       {/* ── Dialogs (unchanged) ──────────────────────────────────────────── */}
 
