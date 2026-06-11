@@ -175,7 +175,7 @@ export function AdminTableShell({
 }) {
   return (
     <div
-      className={cn("rounded-[4px] overflow-hidden border border-[#eceef0] bg-white", className)}
+      className={cn("rounded-xl overflow-hidden border border-[#eceef0] bg-white", className)}
     >
       {children}
     </div>

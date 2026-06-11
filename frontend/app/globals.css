@@ -234,7 +234,7 @@
   }
 
   .admin-theme [data-slot="button"] {
-    border-radius: 4px;
+    border-radius: 1.5rem;
     box-shadow: none;
   }
 
@@ -242,7 +242,7 @@
   .admin-theme input,
   .admin-theme select,
   .admin-theme textarea {
-    border-radius: 4px;
+    border-radius: 1.5rem;
     background: #ffffff;
     box-shadow: none;
   }
@@ -255,10 +255,13 @@
     outline: none;
   }
 
+  .admin-theme .rounded,
+  .admin-theme .rounded-md,
+  .admin-theme .rounded-lg,
   .admin-theme .rounded-xl,
   .admin-theme .rounded-2xl,
-  .admin-theme .rounded-lg {
-    border-radius: 8px;
+  .admin-theme .rounded-3xl {
+    border-radius: 1.5rem;
   }
 
   .admin-theme .shadow-sm,
