@@ -170,6 +170,18 @@ function formatKpiMoney(value: number) {
   return formatMoney(Math.abs(value));
 }
 
+function isWeekMeaningful(week: CashflowWeek): boolean {
+  return (
+    week.incoming !== 0 ||
+    week.outgoing !== 0 ||
+    week.net !== 0 ||
+    week.sources.revenue_paid !== 0 ||
+    week.sources.revenue_projected !== 0 ||
+    week.sources.expenses_recorded !== 0 ||
+    week.sources.calendar_obligations !== 0
+  );
+}
+
 function buildCalendarDays(month: Date) {
   const start = startOfMonth(month);
   const firstGridDay = new Date(start);
@@ -239,6 +251,7 @@ export default function FinancePage() {
     direction: "desc",
   });
 
+  const [showEmptyWeeks, setShowEmptyWeeks] = useState(false);
   const [expenseDialog, setExpenseDialog] = useState<"create" | "edit" | null>(null);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
@@ -302,6 +315,11 @@ export default function FinancePage() {
       net: cashflow.reduce((s, w) => s + w.net, 0),
     }),
     [cashflow],
+  );
+
+  const displayedCashflow = useMemo(
+    () => (showEmptyWeeks ? cashflow : cashflow.filter(isWeekMeaningful)),
+    [cashflow, showEmptyWeeks],
   );
 
   const currentMonth = new Date().toISOString().slice(0, 7);
@@ -820,34 +838,54 @@ export default function FinancePage() {
           </div>
 
           {/* Timeline Table */}
-          <AdminDataPanel title={t("cashflowTitle")}>
+          <AdminDataPanel
+            title={t("cashflowTitle")}
+            description="Expected inflows, outflows, and net movement for weeks with activity."
+            actions={
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 text-xs text-muted-foreground"
+                onClick={() => setShowEmptyWeeks((v) => !v)}
+              >
+                {showEmptyWeeks ? "Hide empty weeks" : "Show empty weeks"}
+              </Button>
+            }
+          >
             <AdminTableShell>
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Week</TableHead>
-                    <TableHead className="text-right">Expected In</TableHead>
-                    <TableHead className="text-right">Expected Out</TableHead>
-                    <TableHead className="text-right">Net</TableHead>
-                    <TableHead className="text-right">Revenue</TableHead>
-                    <TableHead className="text-right">Expenses</TableHead>
+                    <TableHead className="text-right">{t("kpiExpectedIn")}</TableHead>
+                    <TableHead className="text-right">{t("kpiExpectedOut")}</TableHead>
+                    <TableHead className="text-right">{t("colNetExpected")}</TableHead>
+                    <TableHead className="text-right">{t("colPaidRevenue")}</TableHead>
+                    <TableHead className="text-right">{t("colProjectedRevenue")}</TableHead>
+                    <TableHead className="text-right">{t("colObligations")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
+                      <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
                         <Loader2 className="h-5 w-5 animate-spin inline-block" />
                       </TableCell>
                     </TableRow>
-                  ) : cashflow.length === 0 ? (
+                  ) : displayedCashflow.length === 0 && cashflow.length > 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="py-10 text-center text-muted-foreground text-sm">
+                      <TableCell colSpan={7} className="py-10 text-center text-muted-foreground text-sm">
+                        No upcoming cash movement yet. Add expenses or obligations to build a forecast.
+                      </TableCell>
+                    </TableRow>
+                  ) : displayedCashflow.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="py-10 text-center text-muted-foreground text-sm">
                         {t("noCashflow")}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    cashflow.map((week) => (
+                    displayedCashflow.map((week) => (
                       <TableRow key={week.week_start}>
                         <TableCell className="text-sm font-medium">
                           {week.week_start} – {week.week_end.slice(5)}
@@ -862,12 +900,13 @@ export default function FinancePage() {
                           {week.net >= 0 ? "+" : ""}{formatMoney(week.net)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums text-sm">
-                          <div className="text-foreground">{formatMoney(week.sources.revenue_paid)}</div>
-                          <div className="text-xs text-muted-foreground">+{formatMoney(week.sources.revenue_projected)} proj.</div>
+                          {formatMoney(week.sources.revenue_paid)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-sm text-muted-foreground">
+                          {formatMoney(week.sources.revenue_projected)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums text-sm">
-                          <div className="text-foreground">{formatMoney(week.sources.expenses_recorded)}</div>
-                          <div className="text-xs text-muted-foreground">+{formatMoney(week.sources.calendar_obligations)} oblig.</div>
+                          {formatMoney(week.sources.expenses_recorded + week.sources.calendar_obligations)}
                         </TableCell>
                       </TableRow>
                     ))
