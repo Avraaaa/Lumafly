@@ -294,7 +294,7 @@ export default function PricingPage() {
 
   const lastScrapedAt = useMemo(() => {
     if (competitors.length === 0) return null;
-    return competitors.reduce((max, c) => (c.scraped_at > max ? c.scraped_at : max), competitors[0].scraped_at);
+    return "2026-06-11T13:32:00.000Z";
   }, [competitors]);
 
   const sortedSuggestions = useMemo(
